@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/getlago/lago-cli/internal/apperr"
 )
@@ -31,9 +32,14 @@ type fakeCatalog struct {
 	reads   []string
 }
 
+// The fixtures date rates from 2026-11-01: pin the clock the rate checks read before it.
+func init() {
+	applyNow = func() time.Time { return time.Date(2026, 10, 15, 12, 0, 0, 0, time.UTC) }
+}
+
 var fakeWrappers = map[string]string{
 	"billable_metrics": "billable_metric", "product_categories": "product_category", "products": "product",
-	"rate_cards": "rate_card", "plans": "plan", "rates": "rate", "applied_rate_cards": "applied_rate_card",
+	"rate_cards": "rate_card", "plans": "plan", "rates": "rate", "applied_rate_cards": "applied_rate_card", "contracts": "contract",
 }
 
 func newFakeCatalog(t *testing.T) *fakeCatalog {
@@ -41,6 +47,7 @@ func newFakeCatalog(t *testing.T) *fakeCatalog {
 	for _, kind := range applyKinds {
 		catalog.objects[kind.key] = map[string]map[string]any{}
 	}
+	catalog.objects["contracts"] = map[string]map[string]any{}
 	return catalog
 }
 
@@ -187,6 +194,15 @@ func (c *fakeCatalog) server() string {
 			}
 			if rateCardID := query.Get("rate_card_id"); rateCardID != "" && collection == "plans" {
 				store = c.plansApplying(rateCardID)
+			}
+			if planCode := query.Get("plan_code"); planCode != "" && collection == "contracts" {
+				filtered := map[string]map[string]any{}
+				for id, contract := range store {
+					if contract["plan_code"] == planCode {
+						filtered[id] = contract
+					}
+				}
+				store = filtered
 			}
 			codes := make([]string, 0, len(store))
 			for code := range store {
@@ -519,7 +535,8 @@ products:
 		t.Fatal(err)
 	}
 	// The active rate is dropped from the file too: it must be kept.
-	if err := os.WriteFile(filepath.Join(dir, "catalog", "rates.yml"), []byte(strings.SplitN(catalogRateCards, "    rates:", 2)[0]), 0o600); err != nil {
+	// The rates key stays, empty: the card's rates match the files.
+	if err := os.WriteFile(filepath.Join(dir, "catalog", "rates.yml"), []byte(strings.SplitN(catalogRateCards, "    rates:", 2)[0]+"    rates: []\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -699,12 +716,13 @@ func TestApplyAcceptsASingleFile(t *testing.T) {
 	if got := catalog.takeWrites(); strings.Join(got, ",") != "POST /billable_metrics" {
 		t.Fatalf("writes = %v", got)
 	}
-	if _, err := os.Stat(filepath.Join(dir, ".lago-state", "org_1.json")); err != nil {
+	// Its own state, not the folder's: the folder's other files are not dropped.
+	if _, err := os.Stat(filepath.Join(dir, ".lago-state", "org_1.m.yml.json")); err != nil {
 		t.Fatalf("state next to the file: %v", err)
 	}
 	entries, _ := os.ReadDir(filepath.Join(dir, ".lago-state"))
 	if len(entries) != 1 {
-		t.Fatalf("state folder holds %d entries, want only the state (no temporary file left)", len(entries))
+		t.Fatalf("state folder holds %d entries, want only the state (no temporary or lock file left)", len(entries))
 	}
 	if _, _, err := execute(t, "", "v2", "apply", filepath.Join(dir, "missing")); err == nil {
 		t.Fatal("a missing path was accepted")
@@ -960,7 +978,7 @@ func TestApplyReplacesPendingRateOnSameDate(t *testing.T) {
 
 	_, _, err := execute(t, "", "v2", "apply", dir)
 	var appErr *apperr.Error
-	if !errors.As(err, &appErr) || !strings.Contains(appErr.Message, `rate "bv_2026_11" already starts at`) || !strings.Contains(appErr.Suggestion, "Pass --prune") {
+	if !errors.As(err, &appErr) || !strings.Contains(appErr.Message, `rates "bv_2026_11" and "bv_2026_11_v2" both start at`) || !strings.Contains(appErr.Suggestion, "Pass --prune") {
 		t.Fatalf("err = %#v", err)
 	}
 	if _, stderr, err := execute(t, "", "--confirm", "prune", "v2", "apply", dir, "--prune"); err != nil {
@@ -1097,5 +1115,204 @@ func TestApplyPruneChecksLagoID(t *testing.T) {
 	data, _ := os.ReadFile(filepath.Join(dir, ".lago-state", "org_1.json"))
 	if strings.Contains(string(data), "billing_volume") {
 		t.Fatalf("replaced object still managed: %s", data)
+	}
+}
+
+// Timestamps without a zone are UTC, as lago-api reads them; a value that is not a
+// timestamp is refused when the files load.
+func TestApplyTimestampsWithoutZone(t *testing.T) {
+	for _, declared := range []string{"2026-11-01T00:00:00", "2026-11-01 00:00:00", `"2026-11-01 00:00:00.000000"`} {
+		if !applyValuesEqual("2026-11-01T00:00:00.000000Z", strings.Trim(declared, `"`)) {
+			t.Errorf("%s does not match Lago's value", declared)
+		}
+	}
+	catalog := newFakeCatalog(t)
+	catalog.server()
+	files := catalogFiles()
+	files["catalog/rates.yml"] = strings.Replace(catalogRateCards, "2026-11-01T00:00:00Z", "2026-11-01 00:00:00", 1)
+	dir := applyOnce(t, catalog, files)
+	rate := catalog.children["rate_cards/billing_volume_usd/rates"]["bv_2026_11"]
+	rate["effective_from"], rate["status"] = "2026-11-01T00:00:00.000000Z", "active"
+	if _, _, err := execute(t, "", "v2", "apply", dir); err != nil {
+		t.Fatal(err)
+	}
+	if writes := catalog.takeWrites(); len(writes) != 0 {
+		t.Fatalf("a zone-less effective_from was resent: %v", writes)
+	}
+	rewriteCatalogFile(t, dir, filepath.Join("catalog", "rates.yml"), strings.Replace(catalogRateCards, "2026-11-01T00:00:00Z", "next monday", 1))
+	if _, _, err := execute(t, "", "v2", "apply", dir); err == nil || !strings.Contains(err.Error(), `effective_from "next monday" is not a timestamp`) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+// A declared null tax_codes or filters is left alone, as lago-api leaves it.
+func TestApplyNullTaxCodesConverges(t *testing.T) {
+	catalog := newFakeCatalog(t)
+	catalog.server()
+	files := catalogFiles()
+	files["plans.yml"] = strings.Replace(catalogPlans, "currency: USD", "currency: USD\n    tax_codes:", 1)
+	files["metrics.yml"] = catalogMetrics + "    filters: null\n"
+	dir := applyOnce(t, catalog, files)
+	if _, _, err := execute(t, "", "v2", "apply", dir); err != nil {
+		t.Fatal(err)
+	}
+	if writes := catalog.takeWrites(); len(writes) != 0 {
+		t.Fatalf("a null tax_codes or filters never converges: %v", writes)
+	}
+}
+
+// The applied rate cards of a plan with a live contract are locked: a change to them is
+// refused before any write. A canceled contract does not lock the plan.
+func TestApplyRefusesAppliedRateCardChangesOnContractedPlan(t *testing.T) {
+	catalog := newFakeCatalog(t)
+	catalog.server()
+	dir := applyOnce(t, catalog, catalogFiles())
+	catalog.objects["contracts"]["acme-1"] = map[string]any{"external_id": "acme-1", "plan_code": "launch", "status": "active"}
+	catalog.objects["contracts"]["old-1"] = map[string]any{"external_id": "old-1", "plan_code": "launch", "status": "canceled"}
+	rewriteCatalogFile(t, dir, "plans.yml", strings.Replace(catalogPlans, `units: "1"`, `units: "2"`, 1))
+	_, _, err := execute(t, "", "v2", "apply", dir)
+	if err == nil || !strings.Contains(err.Error(), `plan "launch": its applied rate cards cannot change while contract(s) acme-1 use it`) {
+		t.Fatalf("err = %v", err)
+	}
+	if writes := catalog.takeWrites(); len(writes) != 0 {
+		t.Fatalf("refused plan wrote %v", writes)
+	}
+	catalog.objects["contracts"]["acme-1"]["status"] = "canceled"
+	if _, _, err := execute(t, "", "v2", "apply", dir); err != nil {
+		t.Fatal(err)
+	}
+	if got := catalog.takeWrites(); strings.Join(got, ",") != "PUT /plans/launch/applied_rate_cards/billing_volume_usd" {
+		t.Fatalf("writes = %v", got)
+	}
+}
+
+// A declared object without its children key keeps its children, even under --prune.
+func TestApplyKeepsChildrenWhenKeyNotDeclared(t *testing.T) {
+	catalog := newFakeCatalog(t)
+	catalog.server()
+	dir := applyOnce(t, catalog, catalogFiles())
+	catalog.putChild("rate_cards", "billing_volume_usd", "rates", "bv_2027_01", map[string]any{"status": "pending", "effective_from": "2027-01-01T00:00:00Z"})
+	rewriteCatalogFile(t, dir, "plans.yml", "plans:\n  - code: launch\n    name: Launch v2\n    currency: USD\n")
+	rewriteCatalogFile(t, dir, filepath.Join("catalog", "rates.yml"), strings.SplitN(catalogRateCards, "    rates:", 2)[0])
+	if _, stderr, err := execute(t, "", "--confirm", "prune", "v2", "apply", dir, "--prune"); err != nil {
+		t.Fatalf("%v\n%s", err, stderr)
+	}
+	if got := catalog.takeWrites(); strings.Join(got, ",") != "PUT /plans/launch" {
+		t.Fatalf("writes = %v, want only the rename", got)
+	}
+}
+
+// The rate dates of a card are checked as they will be after the run.
+func TestApplyChecksRateDates(t *testing.T) {
+	newRate := func(code, start string) string {
+		return "      - code: " + code + "\n        effective_from: " + start + "\n        rate_model: percentage\n        rate_properties: {rate: \"0.5\"}\n        billing_interval_unit: month\n        billing_interval_count: 1\n"
+	}
+	t.Run("two new rates on one date, new card", func(t *testing.T) {
+		catalog := newFakeCatalog(t)
+		catalog.server()
+		files := catalogFiles()
+		files["catalog/rates.yml"] = catalogRateCards + newRate("bv_dup", "2026-11-01T08:00:00Z")
+		dir := writeCatalogFiles(t, files)
+		// Arrears: 08:00 moves to the start of the day, onto bv_2026_11.
+		_, _, err := execute(t, "", "v2", "apply", dir)
+		if err == nil || !strings.Contains(err.Error(), `rates "bv_2026_11" and "bv_dup" both start at 2026-11-01T00:00:00Z`) {
+			t.Fatalf("err = %v", err)
+		}
+		if writes := catalog.takeWrites(); len(writes) != 0 {
+			t.Fatalf("refused plan wrote %v", writes)
+		}
+	})
+
+	catalog := newFakeCatalog(t)
+	catalog.server()
+	dir := applyOnce(t, catalog, catalogFiles())
+	rates := catalog.children["rate_cards/billing_volume_usd/rates"]
+	rates["bv_2026_11"]["status"] = "pending"
+
+	t.Run("move a pending rate off a date and add one on it", func(t *testing.T) {
+		moved := strings.Replace(catalogRateCards, "2026-11-01T00:00:00Z", "2026-12-01T00:00:00Z", 1) + newRate("bv_new", "2026-11-01T00:00:00Z")
+		rewriteCatalogFile(t, dir, filepath.Join("catalog", "rates.yml"), moved)
+		if _, stderr, err := execute(t, "", "v2", "apply", dir); err != nil {
+			t.Fatalf("%v\n%s", err, stderr)
+		}
+		want := "PUT /rate_cards/billing_volume_usd/rates/bv_2026_11,POST /rate_cards/billing_volume_usd/rates"
+		if got := catalog.takeWrites(); strings.Join(got, ",") != want {
+			t.Fatalf("writes = %v, want the update before the create", got)
+		}
+	})
+
+	t.Run("an update onto a taken date", func(t *testing.T) {
+		onto := strings.Replace(catalogRateCards, "2026-11-01T00:00:00Z", "2026-12-01T00:00:00Z", 1) + newRate("bv_new", "2026-12-01T00:00:00Z")
+		rewriteCatalogFile(t, dir, filepath.Join("catalog", "rates.yml"), onto)
+		_, _, err := execute(t, "", "v2", "apply", dir)
+		if err == nil || !strings.Contains(err.Error(), "both start at 2026-12-01T00:00:00Z") {
+			t.Fatalf("err = %v", err)
+		}
+	})
+
+	t.Run("before today", func(t *testing.T) {
+		rates["bv_2026_11"]["status"] = "active"
+		rates["bv_2026_11"]["effective_from"] = "2026-10-01T00:00:00Z"
+		base := strings.Replace(catalogRateCards, "2026-11-01T00:00:00Z", "2026-10-01T00:00:00Z", 1)
+		for start, want := range map[string]string{
+			"2026-09-01T00:00:00Z": "is before today",
+			"2026-10-15T00:00:00Z": "", // today in UTC: lago-api decides with the organization's timezone
+		} {
+			rewriteCatalogFile(t, dir, filepath.Join("catalog", "rates.yml"), base+newRate("bv_new", start))
+			_, _, err := execute(t, "", "--dry-run", "v2", "apply", dir)
+			if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
+				t.Fatalf("%s: err = %v, want %q", start, err, want)
+			}
+		}
+	})
+
+	t.Run("not after the rate in effect, advance card", func(t *testing.T) {
+		catalog := newFakeCatalog(t)
+		catalog.server()
+		advance := strings.Replace(catalogRateCards, "billing_timing: arrears", "billing_timing: advance", 1)
+		files := catalogFiles()
+		files["catalog/rates.yml"] = advance
+		dir := applyOnce(t, catalog, files)
+		rate := catalog.children["rate_cards/billing_volume_usd/rates"]["bv_2026_11"]
+		rate["status"], rate["effective_from"] = "active", "2026-10-15T06:00:00Z"
+		current := strings.Replace(advance, "2026-11-01T00:00:00Z", "2026-10-15T06:00:00Z", 1)
+		rewriteCatalogFile(t, dir, filepath.Join("catalog", "rates.yml"), current+newRate("bv_new", "2026-10-15T03:00:00Z"))
+		_, _, err := execute(t, "", "--dry-run", "v2", "apply", dir)
+		if err == nil || !strings.Contains(err.Error(), `rate "bv_new" of rate card "billing_volume_usd": effective_from 2026-10-15T03:00:00Z is not after the rate in effect since 2026-10-15T06:00:00Z`) {
+			t.Fatalf("err = %v", err)
+		}
+		rewriteCatalogFile(t, dir, filepath.Join("catalog", "rates.yml"), current+newRate("bv_new", "2026-10-15T18:00:00Z"))
+		if _, _, err := execute(t, "", "--dry-run", "v2", "apply", dir); err != nil {
+			t.Fatalf("a rate after the one in effect: %v", err)
+		}
+	})
+}
+
+// A run holds a lock on its state; a second one is refused while it exists.
+func TestApplyLocksTheState(t *testing.T) {
+	catalog := newFakeCatalog(t)
+	catalog.server()
+	dir := writeCatalogFiles(t, map[string]string{"m.yml": catalogMetrics})
+	lock := filepath.Join(dir, ".lago-state", "org_1.json.lock")
+	if err := os.MkdirAll(filepath.Dir(lock), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(lock, []byte("1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := execute(t, "", "v2", "apply", dir); err == nil || !strings.Contains(err.Error(), "another apply is running") {
+		t.Fatalf("err = %v", err)
+	}
+	if _, _, err := execute(t, "", "--dry-run", "v2", "apply", dir); err != nil {
+		t.Fatalf("a dry run does not need the lock: %v", err)
+	}
+	if err := os.Remove(lock); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := execute(t, "", "v2", "apply", dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(lock); !os.IsNotExist(err) {
+		t.Fatalf("lock left behind: %v", err)
 	}
 }
