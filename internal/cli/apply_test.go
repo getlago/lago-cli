@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -11,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/getlago/lago-cli/internal/apperr"
 )
 
 // fakeCatalog is an in-memory stand-in for the lago-api v2 catalog endpoints apply
@@ -23,6 +26,9 @@ type fakeCatalog struct {
 	writes   []string
 	bodies   map[string]map[string]any
 	failOn   string // "METHOD /path" answered with a 422
+	// v1Plans is what GET /api/v1/plans answers: the v1 plans with their charges.
+	v1Plans []any
+	reads   []string
 }
 
 var fakeWrappers = map[string]string{
@@ -40,7 +46,41 @@ func newFakeCatalog(t *testing.T) *fakeCatalog {
 
 func (c *fakeCatalog) put(collection, code string, object map[string]any) {
 	object["code"] = code
+	if object["lago_id"] == nil {
+		object["lago_id"] = "id-" + collection + "-" + code
+	}
 	c.objects[collection][code] = object
+}
+
+// fakeHidden are fields lago-api only returns through expands[]: they are stored, left
+// out of every response, and expanded on a show.
+var fakeHidden = map[string]string{"tax_codes": "taxes", "filters": "filters"}
+
+func fakeView(object map[string]any, expands []string) map[string]any {
+	view := map[string]any{}
+	for key, value := range object {
+		if _, hidden := fakeHidden[key]; !hidden {
+			view[key] = value
+		}
+	}
+	for _, name := range expands {
+		switch name {
+		case "taxes":
+			codes, _ := object["tax_codes"].([]any)
+			taxes := make([]any, 0, len(codes))
+			for _, code := range codes {
+				taxes = append(taxes, map[string]any{"code": code})
+			}
+			view["taxes"] = taxes
+		case "filters":
+			filters, _ := object["filters"].([]any)
+			if filters == nil {
+				filters = []any{}
+			}
+			view["filters"] = filters
+		}
+	}
+	return view
 }
 
 func (c *fakeCatalog) putChild(parentCollection, parent, collection, identity string, object map[string]any) {
@@ -63,11 +103,20 @@ func (c *fakeCatalog) server() string {
 	server := jsonAPI(c.t, func(response http.ResponseWriter, request *http.Request) {
 		c.mutex.Lock()
 		defer c.mutex.Unlock()
+		if request.Method == http.MethodGet && request.URL.Path == "/api/v1/plans" {
+			c.reads = append(c.reads, "GET v1 /plans")
+			encoded, _ := json.Marshal(map[string]any{"plans": c.v1Plans, "meta": map[string]any{"next_page": nil}})
+			_, _ = response.Write(encoded)
+			return
+		}
 		path := strings.TrimPrefix(request.URL.Path, "/api/v2/")
 		if path == request.URL.Path {
 			c.t.Errorf("request outside /api/v2: %s", request.URL.Path)
 		}
 		line := request.Method + " /" + path
+		if request.Method == http.MethodGet {
+			c.reads = append(c.reads, line+"?"+request.URL.RawQuery)
+		}
 		if request.Method != http.MethodGet {
 			c.writes = append(c.writes, line)
 			if body, _ := io.ReadAll(request.Body); len(body) > 0 {
@@ -113,8 +162,32 @@ func (c *fakeCatalog) server() string {
 			return
 		}
 		wrapper := fakeWrappers[collection]
+		query := request.URL.Query()
 		switch request.Method {
 		case http.MethodGet:
+			if identity != "" {
+				object, exists := store[identity]
+				if !exists {
+					response.WriteHeader(http.StatusNotFound)
+					_, _ = io.WriteString(response, `{"status":404,"error":"Not Found","code":"not_found"}`)
+					return
+				}
+				encoded, _ := json.Marshal(map[string]any{wrapper: fakeView(object, query["expands[]"])})
+				_, _ = response.Write(encoded)
+				return
+			}
+			if len(query["expands[]"]) > 0 {
+				c.t.Errorf("%s: lago-api refuses expands on a list", line)
+			}
+			// lago-api returns the rates of a card whole and refuses pagination.
+			if collection == "rates" && (query.Has("limit") || query.Has("after") || query.Has("before")) {
+				response.WriteHeader(http.StatusBadRequest)
+				_, _ = io.WriteString(response, `{"status":400,"error":"Bad Request","code":"invalid_pagination_parameter"}`)
+				return
+			}
+			if rateCardID := query.Get("rate_card_id"); rateCardID != "" && collection == "plans" {
+				store = c.plansApplying(rateCardID)
+			}
 			codes := make([]string, 0, len(store))
 			for code := range store {
 				codes = append(codes, code)
@@ -127,7 +200,7 @@ func (c *fakeCatalog) server() string {
 			end := min(start+2, len(codes))
 			items := make([]any, 0, 2)
 			for _, code := range codes[start:end] {
-				items = append(items, store[code])
+				items = append(items, fakeView(store[code], nil))
 			}
 			var next any
 			if end < len(codes) {
@@ -154,15 +227,16 @@ func (c *fakeCatalog) server() string {
 			if collection == "rates" {
 				fields["status"] = "pending"
 			}
+			fields["lago_id"] = fmt.Sprintf("id-%s-%s-%d", collection, code, len(c.writes))
 			store[code] = fields
-			encoded, _ := json.Marshal(map[string]any{wrapper: fields})
+			encoded, _ := json.Marshal(map[string]any{wrapper: fakeView(fields, nil)})
 			_, _ = response.Write(encoded)
 		case http.MethodPut:
 			fields, _ := c.bodies[line][wrapper].(map[string]any)
 			for key, value := range fields {
 				store[identity][key] = value
 			}
-			encoded, _ := json.Marshal(map[string]any{wrapper: store[identity]})
+			encoded, _ := json.Marshal(map[string]any{wrapper: fakeView(store[identity], nil)})
 			_, _ = response.Write(encoded)
 		case http.MethodDelete:
 			delete(store, identity)
@@ -171,6 +245,22 @@ func (c *fakeCatalog) server() string {
 	})
 	profileAt(c.t, server.URL)
 	return server.URL
+}
+
+// plansApplying is the plans list filtered by rate_card_id.
+func (c *fakeCatalog) plansApplying(rateCardID string) map[string]map[string]any {
+	plans := map[string]map[string]any{}
+	for code, card := range c.objects["rate_cards"] {
+		if card["lago_id"] != rateCardID {
+			continue
+		}
+		for plan, object := range c.objects["plans"] {
+			if _, applied := c.children["plans/"+plan+"/applied_rate_cards"][code]; applied {
+				plans[plan] = object
+			}
+		}
+	}
+	return plans
 }
 
 func (c *fakeCatalog) takeWrites() []string {
@@ -289,8 +379,11 @@ func TestApplyCreatesInDependencyOrderThenConverges(t *testing.T) {
 	if err := json.Unmarshal(stateData, &state); err != nil {
 		t.Fatal(err)
 	}
-	if state.OrganizationID != "org_1" || strings.Join(state.Managed["products"], ",") != "billing_volume" || strings.Join(state.Managed["plans"], ",") != "launch" {
+	if state.OrganizationID != "org_1" || strings.Join(sortedKeysOf(state.Managed["products"]), ",") != "billing_volume" || strings.Join(sortedKeysOf(state.Managed["plans"]), ",") != "launch" {
 		t.Fatalf("state = %+v", state)
+	}
+	if id := state.Managed["products"]["billing_volume"]; id == "" || id != catalog.objects["products"]["billing_volume"]["lago_id"] {
+		t.Fatalf("state records lago_id %q for the product, Lago has %v", id, catalog.objects["products"]["billing_volume"]["lago_id"])
 	}
 
 	// The API answers numbers and timestamps in its own format; they still match.
@@ -451,9 +544,10 @@ products:
 	if _, stderr, err := execute(t, "", "--confirm", "prune", "v2", "apply", dir, "--prune"); err != nil {
 		t.Fatalf("%v %s", err, stderr)
 	}
+	// Pending rates go first, before any rate create could need their effective_from.
 	want := []string{
-		"DELETE /plans/launch/applied_rate_cards/other_card",
 		"DELETE /rate_cards/billing_volume_usd/rates/bv_2027_01",
+		"DELETE /plans/launch/applied_rate_cards/other_card",
 		"DELETE /products/tmp_product",
 		"DELETE /billable_metrics/tmp_metric",
 	}
@@ -598,11 +692,19 @@ func TestApplyAcceptsASingleFile(t *testing.T) {
 	catalog := newFakeCatalog(t)
 	catalog.server()
 	dir := writeCatalogFiles(t, map[string]string{"m.yml": catalogMetrics + "---\n# empty document\n"})
-	if _, _, err := execute(t, "", "v2", "apply", filepath.Join(dir, "m.yml"), "--state", filepath.Join(dir, "state.json")); err != nil {
+	// Without --state, the state goes next to the file.
+	if _, _, err := execute(t, "", "v2", "apply", filepath.Join(dir, "m.yml")); err != nil {
 		t.Fatal(err)
 	}
 	if got := catalog.takeWrites(); strings.Join(got, ",") != "POST /billable_metrics" {
 		t.Fatalf("writes = %v", got)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".lago-state", "org_1.json")); err != nil {
+		t.Fatalf("state next to the file: %v", err)
+	}
+	entries, _ := os.ReadDir(filepath.Join(dir, ".lago-state"))
+	if len(entries) != 1 {
+		t.Fatalf("state folder holds %d entries, want only the state (no temporary file left)", len(entries))
 	}
 	if _, _, err := execute(t, "", "v2", "apply", filepath.Join(dir, "missing")); err == nil {
 		t.Fatal("a missing path was accepted")
@@ -649,7 +751,10 @@ func TestApplyValuesEqual(t *testing.T) {
 		{json.Number("1"), "1.0", true},
 		{"2026-11-01T00:00:00.000000Z", "2026-11-01T01:00:00+01:00", true},
 		{"2026-11-01T00:00:00Z", "2026-11-02T00:00:00Z", false},
-		{map[string]any{"amount": "1", "extra": true}, map[string]any{"amount": json.Number("1")}, true},
+		{map[string]any{"amount": "1", "pricing_group_keys": []any{}, "cap": nil}, map[string]any{"amount": json.Number("1")}, true},
+		{map[string]any{"amount": "1", "free_units": "100"}, map[string]any{"amount": json.Number("1")}, false},
+		{"2026-12-01T00:00:00.000000Z", "2026-12-01", true},
+		{"2026-12-01T00:00:00.000000Z", "2026-12-02", false},
 		{map[string]any{"amount": "1"}, map[string]any{"amount": "2"}, false},
 		{"x", map[string]any{}, false},
 		{[]any{"a"}, []any{"a"}, true},
@@ -665,5 +770,332 @@ func TestApplyValuesEqual(t *testing.T) {
 		if got := applyValuesEqual(tc.existing, tc.desired); got != tc.equal {
 			t.Errorf("applyValuesEqual(%#v, %#v) = %v, want %v", tc.existing, tc.desired, got, tc.equal)
 		}
+	}
+}
+
+// applyOnce runs a first apply of files and clears the writes it made.
+func applyOnce(t *testing.T, catalog *fakeCatalog, files map[string]string) string {
+	t.Helper()
+	dir := writeCatalogFiles(t, files)
+	if _, stderr, err := execute(t, "", "v2", "apply", dir); err != nil {
+		t.Fatalf("first apply: %v\n%s", err, stderr)
+	}
+	catalog.takeWrites()
+	return dir
+}
+
+func rewriteCatalogFile(t *testing.T, dir, name, content string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The rates of a card are listed in one GET without pagination parameters, which
+// lago-api refuses on that list.
+func TestApplyListsRatesWithoutPagination(t *testing.T) {
+	catalog := newFakeCatalog(t)
+	catalog.server()
+	dir := applyOnce(t, catalog, catalogFiles())
+	catalog.reads = nil
+	if _, stderr, err := execute(t, "", "v2", "apply", dir); err != nil {
+		t.Fatalf("%v\n%s", err, stderr)
+	}
+	found := false
+	for _, read := range catalog.reads {
+		if strings.HasPrefix(read, "GET /rate_cards/billing_volume_usd/rates?") {
+			found = true
+			if read != "GET /rate_cards/billing_volume_usd/rates?" {
+				t.Fatalf("rates listed with %q", read)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("rates never listed: %v", catalog.reads)
+	}
+}
+
+// An unquoted YAML date and a time of day on an arrears card match what Lago stores,
+// and an active rate never gets effective_from or another frozen field sent.
+func TestApplyEffectiveFromMatchesLago(t *testing.T) {
+	catalog := newFakeCatalog(t)
+	catalog.server()
+	files := catalogFiles()
+	files["catalog/rates.yml"] = strings.Replace(catalogRateCards, "2026-11-01T00:00:00Z", "2026-11-01", 1)
+	dir := applyOnce(t, catalog, files)
+	rate := catalog.children["rate_cards/billing_volume_usd/rates"]["bv_2026_11"]
+	rate["effective_from"] = "2026-11-01T00:00:00.000000Z"
+	rate["status"] = "active"
+	if _, _, err := execute(t, "", "v2", "apply", dir); err != nil {
+		t.Fatal(err)
+	}
+	if writes := catalog.takeWrites(); len(writes) != 0 {
+		t.Fatalf("a date-only effective_from was resent: %v", writes)
+	}
+
+	// Arrears: Lago moved 10:30 to the start of the day.
+	rewriteCatalogFile(t, dir, filepath.Join("catalog", "rates.yml"), strings.Replace(catalogRateCards, "2026-11-01T00:00:00Z", "2026-11-01T10:30:00Z", 1))
+	if _, _, err := execute(t, "", "v2", "apply", dir); err != nil {
+		t.Fatal(err)
+	}
+	if writes := catalog.takeWrites(); len(writes) != 0 {
+		t.Fatalf("an arrears effective_from was resent: %v", writes)
+	}
+
+	// A real change to an active rate's effective_from is refused before any write.
+	rewriteCatalogFile(t, dir, filepath.Join("catalog", "rates.yml"), strings.Replace(catalogRateCards, "2026-11-01T00:00:00Z", "2026-11-05", 1))
+	_, _, err := execute(t, "", "v2", "apply", dir)
+	if err == nil || !strings.Contains(err.Error(), `rate "bv_2026_11": effective_from cannot change because the rate is active`) {
+		t.Fatalf("err = %v", err)
+	}
+	if writes := catalog.takeWrites(); len(writes) != 0 {
+		t.Fatalf("refused plan wrote %v", writes)
+	}
+}
+
+// Fields lago-api locks in the object's current state are refused in the plan.
+func TestApplyRefusesLockedFields(t *testing.T) {
+	catalog := newFakeCatalog(t)
+	catalog.server()
+	dir := applyOnce(t, catalog, catalogFiles())
+
+	cases := []struct {
+		name, file, content, want string
+	}{
+		{"rate card with rates", filepath.Join("catalog", "rates.yml"), strings.Replace(catalogRateCards, "billing_timing: arrears", "billing_timing: advance", 1),
+			`rate card "billing_volume_usd": billing_timing cannot change because the rate card has rates`},
+		{"plan with applied rate cards", "plans.yml", strings.Replace(catalogPlans, "currency: USD", "currency: EUR", 1),
+			`plan "launch": currency cannot change because the plan has applied rate cards`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rewriteCatalogFile(t, dir, tc.file, tc.content)
+			defer func() {
+				files := catalogFiles()
+				rewriteCatalogFile(t, dir, tc.file, files[filepath.ToSlash(tc.file)])
+			}()
+			_, _, err := execute(t, "", "v2", "apply", dir)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("err = %v, want %q", err, tc.want)
+			}
+			if writes := catalog.takeWrites(); len(writes) != 0 {
+				t.Fatalf("refused plan wrote %v", writes)
+			}
+		})
+	}
+
+	// A terminated rate takes no change at all.
+	catalog.children["rate_cards/billing_volume_usd/rates"]["bv_2026_11"]["status"] = "terminated"
+	rewriteCatalogFile(t, dir, filepath.Join("catalog", "rates.yml"), strings.Replace(catalogRateCards, "rate: 0.7", "rate: 0.6", 1))
+	if _, _, err := execute(t, "", "v2", "apply", dir); err == nil || !strings.Contains(err.Error(), "because the rate is terminated") {
+		t.Fatalf("err = %v", err)
+	}
+
+	// A metric a v1 plan charges keeps its aggregation fields.
+	catalog.v1Plans = []any{map[string]any{"code": "legacy", "charges": []any{map[string]any{"billable_metric_code": "billing_volume"}}}}
+	rewriteCatalogFile(t, dir, "metrics.yml", strings.Replace(catalogMetrics, "sum_agg", "max_agg", 1))
+	if _, _, err := execute(t, "", "v2", "apply", dir); err == nil || !strings.Contains(err.Error(), `aggregation_type cannot change because it is charged by v1 plan(s) legacy`) {
+		t.Fatalf("err = %v", err)
+	}
+	if writes := catalog.takeWrites(); len(writes) != 0 {
+		t.Fatalf("refused plan wrote %v", writes)
+	}
+}
+
+// tax_codes and metric filters are not in the lists: apply reads them with expands[]
+// and compares them, in any order.
+func TestApplyComparesTaxesAndFilters(t *testing.T) {
+	catalog := newFakeCatalog(t)
+	catalog.server()
+	metrics := catalogMetrics + "    filters:\n      - key: region\n        values: [us, eu]\n"
+	plans := strings.Replace(catalogPlans, "currency: USD", "currency: USD\n    tax_codes: [vat, gst]", 1)
+	files := catalogFiles()
+	files["metrics.yml"], files["plans.yml"] = metrics, plans
+	dir := applyOnce(t, catalog, files)
+	// Lago answers them in its own order.
+	catalog.objects["plans"]["launch"]["tax_codes"] = []any{"gst", "vat"}
+	catalog.objects["billable_metrics"]["billing_volume"]["filters"] = []any{map[string]any{"key": "region", "values": []any{"eu", "us"}}}
+	if _, _, err := execute(t, "", "v2", "apply", dir); err != nil {
+		t.Fatal(err)
+	}
+	if writes := catalog.takeWrites(); len(writes) != 0 {
+		t.Fatalf("unchanged taxes or filters were resent: %v", writes)
+	}
+
+	rewriteCatalogFile(t, dir, "plans.yml", strings.Replace(plans, "[vat, gst]", "[vat]", 1))
+	rewriteCatalogFile(t, dir, "metrics.yml", strings.Replace(metrics, "[us, eu]", "[us, eu, apac]", 1))
+	if _, _, err := execute(t, "", "v2", "apply", dir); err != nil {
+		t.Fatal(err)
+	}
+	want := "PUT /billable_metrics/billing_volume,PUT /plans/launch"
+	if got := catalog.takeWrites(); strings.Join(got, ",") != want {
+		t.Fatalf("writes = %v, want %s", got, want)
+	}
+}
+
+// Dropping a key from a declared map is a change.
+func TestApplyDetectsRemovedMapKey(t *testing.T) {
+	catalog := newFakeCatalog(t)
+	catalog.server()
+	files := catalogFiles()
+	files["catalog/rates.yml"] = strings.Replace(catalogRateCards, "rate: 0.7", "rate: 0.7\n          free_units_per_events: 10", 1)
+	dir := applyOnce(t, catalog, files)
+	rewriteCatalogFile(t, dir, filepath.Join("catalog", "rates.yml"), catalogRateCards)
+	if _, _, err := execute(t, "", "v2", "apply", dir); err != nil {
+		t.Fatal(err)
+	}
+	if got := catalog.takeWrites(); strings.Join(got, ",") != "PUT /rate_cards/billing_volume_usd/rates/bv_2026_11" {
+		t.Fatalf("writes = %v", got)
+	}
+}
+
+// A pending rate replaced by a new code on the same effective_from is deleted before
+// the create under --prune, and refused without it.
+func TestApplyReplacesPendingRateOnSameDate(t *testing.T) {
+	catalog := newFakeCatalog(t)
+	catalog.server()
+	dir := applyOnce(t, catalog, catalogFiles())
+	catalog.children["rate_cards/billing_volume_usd/rates"]["bv_2026_11"]["status"] = "pending"
+	rewriteCatalogFile(t, dir, filepath.Join("catalog", "rates.yml"), strings.Replace(catalogRateCards, "code: bv_2026_11", "code: bv_2026_11_v2", 1))
+
+	_, _, err := execute(t, "", "v2", "apply", dir)
+	var appErr *apperr.Error
+	if !errors.As(err, &appErr) || !strings.Contains(appErr.Message, `rate "bv_2026_11" already starts at`) || !strings.Contains(appErr.Suggestion, "Pass --prune") {
+		t.Fatalf("err = %#v", err)
+	}
+	if _, stderr, err := execute(t, "", "--confirm", "prune", "v2", "apply", dir, "--prune"); err != nil {
+		t.Fatalf("%v\n%s", err, stderr)
+	}
+	want := "DELETE /rate_cards/billing_volume_usd/rates/bv_2026_11,POST /rate_cards/billing_volume_usd/rates"
+	if got := catalog.takeWrites(); strings.Join(got, ",") != want {
+		t.Fatalf("writes = %v, want %s", got, want)
+	}
+}
+
+// --prune refuses a delete that lago-api would cascade to objects this run keeps, or
+// that a plan still blocks, before any write.
+func TestApplyPruneRefusesCascades(t *testing.T) {
+	cases := []struct {
+		name   string
+		drop   []string // files removed before the prune
+		setup  func(*fakeCatalog)
+		edit   map[string]string
+		wanted string
+	}{
+		{
+			name: "category of a product someone else owns",
+			drop: []string{"catalog/products.yaml", "catalog/rates.yml", "plans.yml"},
+			setup: func(c *fakeCatalog) {
+				c.put("products", "theirs", map[string]any{"name": "Theirs", "product_category_code": "usage"})
+			},
+			wanted: `product category "usage" would also delete product(s) theirs`,
+		},
+		{
+			name: "product with filters",
+			drop: []string{"catalog/products.yaml", "catalog/rates.yml", "plans.yml"},
+			setup: func(c *fakeCatalog) {
+				c.children["products/billing_volume/filters"] = map[string]map[string]any{"eu": {"code": "eu"}}
+			},
+			wanted: `product "billing_volume" would also delete its 1 product filter(s)`,
+		},
+		{
+			name: "metric charged by a v1 plan",
+			drop: []string{"metrics.yml", "catalog/products.yaml", "catalog/rates.yml", "plans.yml"},
+			setup: func(c *fakeCatalog) {
+				c.v1Plans = []any{map[string]any{"code": "legacy", "charges": []any{map[string]any{"billable_metric_code": "billing_volume"}}}}
+			},
+			wanted: `billable metric "billing_volume" would also discard the charges of v1 plan(s) legacy`,
+		},
+		{
+			name:   "rate card of a released plan",
+			drop:   []string{"catalog/rates.yml", "plans.yml"},
+			wanted: `rate card "billing_volume_usd" is still applied by plan(s) launch`,
+		},
+		{
+			name:   "rate card a declared plan still applies",
+			drop:   []string{"catalog/rates.yml"},
+			wanted: `rate card "billing_volume_usd" is still applied by plan(s) launch`,
+		},
+		{
+			name: "product a kept rate card uses",
+			edit: map[string]string{
+				"catalog/products.yaml": "product_categories:\n  - code: usage\n    name: Usage\n",
+			},
+			wanted: `product "billing_volume" would also delete rate card(s) billing_volume_usd`,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			catalog := newFakeCatalog(t)
+			catalog.server()
+			dir := applyOnce(t, catalog, catalogFiles())
+			if tc.setup != nil {
+				tc.setup(catalog)
+			}
+			for _, name := range tc.drop {
+				if err := os.Remove(filepath.Join(dir, name)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for name, content := range tc.edit {
+				rewriteCatalogFile(t, dir, name, content)
+			}
+			if len(tc.drop) == 4 {
+				rewriteCatalogFile(t, dir, "keep.yml", "product_categories: []\n")
+			}
+			_, _, err := execute(t, "", "--confirm", "prune", "v2", "apply", dir, "--prune")
+			if err == nil || !strings.Contains(err.Error(), tc.wanted) || !strings.Contains(err.Error(), "nothing was changed") {
+				t.Fatalf("err = %v, want %q", err, tc.wanted)
+			}
+			if writes := catalog.takeWrites(); len(writes) != 0 {
+				t.Fatalf("refused prune wrote %v", writes)
+			}
+		})
+	}
+
+	// Dropping the plan's applied rate card with the rate card, and the product with
+	// it, is allowed: the applied rate card goes first.
+	catalog := newFakeCatalog(t)
+	catalog.server()
+	dir := applyOnce(t, catalog, catalogFiles())
+	rewriteCatalogFile(t, dir, "plans.yml", "plans:\n  - code: launch\n    name: Launch\n    currency: USD\n    applied_rate_cards: []\n")
+	rewriteCatalogFile(t, dir, filepath.Join("catalog", "products.yaml"), "product_categories:\n  - code: usage\n    name: Usage\n")
+	if err := os.Remove(filepath.Join(dir, "catalog", "rates.yml")); err != nil {
+		t.Fatal(err)
+	}
+	if _, stderr, err := execute(t, "", "--confirm", "prune", "v2", "apply", dir, "--prune"); err != nil {
+		t.Fatalf("%v\n%s", err, stderr)
+	}
+	want := "DELETE /plans/launch/applied_rate_cards/billing_volume_usd,DELETE /rate_cards/billing_volume_usd,DELETE /products/billing_volume"
+	if got := catalog.takeWrites(); strings.Join(got, ",") != want {
+		t.Fatalf("writes = %v, want %s", got, want)
+	}
+}
+
+// An object deleted outside apply and recreated under the same code by someone else is
+// not the managed one: it is released, never pruned.
+func TestApplyPruneChecksLagoID(t *testing.T) {
+	catalog := newFakeCatalog(t)
+	catalog.server()
+	files := map[string]string{"metrics.yml": catalogMetrics}
+	dir := applyOnce(t, catalog, files)
+	catalog.put("billable_metrics", "billing_volume", map[string]any{"lago_id": "someone-elses", "name": "Theirs"})
+	if err := os.Remove(filepath.Join(dir, "metrics.yml")); err != nil {
+		t.Fatal(err)
+	}
+	rewriteCatalogFile(t, dir, "empty.yml", "billable_metrics: []\n")
+	stdout, _, err := execute(t, "", "--confirm", "prune", "v2", "apply", dir, "--prune")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if writes := catalog.takeWrites(); len(writes) != 0 {
+		t.Fatalf("pruned someone else's object: %v", writes)
+	}
+	if !strings.Contains(stdout, "replaced outside apply") {
+		t.Fatalf("plan:\n%s", stdout)
+	}
+	data, _ := os.ReadFile(filepath.Join(dir, ".lago-state", "org_1.json"))
+	if strings.Contains(string(data), "billing_volume") {
+		t.Fatalf("replaced object still managed: %s", data)
 	}
 }

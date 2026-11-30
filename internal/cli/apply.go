@@ -66,6 +66,8 @@ type applyChildKind struct {
 	// an append-only timeline: only a pending rate can go; active and terminated rates
 	// are history and are left alone.
 	deletable func(existing map[string]any) bool
+	// paginated is false for a list the API returns whole and refuses to page.
+	paginated bool
 }
 
 var (
@@ -78,12 +80,16 @@ var (
 			status, _ := existing["status"].(string)
 			return status == "pending"
 		},
+		// GET /rate_cards/{code}/rates is a timeline returned whole: lago-api answers
+		// 400 invalid_pagination_parameter to limit, after or before.
+		paginated: false,
 	}
 	applyAppliedRateCards = &applyChildKind{
 		key: "applied_rate_cards", label: "applied rate card", wrapper: "applied_rate_card", segment: "applied_rate_cards", identity: "rate_card_code",
 		createFields: []string{"rate_card_code", "units"},
 		updateFields: []string{"units"},
 		deletable:    func(map[string]any) bool { return true },
+		paginated:    true,
 	}
 
 	// applyKinds is in dependency order: an object only references objects of an
@@ -132,15 +138,28 @@ var applyReferences = map[string]map[string]string{
 	"plans":      {},
 }
 
+// Fields lago-api refuses to change once the object is in use, mirrored from its update
+// services so the plan refuses them before any write instead of failing mid-run.
+var (
+	// BillableMetrics::UpdateService::LOCKED_FIELDS, while a plan charge uses the metric.
+	applyMetricLockedFields = []string{"aggregation_type", "weighted_interval", "field_name", "recurring", "rounding_function", "rounding_precision", "expression"}
+	// RateCards::UpdateService::LOCKED_WITH_RATES, once the card has a rate.
+	applyRateCardLockedWithRates = []string{"currency", "applied_pricing_unit_code", "billing_timing", "proration", "regroup_paid_fees", "display_on_invoice"}
+	// RateCardRates::UpdateService::FROZEN_ON_ACTIVE. A terminated rate refuses every field.
+	applyRateFrozenOnActive = []string{"effective_from", "rate_model", "min_amount_cents", "billing_interval_count", "billing_interval_unit"}
+)
+
 const applyStateVersion = 1
 
 // applyState records which objects a folder manages in one organization, so --prune
 // deletes what the folder created and removed, never an object someone else made.
+// Managed maps kind -> code -> lago_id: an object deleted outside apply and recreated
+// under the same code by someone else has another lago_id and is not pruned.
 type applyState struct {
-	Version        int                 `json:"version"`
-	OrganizationID string              `json:"organization_id"`
-	Organization   string              `json:"organization,omitempty"`
-	Managed        map[string][]string `json:"managed"`
+	Version        int                          `json:"version"`
+	OrganizationID string                       `json:"organization_id"`
+	Organization   string                       `json:"organization,omitempty"`
+	Managed        map[string]map[string]string `json:"managed"`
 }
 
 type applyObject struct {
@@ -160,7 +179,20 @@ type applyDesired map[string][]*applyObject
 type applyRemote struct {
 	objects  map[string]map[string]map[string]any            // kind -> code -> object
 	children map[string]map[string]map[string]map[string]any // kind -> parent code -> identity -> child
+	// expanded holds the fields the lists leave out, read with expands[] on the
+	// declared objects that declare them: tax_codes and billable metric filters.
+	expanded map[string]map[string]map[string]any // kind -> code -> field -> value
+	// Read for --prune only, on the objects it would delete.
+	planUsers      map[string][]string // rate card code -> codes of the plans applying it
+	productFilters map[string]int      // product code -> number of product filters
+	// metricCharges maps a billable metric code to the v1 plans with a charge on it. It
+	// is read only when a metric would be deleted or one of its locked fields changed.
+	metricCharges map[string][]string
 }
+
+// applyPruneSet is what --prune would delete: per kind, the managed objects the files
+// dropped that are still the same object in Lago.
+type applyPruneSet map[string]map[string]bool
 
 // applyChange is one line of the plan. The exported fields are what --output json shows.
 type applyChange struct {
@@ -177,6 +209,8 @@ type applyChange struct {
 	path    string
 	body    map[string]any
 	skipped bool
+	// createdID is the lago_id the API answered for a create, recorded in the state.
+	createdID string
 }
 
 const (
@@ -202,7 +236,11 @@ func newV2ApplyCommand(app *App) *cobra.Command {
 			"the files no longer declare, and never touches an object the folder did not create or adopt. " +
 			"The applied rate cards of a declared plan and the pending rates of a declared rate card belong to that object, " +
 			"so --prune also removes the ones the files dropped. Active and terminated rates are history and are kept. " +
-			"Deleting asks for confirmation; pass --confirm prune in scripts.",
+			"--prune refuses, before any write, a delete that Lago would cascade to objects the run keeps: the products of a category, " +
+			"the rate cards and filters of a product, the v1 charges on a billable metric, or a rate card a plan still applies. " +
+			"Deleting asks for confirmation; pass --confirm prune in scripts.\n\n" +
+			"A change Lago refuses in the object's current state is refused in the plan too: the fields locked on a rate card that has rates, " +
+			"on an active or terminated rate, on the currency of a plan with applied rate cards, and on a billable metric a v1 plan charges.",
 		Example: "  lago v2 apply billing/ --dry-run\n  lago v2 apply billing/\n  lago v2 apply billing/ --prune --confirm prune",
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -234,7 +272,7 @@ func runApply(ctx context.Context, app *App, dir, statePath string, prune bool) 
 		return apperr.New(apperr.ExitGeneral, "the organization response has no lago_id", "Check that the profile points at a Lago API that serves /api/v2/organizations.")
 	}
 	if statePath == "" {
-		statePath = filepath.Join(dir, ".lago-state", orgID+".json")
+		statePath = defaultApplyStatePath(dir, orgID)
 	}
 	state, err := readApplyState(statePath, orgID)
 	if err != nil {
@@ -242,7 +280,7 @@ func runApply(ctx context.Context, app *App, dir, statePath string, prune bool) 
 	}
 	state.Organization = orgName
 
-	remote, err := fetchApplyRemote(ctx, client, desired)
+	remote, err := fetchApplyRemote(ctx, client, desired, state, prune)
 	if err != nil {
 		return err
 	}
@@ -286,6 +324,15 @@ func runApply(ctx context.Context, app *App, dir, statePath string, prune bool) 
 	}
 	fmt.Fprintf(app.Err, "Applied %d change(s). State saved to %s.\n", len(applied), statePath)
 	return nil
+}
+
+// defaultApplyStatePath puts the state next to the catalog: in DIR, or in the folder of
+// the file when DIR is a single file.
+func defaultApplyStatePath(dir, orgID string) string {
+	if info, err := os.Stat(dir); err == nil && !info.IsDir() {
+		dir = filepath.Dir(dir)
+	}
+	return filepath.Join(dir, ".lago-state", orgID+".json")
 }
 
 // --- loading ---------------------------------------------------------------------
@@ -545,16 +592,24 @@ func applyGet(ctx context.Context, client *transport.Client, path string) (any, 
 	return value, nil
 }
 
-// applyList walks a v2 cursor-paginated list and returns its items keyed by field.
-func applyList(ctx context.Context, client *transport.Client, path, key, field string) (map[string]map[string]any, error) {
+// applyList reads a v2 list and returns its items keyed by field. A paginated list is
+// walked with the cursor; an unpaginated one is a single GET with no pagination
+// parameter, which lago-api would refuse.
+func applyList(ctx context.Context, client *transport.Client, path string, query url.Values, paginated bool, key, field string) (map[string]map[string]any, error) {
 	items := map[string]map[string]any{}
 	after := ""
 	for {
-		query := url.Values{"limit": {fmt.Sprint(maxCursorPageSize)}}
-		if after != "" {
-			query.Set("after", after)
+		pageQuery := url.Values{}
+		for name, values := range query {
+			pageQuery[name] = values
 		}
-		response, err := client.Do(ctx, transport.Request{Method: http.MethodGet, Path: path, Query: query, Idempotent: true, APIVersion: "v2"})
+		if paginated {
+			pageQuery.Set("limit", fmt.Sprint(maxCursorPageSize))
+			if after != "" {
+				pageQuery.Set("after", after)
+			}
+		}
+		response, err := client.Do(ctx, transport.Request{Method: http.MethodGet, Path: path, Query: pageQuery, Idempotent: true, APIVersion: "v2"})
 		if err != nil {
 			return nil, err
 		}
@@ -571,21 +626,44 @@ func applyList(ctx context.Context, client *transport.Client, path, key, field s
 				}
 			}
 		}
-		after = nextCursor(value)
-		if after == "" {
+		if !paginated {
 			return items, nil
 		}
+		next := nextCursor(value)
+		if next == "" || next == after {
+			return items, nil
+		}
+		after = next
 	}
 }
 
-func fetchApplyRemote(ctx context.Context, client *transport.Client, desired applyDesired) (*applyRemote, error) {
-	remote := &applyRemote{objects: map[string]map[string]map[string]any{}, children: map[string]map[string]map[string]map[string]any{}}
+func fetchApplyRemote(ctx context.Context, client *transport.Client, desired applyDesired, state *applyState, prune bool) (*applyRemote, error) {
+	remote := &applyRemote{
+		objects:        map[string]map[string]map[string]any{},
+		children:       map[string]map[string]map[string]map[string]any{},
+		expanded:       map[string]map[string]map[string]any{},
+		planUsers:      map[string][]string{},
+		productFilters: map[string]int{},
+	}
 	for _, kind := range applyKinds {
-		objects, err := applyList(ctx, client, kind.path, kind.key, "code")
+		objects, err := applyList(ctx, client, kind.path, nil, true, kind.key, "code")
 		if err != nil {
 			return nil, fmt.Errorf("list %s: %w", kind.key, err)
 		}
 		remote.objects[kind.key] = objects
+		remote.expanded[kind.key] = map[string]map[string]any{}
+		for _, object := range desired[kind.key] {
+			if _, exists := objects[object.code]; !exists {
+				continue
+			}
+			expanded, err := fetchApplyExpanded(ctx, client, kind, object)
+			if err != nil {
+				return nil, err
+			}
+			if expanded != nil {
+				remote.expanded[kind.key][object.code] = expanded
+			}
+		}
 		if kind.child == nil {
 			continue
 		}
@@ -595,14 +673,184 @@ func fetchApplyRemote(ctx context.Context, client *transport.Client, desired app
 				continue
 			}
 			path := kind.path + "/" + url.PathEscape(object.code) + "/" + kind.child.segment
-			children, err := applyList(ctx, client, path, kind.child.key, kind.child.identity)
+			children, err := applyList(ctx, client, path, nil, kind.child.paginated, kind.child.key, kind.child.identity)
 			if err != nil {
 				return nil, fmt.Errorf("list %s of %s %q: %w", kind.child.key, kind.label, object.code, err)
 			}
 			remote.children[kind.key][object.code] = children
 		}
 	}
+
+	pruned := applyPruneSet{}
+	if prune {
+		pruned = applyPruneCandidates(desired, remote, state)
+	}
+	for _, code := range sortedStrings(pruned["rate_cards"]) {
+		id, _ := remote.objects["rate_cards"][code]["lago_id"].(string)
+		if id == "" {
+			continue
+		}
+		plans, err := applyList(ctx, client, "/plans", url.Values{"rate_card_id": {id}}, true, "plans", "code")
+		if err != nil {
+			return nil, fmt.Errorf("list the plans applying rate card %q: %w", code, err)
+		}
+		remote.planUsers[code] = sortedKeysOf(plans)
+	}
+	for _, code := range sortedStrings(pruned["products"]) {
+		filters, err := applyList(ctx, client, "/products/"+url.PathEscape(code)+"/filters", nil, true, "filters", "code")
+		if err != nil {
+			return nil, fmt.Errorf("list the filters of product %q: %w", code, err)
+		}
+		remote.productFilters[code] = len(filters)
+	}
+	if len(pruned["billable_metrics"]) > 0 || applyMetricLockedChange(desired, remote) {
+		charges, err := fetchApplyMetricCharges(ctx, client)
+		if err != nil {
+			return nil, err
+		}
+		remote.metricCharges = charges
+	}
 	return remote, nil
+}
+
+// fetchApplyExpanded reads the fields of a declared object that the lists leave out:
+// the taxes of rate cards and plans, the filters of billable metrics. The lists cannot
+// expand them, so this is one GET per object, and only when the files declare the field.
+func fetchApplyExpanded(ctx context.Context, client *transport.Client, kind *applyKind, object *applyObject) (map[string]any, error) {
+	var expands []string
+	if _, declared := object.fields["tax_codes"]; declared {
+		expands = append(expands, "taxes")
+	}
+	if _, declared := object.fields["filters"]; declared && kind.key == "billable_metrics" {
+		expands = append(expands, "filters")
+	}
+	if len(expands) == 0 {
+		return nil, nil
+	}
+	path := kind.path + "/" + url.PathEscape(object.code)
+	response, err := client.Do(ctx, transport.Request{Method: http.MethodGet, Path: path, Query: url.Values{"expands[]": expands}, Idempotent: true, APIVersion: "v2"})
+	if err != nil {
+		return nil, fmt.Errorf("read %s %q: %w", kind.label, object.code, err)
+	}
+	value, err := transport.DecodeJSON(response.Body)
+	if err != nil {
+		return nil, apperr.Wrap(apperr.ExitGeneral, "decode Lago API response", err)
+	}
+	current := unwrapNamedObject(value, kind.wrapper)
+	expanded := map[string]any{}
+	for _, name := range expands {
+		list, ok := current[name].([]any)
+		if !ok {
+			continue // not returned: left uncompared, as before
+		}
+		switch name {
+		case "taxes":
+			codes := make([]any, 0, len(list))
+			for _, raw := range list {
+				if tax, ok := raw.(map[string]any); ok {
+					codes = append(codes, tax["code"])
+				}
+			}
+			expanded["tax_codes"] = codes
+		case "filters":
+			expanded["filters"] = list
+		}
+	}
+	return expanded, nil
+}
+
+// fetchApplyMetricCharges maps each billable metric code to the v1 plans with a charge
+// on it. v2 does not expose this, and a charge both locks the metric's aggregation
+// fields and is discarded with the metric.
+func fetchApplyMetricCharges(ctx context.Context, client *transport.Client) (map[string][]string, error) {
+	users := map[string]map[string]bool{}
+	for page := 1; ; page++ {
+		query := url.Values{"page": {fmt.Sprint(page)}, "per_page": {"100"}}
+		response, err := client.Do(ctx, transport.Request{Method: http.MethodGet, Path: "/plans", Query: query, Idempotent: true, APIVersion: "v1"})
+		if err != nil {
+			return nil, fmt.Errorf("list the v1 plans charging billable metrics: %w", err)
+		}
+		value, err := transport.DecodeJSON(response.Body)
+		if err != nil {
+			return nil, apperr.Wrap(apperr.ExitGeneral, "decode Lago API response", err)
+		}
+		object, _ := value.(map[string]any)
+		plans, _ := object["plans"].([]any)
+		for _, raw := range plans {
+			plan, _ := raw.(map[string]any)
+			planCode, _ := plan["code"].(string)
+			charges, _ := plan["charges"].([]any)
+			for _, rawCharge := range charges {
+				charge, _ := rawCharge.(map[string]any)
+				if metric, _ := charge["billable_metric_code"].(string); metric != "" {
+					if users[metric] == nil {
+						users[metric] = map[string]bool{}
+					}
+					users[metric][planCode] = true
+				}
+			}
+		}
+		meta, _ := object["meta"].(map[string]any)
+		next, ok := jsonInteger(meta["next_page"])
+		if !ok || next <= int64(page) {
+			break
+		}
+	}
+	charges := make(map[string][]string, len(users))
+	for metric, plans := range users {
+		charges[metric] = sortedStrings(plans)
+	}
+	return charges, nil
+}
+
+// applyMetricLockedChange reports whether a declared billable metric differs from Lago
+// on a field that a plan charge locks, so the plan has to know whether it is charged.
+func applyMetricLockedChange(desired applyDesired, remote *applyRemote) bool {
+	for _, object := range desired["billable_metrics"] {
+		current, exists := remote.objects["billable_metrics"][object.code]
+		if !exists {
+			continue
+		}
+		for _, field := range applyMetricLockedFields {
+			value, declared := object.fields[field]
+			existing, observable := current[field]
+			if declared && observable && !applyValuesEqual(existing, value) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// applyPruneCandidates lists the managed objects the files dropped that are still in
+// Lago under the lago_id the state recorded.
+func applyPruneCandidates(desired applyDesired, remote *applyRemote, state *applyState) applyPruneSet {
+	pruned := applyPruneSet{}
+	for _, kind := range applyKinds {
+		if !kind.deletable {
+			continue
+		}
+		declared := map[string]bool{}
+		for _, object := range desired[kind.key] {
+			declared[object.code] = true
+		}
+		pruned[kind.key] = map[string]bool{}
+		for code, id := range state.Managed[kind.key] {
+			if !declared[code] && applySameObject(remote.objects[kind.key][code], id) {
+				pruned[kind.key][code] = true
+			}
+		}
+	}
+	return pruned
+}
+
+// applySameObject reports whether a Lago object is the one the state recorded.
+func applySameObject(object map[string]any, id string) bool {
+	if object == nil {
+		return false
+	}
+	current, _ := object["lago_id"].(string)
+	return id != "" && current == id
 }
 
 // --- planning ----------------------------------------------------------------------
@@ -611,11 +859,18 @@ func planApply(desired applyDesired, remote *applyRemote, state *applyState, pru
 	if err := checkApplyReferences(desired, remote); err != nil {
 		return nil, err
 	}
+	pruned := applyPruneSet{}
+	if prune {
+		pruned = applyPruneCandidates(desired, remote, state)
+		if err := checkApplyPrune(desired, remote, pruned); err != nil {
+			return nil, err
+		}
+	}
 	var upserts, childUpserts, childDeletes, deletes []*applyChange
 	for _, kind := range applyKinds {
 		var kindChildDeletes []*applyChange
 		existing := remote.objects[kind.key]
-		managed := stringSet(state.Managed[kind.key])
+		managed := state.Managed[kind.key]
 		declared := map[string]bool{}
 		for _, object := range desired[kind.key] {
 			declared[object.code] = true
@@ -636,7 +891,11 @@ func planApply(desired applyDesired, remote *applyRemote, state *applyState, pru
 				}
 				upserts = append(upserts, change)
 			} else {
-				fields, err := diffApplyFields(kind.label, object.code, current, object.fields, kind.updateFields)
+				observed := copyFields(current)
+				for field, value := range remote.expanded[kind.key][object.code] {
+					observed[field] = value
+				}
+				fields, err := diffApplyFields(kind.label, object.code, observed, object.fields, kind.updateFields, applyLockedFields(kind, object.code, remote))
 				if err != nil {
 					return nil, err
 				}
@@ -646,7 +905,7 @@ func planApply(desired applyDesired, remote *applyRemote, state *applyState, pru
 				} else {
 					change.Action, change.method, change.path, change.body = applyUpdate, http.MethodPut, path, pickFields(object.fields, fields)
 				}
-				if !managed[object.code] {
+				if _, isManaged := managed[object.code]; !isManaged {
 					change.Note = "adopted: already in Lago, now managed"
 				}
 				upserts = append(upserts, change)
@@ -654,7 +913,7 @@ func planApply(desired applyDesired, remote *applyRemote, state *applyState, pru
 			if kind.child == nil || (!exists && kind.child.sentWithParent) {
 				continue
 			}
-			created, removed, err := planApplyChildren(kind, object, remote.children[kind.key][object.code], exists, prune)
+			created, removed, err := planApplyChildren(kind, object, current, remote.children[kind.key][object.code], exists, prune)
 			if err != nil {
 				return nil, err
 			}
@@ -663,12 +922,17 @@ func planApply(desired applyDesired, remote *applyRemote, state *applyState, pru
 		}
 		// Children go in reverse kind order too: applied rate cards before rates.
 		childDeletes = append(kindChildDeletes, childDeletes...)
-		for _, code := range sortedStrings(managed) {
+		for _, code := range sortedKeysOf(managed) {
 			if declared[code] {
 				continue
 			}
-			if _, exists := existing[code]; !exists {
+			object, exists := existing[code]
+			if !exists {
 				continue // already gone; the state forgets it
+			}
+			if !applySameObject(object, managed[code]) {
+				deletes = append(deletes, &applyChange{Action: applyRelease, Kind: kind.label, Code: code, kind: kind, Note: "replaced outside apply (another lago_id); left in Lago and no longer managed"})
+				continue
 			}
 			if !kind.deletable {
 				deletes = append(deletes, &applyChange{Action: applyRelease, Kind: kind.label, Code: code, kind: kind, Note: "the API cannot delete a " + kind.label + "; left in Lago and no longer managed"})
@@ -694,19 +958,83 @@ func planApply(desired applyDesired, remote *applyRemote, state *applyState, pru
 	return plan, nil
 }
 
-func planApplyChildren(kind *applyKind, object *applyObject, existing map[string]map[string]any, parentExists, prune bool) ([]*applyChange, []*applyChange, error) {
+// applyLockedFields returns the update fields lago-api refuses for this object in its
+// current state, with the reason, so diffApplyFields refuses them in the plan.
+func applyLockedFields(kind *applyKind, code string, remote *applyRemote) map[string]string {
+	locked := map[string]string{}
+	switch kind.key {
+	case "billable_metrics":
+		if plans := remote.metricCharges[code]; len(plans) > 0 {
+			for _, field := range applyMetricLockedFields {
+				locked[field] = "it is charged by v1 plan(s) " + strings.Join(plans, ", ")
+			}
+		}
+	case "rate_cards":
+		if len(remote.children["rate_cards"][code]) > 0 {
+			for _, field := range applyRateCardLockedWithRates {
+				locked[field] = "the rate card has rates"
+			}
+		}
+		for plan, children := range remote.children["plans"] {
+			if _, applied := children[code]; applied && locked["currency"] == "" {
+				locked["currency"] = fmt.Sprintf("plan %q applies the rate card", plan)
+			}
+		}
+	case "plans":
+		if len(remote.children["plans"][code]) > 0 {
+			locked["currency"] = "the plan has applied rate cards"
+		}
+	}
+	return locked
+}
+
+// applyRateLockedFields mirrors RateCardRates::UpdateService: a terminated rate is
+// frozen, an active rate only takes new pricing values.
+func applyRateLockedFields(current map[string]any) map[string]string {
+	locked := map[string]string{}
+	switch status, _ := current["status"].(string); status {
+	case "terminated":
+		for _, field := range applyRates.updateFields {
+			locked[field] = "the rate is terminated"
+		}
+	case "active":
+		for _, field := range applyRateFrozenOnActive {
+			locked[field] = "the rate is active"
+		}
+	}
+	return locked
+}
+
+func planApplyChildren(kind *applyKind, object *applyObject, parent map[string]any, existing map[string]map[string]any, parentExists, prune bool) ([]*applyChange, []*applyChange, error) {
 	child := kind.child
 	base := kind.path + "/" + url.PathEscape(object.code) + "/" + child.segment
+	isRates := child == applyRates
+	arrears := isRates && applyArrears(object, parent)
 	var upserts, deletes []*applyChange
 	declared := map[string]bool{}
 	for _, item := range object.children {
 		declared[item.identity] = true
+	}
+	for _, item := range object.children {
+		compared := item.fields
+		if arrears {
+			compared = applyStartOfDay(item.fields)
+		}
 		current, exists := existing[item.identity]
 		if !exists {
+			if isRates {
+				if err := checkApplyRateSlot(object.code, item.identity, compared, existing, declared, prune); err != nil {
+					return nil, nil, err
+				}
+			}
 			upserts = append(upserts, &applyChange{Action: applyCreate, Kind: child.label, Code: item.identity, Parent: object.code, child: child, method: http.MethodPost, path: base, body: copyFields(item.fields)})
 			continue
 		}
-		fields, err := diffApplyFields(child.label, item.identity, current, item.fields, child.updateFields)
+		var locked map[string]string
+		if isRates {
+			locked = applyRateLockedFields(current)
+		}
+		fields, err := diffApplyFields(child.label, item.identity, current, compared, child.updateFields, locked)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -731,21 +1059,74 @@ func planApplyChildren(kind *applyKind, object *applyObject, existing map[string
 		}
 		deletes = append(deletes, change)
 	}
+	if isRates && prune {
+		// A replaced pending rate goes before the creates: lago-api refuses a second rate
+		// on the same effective_from (value_already_exist).
+		return append(deletes, upserts...), nil, nil
+	}
 	return upserts, deletes, nil
 }
 
+// checkApplyRateSlot refuses a new rate whose effective_from another rate of the card
+// already holds, unless --prune deletes that pending rate first.
+func checkApplyRateSlot(card, code string, fields map[string]any, existing map[string]map[string]any, declared map[string]bool, prune bool) error {
+	start, ok := applyTime(fields["effective_from"])
+	if !ok {
+		return nil
+	}
+	for _, other := range sortedKeysOf(existing) {
+		taken, ok := applyTime(existing[other]["effective_from"])
+		if !ok || !taken.Equal(start) {
+			continue
+		}
+		if !declared[other] && prune && applyRates.deletable(existing[other]) {
+			return nil // deleted before the create
+		}
+		suggestion := "Give the new rate another effective_from."
+		if !declared[other] && applyRates.deletable(existing[other]) {
+			suggestion = "Pass --prune to replace the pending rate, or give the new rate another effective_from."
+		}
+		return apperr.New(apperr.ExitUsage, fmt.Sprintf("rate %q of rate card %q: rate %q already starts at %s", code, card, other, applyValueText(existing[other]["effective_from"])), suggestion)
+	}
+	return nil
+}
+
+// applyArrears reports whether a rate card bills in arrears, as declared or as in Lago.
+// arrears is the API default.
+func applyArrears(object *applyObject, current map[string]any) bool {
+	timing, declared := object.fields["billing_timing"].(string)
+	if !declared {
+		timing, _ = current["billing_timing"].(string)
+	}
+	return timing == "" || timing == "arrears"
+}
+
+// applyStartOfDay mirrors RateCardRate#normalize_effective_from: on an arrears card the
+// API moves effective_from to the start of its UTC day, so the files are compared with
+// the value Lago stores.
+func applyStartOfDay(fields map[string]any) map[string]any {
+	start, ok := applyTime(fields["effective_from"])
+	if !ok {
+		return fields
+	}
+	normalized := copyFields(fields)
+	start = start.UTC()
+	normalized["effective_from"] = time.Date(start.Year(), start.Month(), start.Day(), 0, 0, 0, 0, time.UTC).Format(time.RFC3339)
+	return normalized
+}
+
 // diffApplyFields returns the declared fields whose value differs from Lago's. A field
-// the API does not return (tax_codes, a rate's effective_from) cannot be compared and
-// is only sent on create. A difference on a field the API will not update is an error:
-// the object has to be replaced under a new code.
-func diffApplyFields(label, code string, current, desired map[string]any, updatable []string) ([]string, error) {
+// the API does not return cannot be compared and is only sent on create. A difference
+// on a field the API will not update, or will not update in the object's current state
+// (locked, with the reason), is an error raised before any write.
+func diffApplyFields(label, code string, current, desired map[string]any, updatable []string, locked map[string]string) ([]string, error) {
 	var changed []string
 	for _, key := range sortedKeysOf(desired) {
 		if key == "code" {
 			continue
 		}
 		existing, observable := current[key]
-		if !observable || applyValuesEqual(existing, desired[key]) {
+		if !observable || applyValuesEqual(applyComparable(key, existing), applyComparable(key, desired[key])) {
 			continue
 		}
 		if !contains(updatable, key) {
@@ -753,9 +1134,155 @@ func diffApplyFields(label, code string, current, desired map[string]any, updata
 				fmt.Sprintf("%s %q: %s cannot change in place (Lago has %s, the files declare %s)", label, code, key, applyValueText(existing), applyValueText(desired[key])),
 				"Declare a new object under a new code, or restore the current value.")
 		}
+		if reason := locked[key]; reason != "" {
+			suggestion := "Declare a new object under a new code, or restore the current value."
+			if label == applyRates.label {
+				suggestion = "Add a new rate with a later effective_from, or restore the current value."
+			}
+			return nil, apperr.New(apperr.ExitUsage,
+				fmt.Sprintf("%s %q: %s cannot change because %s (Lago has %s, the files declare %s)", label, code, key, reason, applyValueText(existing), applyValueText(desired[key])),
+				suggestion)
+		}
 		changed = append(changed, key)
 	}
 	return changed, nil
+}
+
+// applyComparable puts the fields Lago returns in another shape than the files declare
+// into one shape: tax codes as a sorted list, metric filters as key -> sorted values.
+func applyComparable(key string, value any) any {
+	switch key {
+	case "tax_codes":
+		list, ok := value.([]any)
+		if !ok {
+			return value
+		}
+		codes := make([]string, 0, len(list))
+		for _, item := range list {
+			codes = append(codes, fmt.Sprint(item))
+		}
+		sort.Strings(codes)
+		sorted := make([]any, 0, len(codes))
+		for _, code := range codes {
+			sorted = append(sorted, code)
+		}
+		return sorted
+	case "filters":
+		list, ok := value.([]any)
+		if !ok {
+			return value
+		}
+		filters := make(map[string]any, len(list))
+		for _, raw := range list {
+			filter, _ := raw.(map[string]any)
+			name := fmt.Sprint(filter["key"])
+			values, _ := filter["values"].([]any)
+			filters[name] = applyComparable("tax_codes", values)
+		}
+		return filters
+	}
+	return value
+}
+
+// checkApplyPrune refuses a --prune whose deletes would take more with them than the
+// plan shows. lago-api cascades: a product category deletes its products, a product its
+// rate cards, rates and filters, a billable metric discards the v1 charges on it. And it
+// refuses to delete a rate card a plan still applies. Each dependent has to be pruned
+// in the same run, or the delete is refused before any write.
+func checkApplyPrune(desired applyDesired, remote *applyRemote, pruned applyPruneSet) error {
+	declaredObject := map[string]map[string]*applyObject{}
+	for key, objects := range desired {
+		declaredObject[key] = map[string]*applyObject{}
+		for _, object := range objects {
+			declaredObject[key][object.code] = object
+		}
+	}
+	// reference is the code an object names in field once the run is over: the
+	// declared value when the files set it, otherwise Lago's.
+	reference := func(kind, code, field string) string {
+		if object := declaredObject[kind][code]; object != nil {
+			if value, declared := object.fields[field]; declared {
+				text, _ := value.(string)
+				return text
+			}
+		}
+		text, _ := remote.objects[kind][code][field].(string)
+		return text
+	}
+	codes := func(kind string) []string {
+		set := map[string]bool{}
+		for code := range remote.objects[kind] {
+			set[code] = true
+		}
+		for code := range declaredObject[kind] {
+			set[code] = true
+		}
+		return sortedStrings(set)
+	}
+	var problems []string
+	dependents := func(parentKind, parentLabel, childKind, childLabel, field, verb string) {
+		for _, parent := range sortedStrings(pruned[parentKind]) {
+			var kept []string
+			for _, code := range codes(childKind) {
+				if reference(childKind, code, field) == parent && !pruned[childKind][code] {
+					kept = append(kept, code)
+				}
+			}
+			if len(kept) > 0 {
+				problems = append(problems, fmt.Sprintf("%s %q would %s %s(s) %s, which this run does not prune", parentLabel, parent, verb, childLabel, strings.Join(kept, ", ")))
+			}
+		}
+	}
+	dependents("product_categories", "product category", "products", "product", "product_category_code", "also delete")
+	dependents("products", "product", "rate_cards", "rate card", "product_code", "also delete")
+	dependents("billable_metrics", "billable metric", "products", "product", "billable_metric_code", "orphan")
+	for _, code := range sortedStrings(pruned["products"]) {
+		if count := remote.productFilters[code]; count > 0 {
+			problems = append(problems, fmt.Sprintf("product %q would also delete its %d product filter(s), which apply does not manage", code, count))
+		}
+	}
+	for _, code := range sortedStrings(pruned["billable_metrics"]) {
+		if plans := remote.metricCharges[code]; len(plans) > 0 {
+			problems = append(problems, fmt.Sprintf("billable metric %q would also discard the charges of v1 plan(s) %s", code, strings.Join(plans, ", ")))
+		}
+	}
+	for _, code := range sortedStrings(pruned["rate_cards"]) {
+		users := map[string]bool{}
+		for _, plan := range remote.planUsers[code] {
+			users[plan] = true
+		}
+		for plan, object := range declaredObject["plans"] {
+			for _, child := range object.children {
+				if child.identity == code {
+					users[plan] = true
+				}
+			}
+		}
+		var kept []string
+		for _, plan := range sortedStrings(users) {
+			object := declaredObject["plans"][plan]
+			removed := object != nil
+			if object != nil {
+				for _, child := range object.children {
+					if child.identity == code {
+						removed = false
+					}
+				}
+			}
+			// A declared plan that dropped the card loses it before the delete runs.
+			if !removed {
+				kept = append(kept, plan)
+			}
+		}
+		if len(kept) > 0 {
+			problems = append(problems, fmt.Sprintf("rate card %q is still applied by plan(s) %s", code, strings.Join(kept, ", ")))
+		}
+	}
+	if len(problems) == 0 {
+		return nil
+	}
+	return apperr.New(apperr.ExitUsage, "--prune refused, nothing was changed:\n  "+strings.Join(problems, "\n  "),
+		"Drop the dependents from the files as well when the folder manages them, or keep declaring these objects.")
 }
 
 func checkApplyReferences(desired applyDesired, remote *applyRemote) error {
@@ -795,8 +1322,9 @@ func checkApplyReferences(desired applyDesired, remote *applyRemote) error {
 
 // applyValuesEqual compares a value read from Lago with a declared one. Numbers compare
 // as exact decimals whether they arrive as JSON numbers or strings ("0.7" and 0.70 are
-// equal; the API returns rate amounts as strings). Maps compare as subsets: the API
-// adds defaulted keys, such as empty pricing_group_keys, that a file need not repeat.
+// equal; the API returns rate amounts as strings). A declared map is complete: a key
+// Lago has and the files dropped is a difference, unless its value is empty (null, "",
+// [] or {}), as the defaulted pricing_group_keys the API adds.
 func applyValuesEqual(existing, desired any) bool {
 	// Timestamps compare as instants: the API answers 2026-11-01T00:00:00.000000Z for a
 	// declared 2026-11-01T00:00:00Z.
@@ -821,6 +1349,11 @@ func applyValuesEqual(existing, desired any) bool {
 				return false
 			}
 		}
+		for key, value := range current {
+			if _, declared := typed[key]; !declared && !applyEmpty(value) {
+				return false
+			}
+		}
 		return true
 	case []any:
 		current, ok := existing.([]any)
@@ -842,6 +1375,20 @@ func applyValuesEqual(existing, desired any) bool {
 	}
 }
 
+func applyEmpty(value any) bool {
+	switch typed := value.(type) {
+	case nil:
+		return true
+	case string:
+		return typed == ""
+	case []any:
+		return len(typed) == 0
+	case map[string]any:
+		return len(typed) == 0
+	}
+	return false
+}
+
 func sameScalarKind(left, right any) bool {
 	switch left.(type) {
 	case bool:
@@ -854,13 +1401,22 @@ func sameScalarKind(left, right any) bool {
 	return false
 }
 
+// applyTimeLayouts are the timestamp forms a file may use: RFC 3339, as the API
+// answers, and the date-only form an unquoted YAML date keeps (2026-12-01, read as
+// midnight UTC, as lago-api reads it).
+var applyTimeLayouts = []string{time.RFC3339Nano, "2006-01-02"}
+
 func applyTime(value any) (time.Time, bool) {
 	text, ok := value.(string)
 	if !ok {
 		return time.Time{}, false
 	}
-	parsed, err := time.Parse(time.RFC3339Nano, text)
-	return parsed, err == nil
+	for _, layout := range applyTimeLayouts {
+		if parsed, err := time.Parse(layout, text); err == nil {
+			return parsed, true
+		}
+	}
+	return time.Time{}, false
 }
 
 func applyDecimal(value any) (*big.Rat, bool) {
@@ -970,8 +1526,12 @@ func executeApply(ctx context.Context, app *App, changes []*applyChange) ([]*app
 		}
 		// Catalog writes are not replayed: lago-api reads no Idempotency-Key, so a
 		// retried create could duplicate and a retried delete could hit a new object.
-		if _, _, err := app.Request(ctx, request); err != nil {
+		value, _, err := app.Request(ctx, request)
+		if err != nil {
 			return applied, applyWriteError(change, err, len(applied))
+		}
+		if change.Action == applyCreate && change.kind != nil {
+			change.createdID, _ = unwrapNamedObject(value, change.kind.wrapper)["lago_id"].(string)
 		}
 		applied = append(applied, change)
 	}
@@ -997,7 +1557,7 @@ func applyWriteError(change *applyChange, err error, done int) error {
 // --- state -------------------------------------------------------------------------
 
 func readApplyState(path, orgID string) (*applyState, error) {
-	state := &applyState{Version: applyStateVersion, OrganizationID: orgID, Managed: map[string][]string{}}
+	state := &applyState{Version: applyStateVersion, OrganizationID: orgID, Managed: map[string]map[string]string{}}
 	data, err := os.ReadFile(filepath.Clean(path))
 	if errors.Is(err, fs.ErrNotExist) {
 		return state, nil
@@ -1015,17 +1575,18 @@ func readApplyState(path, orgID string) (*applyState, error) {
 		return nil, apperr.New(apperr.ExitUsage, fmt.Sprintf("%s belongs to organization %s, not %s", path, state.OrganizationID, orgID), "Check the profile, or pass --state for this organization.")
 	}
 	if state.Managed == nil {
-		state.Managed = map[string][]string{}
+		state.Managed = map[string]map[string]string{}
 	}
 	return state, nil
 }
 
-// writeApplyState records what the folder manages after a run: the previously managed
-// objects that still exist and were not released or deleted, every declared object
-// that exists in Lago, and every object this run created.
+// writeApplyState records what the folder manages after a run, with each object's
+// lago_id: the previously managed objects that are still the same object in Lago and
+// were not released or deleted, every declared object that exists in Lago, and every
+// object this run created.
 func writeApplyState(path string, state *applyState, desired applyDesired, remote *applyRemote, applied []*applyChange) error {
 	removed := map[string]bool{}
-	created := map[string]bool{}
+	created := map[string]map[string]string{}
 	for _, change := range applied {
 		if change.kind == nil {
 			continue
@@ -1034,22 +1595,25 @@ func writeApplyState(path string, state *applyState, desired applyDesired, remot
 		case applyDelete:
 			removed[change.kind.key+"/"+change.Code] = true
 		case applyCreate:
-			created[change.kind.key+"/"+change.Code] = true
+			if created[change.kind.key] == nil {
+				created[change.kind.key] = map[string]string{}
+			}
+			created[change.kind.key][change.Code] = change.createdID
 		}
 	}
-	managed := map[string][]string{}
+	managed := map[string]map[string]string{}
 	for _, kind := range applyKinds {
-		set := map[string]bool{}
-		for _, code := range state.Managed[kind.key] {
-			if _, exists := remote.objects[kind.key][code]; exists {
-				set[code] = true
+		set := map[string]string{}
+		for code, id := range state.Managed[kind.key] {
+			if applySameObject(remote.objects[kind.key][code], id) {
+				set[code] = id
 			}
 		}
 		declared := map[string]bool{}
 		for _, object := range desired[kind.key] {
 			declared[object.code] = true
-			if _, exists := remote.objects[kind.key][object.code]; exists {
-				set[object.code] = true
+			if current, exists := remote.objects[kind.key][object.code]; exists {
+				set[object.code], _ = current["lago_id"].(string)
 			}
 		}
 		for code := range set {
@@ -1057,27 +1621,49 @@ func writeApplyState(path string, state *applyState, desired applyDesired, remot
 				delete(set, code)
 			}
 		}
-		for id := range created {
-			if prefix := kind.key + "/"; strings.HasPrefix(id, prefix) {
-				set[strings.TrimPrefix(id, prefix)] = true
-			}
+		for code, id := range created[kind.key] {
+			set[code] = id
 		}
 		if len(set) > 0 {
-			managed[kind.key] = sortedStrings(set)
+			managed[kind.key] = set
 		}
 	}
 	state.Managed = managed
-	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-		return apperr.Wrap(apperr.ExitGeneral, "write apply state", err)
-	}
 	encoded, err := json.MarshalIndent(state, "", "  ")
 	if err != nil {
 		return apperr.Wrap(apperr.ExitGeneral, "encode apply state", err)
 	}
-	if err := os.WriteFile(path, append(encoded, '\n'), 0o600); err != nil {
+	if err := writeFileAtomic(path, append(encoded, '\n')); err != nil {
 		return apperr.Wrap(apperr.ExitGeneral, "write apply state", err)
 	}
 	return nil
+}
+
+// writeFileAtomic writes to a temporary file in the same folder and renames it over
+// path, so a crash or a full disk never leaves a truncated state behind.
+func writeFileAtomic(path string, data []byte) error {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return err
+	}
+	temporary, err := os.CreateTemp(dir, "."+filepath.Base(path)+".*.tmp")
+	if err != nil {
+		return err
+	}
+	name := temporary.Name()
+	defer func() { _ = os.Remove(name) }() // a no-op once the rename succeeded
+	if _, err := temporary.Write(data); err != nil {
+		_ = temporary.Close()
+		return err
+	}
+	if err := temporary.Sync(); err != nil {
+		_ = temporary.Close()
+		return err
+	}
+	if err := temporary.Close(); err != nil {
+		return err
+	}
+	return os.Rename(name, path)
 }
 
 // --- helpers -----------------------------------------------------------------------
@@ -1105,14 +1691,6 @@ func pickFields(fields map[string]any, keys []string) map[string]any {
 		picked[key] = fields[key]
 	}
 	return picked
-}
-
-func stringSet(values []string) map[string]bool {
-	set := make(map[string]bool, len(values))
-	for _, value := range values {
-		set[value] = true
-	}
-	return set
 }
 
 func sortedStrings(set map[string]bool) []string {
