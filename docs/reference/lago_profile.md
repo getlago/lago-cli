@@ -30,4 +30,5 @@ Manage configured Lago profiles
 
 * [lago](lago)	 - The official CLI for Lago billing
 * [lago profile add](lago_profile_add)	 - Add or update a named profile and validate its credentials
+* [lago profile delete](lago_profile_delete)	 - Delete a named profile and its stored API key
 * [lago profile list](lago_profile_list)	 - List configured profiles without their API keys
