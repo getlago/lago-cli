@@ -7,8 +7,9 @@ Delete a named profile and its stored API key
 Delete a named profile and its stored API key from the local configuration.
 
 Nothing is changed in Lago: the API key stays valid until it is revoked in the Lago app.
-Deleting asks for confirmation; pass --confirm NAME in scripts. Deleting the current
-profile leaves no profile current until one is selected again.
+Deleting asks for confirmation; pass --confirm NAME in scripts. When the deleted profile
+was the active one, the command names the profile later commands will use, if any;
+select another with --profile NAME or LAGO_PROFILE.
 
 ```
 lago profile delete NAME [flags]

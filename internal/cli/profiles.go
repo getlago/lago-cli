@@ -1,10 +1,7 @@
 package cli
 
 import (
-	"bufio"
-	"errors"
 	"fmt"
-	"io"
 	"os"
 	"strings"
 
@@ -94,7 +91,7 @@ func newProfileAddCommand(app *App) *cobra.Command {
 // newProfileDeleteCommand removes a profile and its stored API key from the local
 // configuration. It never calls the API, so it works for a profile whose key was
 // revoked, and it is gated like any other destructive command: --confirm NAME in
-// scripts, a y/N prompt in a terminal.
+// scripts, the typed name for a live profile and y/N for a test one in a terminal.
 func newProfileDeleteCommand(app *App) *cobra.Command {
 	return &cobra.Command{
 		Use:     "delete NAME",
@@ -102,8 +99,9 @@ func newProfileDeleteCommand(app *App) *cobra.Command {
 		Short:   "Delete a named profile and its stored API key",
 		Long: "Delete a named profile and its stored API key from the local configuration.\n\n" +
 			"Nothing is changed in Lago: the API key stays valid until it is revoked in the Lago app.\n" +
-			"Deleting asks for confirmation; pass --confirm NAME in scripts. Deleting the current\n" +
-			"profile leaves no profile current until one is selected again.",
+			"Deleting asks for confirmation; pass --confirm NAME in scripts. When the deleted profile\n" +
+			"was the active one, the command names the profile later commands will use, if any;\n" +
+			"select another with --profile NAME or LAGO_PROFILE.",
 		Example: "  lago profile delete staging\n  lago profile delete staging --confirm staging",
 		Args:    cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
@@ -116,36 +114,62 @@ func newProfileDeleteCommand(app *App) *cobra.Command {
 			if err != nil {
 				return apperr.Wrap(apperr.ExitGeneral, "load configuration", err)
 			}
-			if _, exists := cfg.Profiles[name]; !exists {
+			target, exists := cfg.Profiles[name]
+			if !exists {
 				return apperr.New(apperr.ExitNotFound, fmt.Sprintf("profile %q does not exist", name), "Run `lago profile list` to see configured profiles.")
 			}
+			// Same precedence as config.Resolve and `profile list`, so "active" covers a
+			// profile selected by --profile, LAGO_PROFILE or the implicit default too.
+			wasActive := firstNonBlank(app.profile, os.Getenv("LAGO_PROFILE"), cfg.CurrentProfile, "default") == name
 			if app.dryRun {
 				fmt.Fprintf(app.Out, "Would delete profile %q from %s.\n", name, path)
 				return nil
 			}
-			if err := confirmProfileDelete(app, name); err != nil {
+			if err := confirmProfileDelete(app, name, target); err != nil {
 				return err
 			}
 			delete(cfg.Profiles, name)
-			wasCurrent := cfg.CurrentProfile == name
-			if wasCurrent {
+			if cfg.CurrentProfile == name {
 				cfg.CurrentProfile = ""
 			}
 			if err := config.Save(path, cfg); err != nil {
 				return apperr.Wrap(apperr.ExitGeneral, "save configuration", err)
 			}
 			fmt.Fprintf(app.Out, "Profile %q deleted.\n", name)
-			if wasCurrent {
-				fmt.Fprintf(app.Err, "%q was the current profile; no profile is current now. Pass --profile NAME or run `lago profile add NAME --use`.\n", name)
+			if wasActive {
+				fmt.Fprintln(app.Err, nextProfileNotice(cfg, name))
 			}
 			return nil
 		},
 	}
 }
 
+// nextProfileNotice says which profile the next command will use once name is gone.
+// Resolution falls back to "default", so clearing current_profile can silently hand
+// commands to another profile, possibly a live one; that is named, never implied.
+// --profile is left out: it applies to this invocation only.
+func nextProfileNotice(cfg config.File, name string) string {
+	envProfile := os.Getenv("LAGO_PROFILE")
+	next := firstNonBlank(envProfile, cfg.CurrentProfile, "default")
+	if profile, ok := cfg.Profiles[next]; ok {
+		mode := firstNonBlank(profile.Mode, config.ModeLive)
+		prefix := ""
+		if mode == config.ModeLive {
+			prefix = "[LIVE] "
+		}
+		return fmt.Sprintf("%s%q was the active profile; commands now use profile %q (mode: %s). Pass --profile NAME or set LAGO_PROFILE to use another.", prefix, name, next, mode)
+	}
+	if strings.TrimSpace(envProfile) == name {
+		return fmt.Sprintf("%q was the active profile and LAGO_PROFILE still names it. Unset LAGO_PROFILE or point it at another profile.", name)
+	}
+	return fmt.Sprintf("%q was the active profile; no configured profile is active now. Pass --profile NAME or set LAGO_PROFILE.", name)
+}
+
 // confirmProfileDelete does not go through App.Confirm: that resolves credentials
 // first, and deleting a broken or revoked profile must not require a working one.
-func confirmProfileDelete(app *App, name string) error {
+// The prompt itself is the shared policy, keyed on the deleted profile's mode: a live
+// profile's key is typed back by name, a test one's takes y/N.
+func confirmProfileDelete(app *App, name string, target config.Profile) error {
 	if app.confirm == name {
 		return nil
 	}
@@ -155,17 +179,5 @@ func confirmProfileDelete(app *App, name string) error {
 	if !isInteractive(app) {
 		return apperr.New(apperr.ExitUsage, fmt.Sprintf("confirmation required to delete profile %q", name), fmt.Sprintf("Pass --confirm %q or rerun in an interactive terminal.", name))
 	}
-	return promptProfileDelete(app.In, app.Err, name)
-}
-
-func promptProfileDelete(in io.Reader, errOut io.Writer, name string) error {
-	fmt.Fprintf(errOut, "Delete profile %q and its stored API key? [y/N]: ", name)
-	value, err := bufio.NewReader(in).ReadString('\n')
-	if err != nil && !errors.Is(err, io.EOF) {
-		return apperr.Wrap(apperr.ExitGeneral, "read confirmation", err)
-	}
-	if answer := strings.ToLower(strings.TrimSpace(value)); answer != "y" && answer != "yes" {
-		return apperr.New(apperr.ExitUsage, "operation cancelled", "No changes were made.")
-	}
-	return nil
+	return promptConfirmation(app.In, app.Err, name, target.Mode != config.ModeTest)
 }
