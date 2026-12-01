@@ -35,4 +35,5 @@ Manage Lago contracts
 * [lago v2 contracts get](lago_v2_contracts_get)	 - Retrieve contract
 * [lago v2 contracts list](lago_v2_contracts_list)	 - List contracts
 * [lago v2 contracts patch](lago_v2_contracts_patch)	 - Update contract
+* [lago v2 contracts publish](lago_v2_contracts_publish)	 - Publish contract
 * [lago v2 contracts update](lago_v2_contracts_update)	 - Update contract

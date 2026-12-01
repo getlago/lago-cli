@@ -21086,6 +21086,16 @@
           },
           {
             "path": [
+              "invoice_usage_on_expiration"
+            ],
+            "flag": "invoice-usage-on-expiration",
+            "type": "boolean",
+            "required": false,
+            "complex": false,
+            "description": "Whether to issue a progressive billing invoice for the subscription usage when the wallet expires. The invoice covers usage from the start of the current billing period until `expiration_at` and is paid first with the remaining credits of this wallet, before the wallet is terminated. The invoice is issued even when the wallet has no credits left or cannot pay its fees. What the wallet does not cover is paid by the other wallets of the customer or is due. Until its expiration invoices are settled (for example while their taxes are computed), the wallet stays active and only pays them. Remaining usage is billed by the regular period invoice, which deducts this invoice. Setting it to `true` requires a premium license and the feature to be enabled for your organization, otherwise the request returns a `403` with code `feature_unavailable`. Default value of false."
+          },
+          {
+            "path": [
               "metadata"
             ],
             "flag": "metadata",
@@ -21539,6 +21549,16 @@
             "required": false,
             "complex": false,
             "description": "A boolean setting that, when set to true, delays issuing an invoice for a wallet top-up until a successful payment is made; if false, the invoice is issued immediately upon wallet top-up, regardless of the payment status. Default value of false."
+          },
+          {
+            "path": [
+              "invoice_usage_on_expiration"
+            ],
+            "flag": "invoice-usage-on-expiration",
+            "type": "boolean",
+            "required": false,
+            "complex": false,
+            "description": "Whether to issue a progressive billing invoice for the subscription usage when the wallet expires. The invoice covers usage from the start of the current billing period until `expiration_at` and is paid first with the remaining credits of this wallet, before the wallet is terminated. The invoice is issued even when the wallet has no credits left or cannot pay its fees. What the wallet does not cover is paid by the other wallets of the customer or is due. Until its expiration invoices are settled (for example while their taxes are computed), the wallet stays active and only pays them. Remaining usage is billed by the regular period invoice, which deducts this invoice. Setting it to `true` requires a premium license and the feature to be enabled for your organization, otherwise the request returns a `403` with code `feature_unavailable`. Default value of false."
           },
           {
             "path": [
@@ -22752,7 +22772,7 @@
             "required": false,
             "nullable": true,
             "complex": false,
-            "description": "The date and time that determines when the wallet will expire. It follows the ISO 8601 datetime format and is expressed in Coordinated Universal Time (UTC)."
+            "description": "The date and time that determines when the wallet will expire. It follows the ISO 8601 datetime format and is expressed in Coordinated Universal Time (UTC). From the moment the usage of an expired wallet is invoiced on its expiration until the wallet is terminated, any update that includes `expiration_at` returns a `422` with code `expiration_already_invoiced`, even when the date is unchanged."
           },
           {
             "path": [
@@ -22785,6 +22805,16 @@
             "required": false,
             "complex": false,
             "description": "A boolean setting that, when set to true, delays issuing an invoice for a wallet top-up until a successful payment is made; if false, the invoice is issued immediately upon wallet top-up, regardless of the payment status. Default value of false."
+          },
+          {
+            "path": [
+              "invoice_usage_on_expiration"
+            ],
+            "flag": "invoice-usage-on-expiration",
+            "type": "boolean",
+            "required": false,
+            "complex": false,
+            "description": "Whether to issue a progressive billing invoice for the subscription usage when the wallet expires. The invoice covers usage from the start of the current billing period until `expiration_at` and is paid first with the remaining credits of this wallet, before the wallet is terminated. The invoice is issued even when the wallet has no credits left or cannot pay its fees. What the wallet does not cover is paid by the other wallets of the customer or is due. Until its expiration invoices are settled (for example while their taxes are computed), the wallet stays active and only pays them. Remaining usage is billed by the regular period invoice, which deducts this invoice. Setting it to `true` requires a premium license and the feature to be enabled for your organization, otherwise the request returns a `403` with code `feature_unavailable`. When omitted, the current value is kept."
           },
           {
             "path": [
@@ -22988,7 +23018,7 @@
             "required": false,
             "nullable": true,
             "complex": false,
-            "description": "The date and time that determines when the wallet will expire. It follows the ISO 8601 datetime format and is expressed in Coordinated Universal Time (UTC)."
+            "description": "The date and time that determines when the wallet will expire. It follows the ISO 8601 datetime format and is expressed in Coordinated Universal Time (UTC). From the moment the usage of an expired wallet is invoiced on its expiration until the wallet is terminated, any update that includes `expiration_at` returns a `422` with code `expiration_already_invoiced`, even when the date is unchanged."
           },
           {
             "path": [
@@ -23021,6 +23051,16 @@
             "required": false,
             "complex": false,
             "description": "A boolean setting that, when set to true, delays issuing an invoice for a wallet top-up until a successful payment is made; if false, the invoice is issued immediately upon wallet top-up, regardless of the payment status. Default value of false."
+          },
+          {
+            "path": [
+              "invoice_usage_on_expiration"
+            ],
+            "flag": "invoice-usage-on-expiration",
+            "type": "boolean",
+            "required": false,
+            "complex": false,
+            "description": "Whether to issue a progressive billing invoice for the subscription usage when the wallet expires. The invoice covers usage from the start of the current billing period until `expiration_at` and is paid first with the remaining credits of this wallet, before the wallet is terminated. The invoice is issued even when the wallet has no credits left or cannot pay its fees. What the wallet does not cover is paid by the other wallets of the customer or is due. Until its expiration invoices are settled (for example while their taxes are computed), the wallet stays active and only pays them. Remaining usage is billed by the regular period invoice, which deducts this invoice. Setting it to `true` requires a premium license and the feature to be enabled for your organization, otherwise the request returns a `403` with code `feature_unavailable`. When omitted, the current value is kept."
           },
           {
             "path": [
@@ -23568,6 +23608,6 @@
       "mutation": false
     }
   ],
-  "spec_sha256": "16645c2475845ce3072bd0173aa306cb0587b68dec6d24cafb2fb6306a6d1b87",
+  "spec_sha256": "912ba513dd73e324cee5453b5ac5c748374e494356b8123f9465ff6bb8dd5408",
   "spec_version": "1.57.0"
 }

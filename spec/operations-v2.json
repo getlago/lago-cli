@@ -1,5 +1,5 @@
 {
-  "operation_count": 155,
+  "operation_count": 156,
   "operations": [
     {
       "resource": "activity-logs",
@@ -3096,7 +3096,7 @@
       "method": "POST",
       "path": "/contracts",
       "summary": "Create contract",
-      "description": "Creates a contract for an existing customer. The plan is optional. One pending or active contract may use an external_id at a time. A plan supplies the initial applied rate cards.\nRequires the product catalog to be enabled and contract write permission on the API key.",
+      "description": "Creates a contract for an existing customer. The plan is optional. One draft, pending or active contract may use an external_id at a time. A plan supplies the initial applied rate cards.\nWith status draft, the contract is prepared without billing, whatever its start date: its rate cards and overrides can be edited until it is published with POST /contracts/{external_id}/publish.\nRequires the product catalog to be enabled and contract write permission on the API key.",
       "body": {
         "wrapper": "contract",
         "fields": [
@@ -3230,7 +3230,22 @@
             "required": false,
             "nullable": true,
             "complex": false,
-            "description": "Start timestamp. Defaults to now. A future start creates a pending contract."
+            "description": "Start timestamp. Defaults to now. A future start creates a pending contract. Required for a draft (422 value_is_mandatory otherwise)."
+          },
+          {
+            "path": [
+              "status"
+            ],
+            "flag": "status",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Set to draft to prepare the contract without billing it, whatever its start date, until it is published. Omitted or null, the start date decides between pending and active. Any other value answers 422 value_is_invalid. Requires Lago v1.58.0 or later; older servers ignore it and create a contract that bills.",
+            "enum": [
+              "draft",
+              ""
+            ]
           }
         ],
         "required": true
@@ -3316,7 +3331,7 @@
       "method": "DELETE",
       "path": "/contracts/{external_id}",
       "summary": "Delete contract",
-      "description": "DELETE ends the contract lifecycle; it does not delete the record. Active contracts are terminated and pending contracts are canceled.\nRequires the product catalog to be enabled and contract write permission on the API key.",
+      "description": "DELETE ends the contract lifecycle; it does not delete the record. Active contracts are terminated; draft and pending contracts are canceled.\nRequires the product catalog to be enabled and contract write permission on the API key.",
       "parameters": [
         {
           "name": "external_id",
@@ -3450,7 +3465,7 @@
           "in": "query",
           "type": "array",
           "required": false,
-          "description": "Statuses to include. Also accepts scalar status. Defaults to active."
+          "description": "Statuses to include. Also accepts scalar status. Defaults to every status since Lago v1.58.0; earlier servers default to active."
         },
         {
           "name": "plan_code",
@@ -3507,7 +3522,7 @@
       "method": "PATCH",
       "path": "/contracts/{external_id}",
       "summary": "Update contract",
-      "description": "PUT and PATCH both accept partial updates. Omitted fields are unchanged.\nIdentifiers and customer are immutable. Lifecycle status determines which other fields can change.\nRequires the product catalog to be enabled and contract write permission on the API key.",
+      "description": "PUT and PATCH both accept partial updates. Omitted fields are unchanged.\nIdentifiers and customer are immutable. Lifecycle status determines which other fields can change: a draft is edited like a pending contract.\nRequires the product catalog to be enabled and contract write permission on the API key.",
       "parameters": [
         {
           "name": "external_id",
@@ -3631,11 +3646,66 @@
             "required": false,
             "nullable": true,
             "complex": false,
-            "description": "Start timestamp. Editable only on a pending contract, where a start of today or earlier activates it. An active contract accepts only its stored value."
+            "description": "Start timestamp. Editable on a draft or pending contract. On a pending contract, a start of today or earlier activates it; a draft stays a draft until it is published. An active contract accepts only its stored value."
+          },
+          {
+            "path": [
+              "status"
+            ],
+            "flag": "status",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Accepted only when it equals the contract's current status, as when sending back a contract read from the API. Any other value answers 422 value_is_invalid, and so does null. A status changes only by publishing or deleting the contract. Since Lago v1.58.0; earlier servers ignore it.",
+            "enum": [
+              "draft",
+              "pending",
+              "active"
+            ]
           }
         ],
         "required": true
       },
+      "idempotent": false,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "contracts",
+      "action": "publish",
+      "operation_id": "publishContract",
+      "method": "POST",
+      "path": "/contracts/{external_id}/publish",
+      "summary": "Publish contract",
+      "description": "Publishes a draft contract so billing can start; it is the only way out of draft. A draft whose start is ahead becomes pending and starts on its start date. A draft whose start has passed becomes active now: the first period that is due is billed at once, and each further period elapsed since the start is billed on a following hourly run. Usage billed in advance and received while the contract was a draft is not billed.\nPublishing a pending or active contract again publishes nothing; a pending contract whose start has passed is activated. Sends the contract.published webhook, then contract.started when the contract becomes active.\nErrors (422): cannot_publish on contract for a terminated or canceled contract; already_ended on ended_at; customer_deleted on customer; active_contract_exists or value_already_exists on external_id when another active or pending contract uses the external id; value_is_mandatory on contract_code when several contracts share the external id and none is given, or value_is_invalid when it is blank; concurrency_conflict on base when another operation holds the customer's billing schedule, which a retry resolves.\nRequires Lago v1.58.0 or later, the product catalog to be enabled and contract write permission on the API key.",
+      "parameters": [
+        {
+          "name": "external_id",
+          "flag": "external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "External id."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to publish. Required when several contracts, canceled and terminated ones included, share the external id, as when a canceled draft is replaced by a new one."
+        },
+        {
+          "name": "expands[]",
+          "flag": "expands",
+          "in": "query",
+          "type": "array",
+          "required": false,
+          "description": "Relationships to include in this response. Only one expansion level is supported."
+        }
+      ],
       "idempotent": false,
       "dangerous": false,
       "paginated": false,
@@ -3649,7 +3719,7 @@
       "method": "PUT",
       "path": "/contracts/{external_id}",
       "summary": "Update contract",
-      "description": "PUT and PATCH both accept partial updates. Omitted fields are unchanged.\nIdentifiers and customer are immutable. Lifecycle status determines which other fields can change.\nRequires the product catalog to be enabled and contract write permission on the API key.",
+      "description": "PUT and PATCH both accept partial updates. Omitted fields are unchanged.\nIdentifiers and customer are immutable. Lifecycle status determines which other fields can change: a draft is edited like a pending contract.\nRequires the product catalog to be enabled and contract write permission on the API key.",
       "parameters": [
         {
           "name": "external_id",
@@ -3773,7 +3843,22 @@
             "required": false,
             "nullable": true,
             "complex": false,
-            "description": "Start timestamp. Editable only on a pending contract, where a start of today or earlier activates it. An active contract accepts only its stored value."
+            "description": "Start timestamp. Editable on a draft or pending contract. On a pending contract, a start of today or earlier activates it; a draft stays a draft until it is published. An active contract accepts only its stored value."
+          },
+          {
+            "path": [
+              "status"
+            ],
+            "flag": "status",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Accepted only when it equals the contract's current status, as when sending back a contract read from the API. Any other value answers 422 value_is_invalid, and so does null. A status changes only by publishing or deleting the contract. Since Lago v1.58.0; earlier servers ignore it.",
+            "enum": [
+              "draft",
+              "pending",
+              "active"
+            ]
           }
         ],
         "required": true
@@ -12581,6 +12666,6 @@
       "api_version": "v2"
     }
   ],
-  "spec_sha256": "579b02b81a1a372e2dc80b1892ba347ea8f18cfb828da91028d72d2ce26da530",
+  "spec_sha256": "8befef70ddf0c872b8d015646f9a4c4505afddc08c686fcc9916190350bef753",
   "spec_version": "2.0.0-beta"
 }

@@ -35,7 +35,7 @@ lago v2 contracts list [flags]
       --limit string                  Maximum number of records per page. Values outside the supported range return 400.
       --plan-code string              Plan code.
       --search-term string            Searches contract name, external ID and Lago ID; plan name and code; and customer name, email and external ID. Ignored when external_id is provided. Customer fields are not searched when external_customer_id is provided.
-      --status string                 Statuses to include. Also accepts scalar status. Defaults to active.
+      --status string                 Statuses to include. Also accepts scalar status. Defaults to every status since Lago v1.58.0; earlier servers default to active.
       --watch                         Poll and re-render when the response changes
       --watch-interval duration       Polling interval used with --watch (default 2s)
 ```

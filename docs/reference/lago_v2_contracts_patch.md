@@ -5,7 +5,7 @@ Update contract
 ### Synopsis
 
 PUT and PATCH both accept partial updates. Omitted fields are unchanged.
-Identifiers and customer are immutable. Lifecycle status determines which other fields can change.
+Identifiers and customer are immutable. Lifecycle status determines which other fields can change: a draft is edited like a pending contract.
 Requires the product catalog to be enabled and contract write permission on the API key.
 
 ```
@@ -33,7 +33,8 @@ lago v2 contracts patch <external_id> [flags]
       --name string                                                  Contract name.
       --plan-code string                                             Optional plan code. Plan-less contracts use directly attached rate cards.
       --purchase-order-number string                                 Purchase order reference.
-      --started-at string                                            Start timestamp. Editable only on a pending contract, where a start of today or earlier activates it. An active contract accepts only its stored value.
+      --started-at string                                            Start timestamp. Editable on a draft or pending contract. On a pending contract, a start of today or earlier activates it; a draft stays a draft until it is published. An active contract accepts only its stored value.
+      --status string                                                Accepted only when it equals the contract's current status, as when sending back a contract read from the API. Any other value answers 422 value_is_invalid, and so does null. A status changes only by publishing or deleting the contract. Since Lago v1.58.0; earlier servers ignore it.; one of: draft, pending, active
 ```
 
 ### Options inherited from parent commands
