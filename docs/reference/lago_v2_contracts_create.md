@@ -4,7 +4,8 @@ Create contract
 
 ### Synopsis
 
-Creates a contract for an existing customer. The plan is optional. One pending or active contract may use an external_id at a time. A plan supplies the initial applied rate cards.
+Creates a contract for an existing customer. The plan is optional. One draft, pending or active contract may use an external_id at a time. A plan supplies the initial applied rate cards.
+With status draft, the contract is prepared without billing, whatever its start date: its rate cards and overrides can be edited until it is published with POST /contracts/{external_id}/publish.
 Requires the product catalog to be enabled and contract write permission on the API key.
 
 ```
@@ -34,7 +35,8 @@ lago v2 contracts create [flags]
       --name string                                                  Contract name.
       --plan-code string                                             Optional plan code. Plan-less contracts use directly attached rate cards.
       --purchase-order-number string                                 Purchase order reference.
-      --started-at string                                            Start timestamp. Defaults to now. A future start creates a pending contract.
+      --started-at string                                            Start timestamp. Defaults to now. A future start creates a pending contract. Required for a draft (422 value_is_mandatory otherwise).
+      --status string                                                Set to draft to prepare the contract without billing it, whatever its start date, until it is published. Omitted or null, the start date decides between pending and active. Any other value answers 422 value_is_invalid. Requires Lago v1.58.0 or later; older servers ignore it and create a contract that bills.; one of: draft,
 ```
 
 ### Options inherited from parent commands

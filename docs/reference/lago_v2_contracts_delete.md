@@ -4,7 +4,7 @@ Delete contract
 
 ### Synopsis
 
-DELETE ends the contract lifecycle; it does not delete the record. Active contracts are terminated and pending contracts are canceled.
+DELETE ends the contract lifecycle; it does not delete the record. Active contracts are terminated; draft and pending contracts are canceled.
 Requires the product catalog to be enabled and contract write permission on the API key.
 
 ```
