@@ -81,8 +81,8 @@ Requires the product catalog to be enabled and customer read permission on the A
 	Maximum number of records per page. Values outside the supported range return 400.
 
 .PP
-\fB--metadata\fP=""
-	Metadata key and value pairs to match. An empty value, such as metadata[reference]=, matches customers without that key.
+\fB--metadata\fP=[]
+	Metadata key and value pairs to match. An empty value, such as metadata[reference]=, matches customers without that key. Pass a JSON object, such as --metadata '{"key":"value"}', or key=value pairs, such as --metadata key=value; repeat the flag for more pairs.
 
 .PP
 \fB--search-term\fP=""

@@ -37,7 +37,7 @@ lago v2 customers list [flags]
   -h, --help                                   help for list
       --include-total-count string             Requests the total number of matching records. Supported only on the first page, without after or before. The count can be estimated; total_count_estimated is then present and true.
       --limit string                           Maximum number of records per page. Values outside the supported range return 400.
-      --metadata string                        Metadata key and value pairs to match. An empty value, such as metadata[reference]=, matches customers without that key.
+      --metadata stringArray                   Metadata key and value pairs to match. An empty value, such as metadata[reference]=, matches customers without that key. Pass a JSON object, such as --metadata '{"key":"value"}', or key=value pairs, such as --metadata key=value; repeat the flag for more pairs.
       --search-term string                     Search term.
       --states string                          States.
       --watch                                  Poll and re-render when the response changes

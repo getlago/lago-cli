@@ -1,6 +1,13 @@
 package main
 
-import "testing"
+import (
+	"os"
+	"reflect"
+	"strings"
+	"testing"
+
+	"gopkg.in/yaml.v3"
+)
 
 func TestCommandNamingHelpers(t *testing.T) {
 	t.Parallel()
@@ -246,5 +253,72 @@ func TestSymbolSuffix(t *testing.T) {
 	}
 	if _, err := symbolSuffix("v3"); err == nil {
 		t.Error("v3 was accepted")
+	}
+}
+
+// The five object query params of the two pinned specs keep style deepObject, so the
+// CLI sends them as name[key]=value. Only --filters accepts list values.
+func TestDeepObjectQueryParamsKeepTheirStyle(t *testing.T) {
+	t.Parallel()
+	want := map[string]bool{
+		"v1 customers attributed-usage filters":      true,
+		"v1 customers current-usage group":           false,
+		"v1 customers current-usage filter_by_group": false,
+		"v1 customers projected-usage group":         false,
+		"v2 customers list metadata":                 false,
+	}
+	got := map[string]bool{}
+	for _, spec := range []struct{ version, path string }{{"v1", "../../spec/openapi.yaml"}, {"v2", "../../spec/openapi-v2.yaml"}} {
+		data, err := os.ReadFile(spec.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var document map[string]any
+		if err := yaml.Unmarshal(data, &document); err != nil {
+			t.Fatal(err)
+		}
+		operations, err := (generator{document: document, apiVersion: spec.version}).operations()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, operation := range operations {
+			for _, parameter := range operation.Parameters {
+				if parameter.In != "query" || parameter.Type != "object" {
+					continue
+				}
+				if parameter.Style != "deepObject" || parameter.Explode == nil || !*parameter.Explode {
+					t.Errorf("%s %s %s: style %q explode %v", spec.version, operation.Resource, parameter.Name, parameter.Style, parameter.Explode)
+				}
+				got[spec.version+" "+operation.Resource+" "+operation.Action+" "+parameter.Name] = parameter.ArrayValues
+			}
+		}
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("deepObject params = %v, want %v", got, want)
+	}
+}
+
+func TestGeneratorRejectsUnsupportedObjectQueryStyles(t *testing.T) {
+	t.Parallel()
+	for name, parameter := range map[string]map[string]any{
+		"no style":                   {},
+		"form style":                 {"style": "form"},
+		"explode false":              {"style": "deepObject", "explode": false},
+		"deepObject without explode": {"style": "deepObject"},
+		"form unexploded":            {"style": "form", "explode": false},
+	} {
+		parameter["name"] = "group"
+		parameter["in"] = "query"
+		parameter["schema"] = map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "string"}}
+		document := map[string]any{"paths": map[string]any{
+			"/usage": map[string]any{"get": map[string]any{
+				"operationId": "findUsage", "summary": "Find usage", "tags": []any{"usage"},
+				"parameters": []any{parameter},
+			}},
+		}}
+		_, err := (generator{document: document}).operations()
+		if err == nil || !strings.Contains(err.Error(), "only style deepObject with explode true is supported") {
+			t.Errorf("%s: err = %v", name, err)
+		}
 	}
 }
