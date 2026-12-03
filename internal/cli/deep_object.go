@@ -23,19 +23,36 @@ const deepObjectStyle = "deepObject"
 // the first key of the spec example: a JSON object and a key=value pair.
 func deepObjectExamples(parameter generated.Parameter) (string, string) {
 	key, value := "key", "value"
-	var example map[string]any
-	if json.Unmarshal([]byte(parameter.Example), &example) == nil && len(example) > 0 {
+	if example, err := decodeDeepObject(parameter.Example); err == nil && len(example) > 0 {
 		keys := make([]string, 0, len(example))
 		for name := range example {
 			keys = append(keys, name)
 		}
 		sort.Strings(keys)
 		key = keys[0]
-		value = fmt.Sprint(example[key])
+		first := example[key]
+		if items, ok := first.([]any); ok && len(items) > 0 {
+			first = items[0]
+		}
+		if text, err := deepObjectText(key, first); err == nil {
+			value = text
+		}
 	}
 	encoded, _ := json.Marshal(map[string]string{key: value})
 	flag := "--" + parameter.Flag
-	return fmt.Sprintf("%s '%s'", flag, encoded), fmt.Sprintf("%s %s=%s", flag, key, value)
+	return fmt.Sprintf("%s %s", flag, shellQuoteArgument(string(encoded))), fmt.Sprintf("%s %s", flag, shellQuoteArgument(key+"="+value))
+}
+
+// shellQuoteArgument single-quotes an example argument when it holds anything a shell
+// would interpret, so the help can be pasted as is.
+func shellQuoteArgument(value string) string {
+	if value != "" && strings.IndexFunc(value, func(r rune) bool {
+		return !(r == '=' || r == '.' || r == '_' || r == '-' || r == '/' || r == ':' ||
+			(r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9'))
+	}) < 0 {
+		return value
+	}
+	return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'"
 }
 
 // deepObjectHelp is appended to the flag description so the help shows both forms.
@@ -113,6 +130,13 @@ func deepObjectQuery(parameter generated.Parameter, raws []string) (url.Values, 
 		key, value, found := strings.Cut(raw, "=")
 		if !found {
 			return nil, deepObjectError(parameter, fmt.Sprintf("%q is neither a JSON object nor a key=value pair", raw))
+		}
+		// Spaces around a key would be sent inside the brackets, which the API ignores.
+		key = strings.TrimSpace(key)
+		// The spec descriptions show several pairs joined with &, which would be sent
+		// as one value holding the rest of the pairs.
+		if strings.Contains(value, "&"+parameter.Name+"[") {
+			return nil, deepObjectError(parameter, fmt.Sprintf("%q holds several pairs joined with &; pass each pair with its own --%s", raw, parameter.Flag))
 		}
 		list := false
 		if open := strings.Index(key, "["); open > 0 {

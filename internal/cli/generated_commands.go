@@ -49,7 +49,8 @@ func newGeneratedCommand(app *App, operation generated.Operation) *cobra.Command
 
 	flagValues := map[string]*string{}
 	addFlag := func(name, description string) {
-		if _, exists := flagValues[name]; exists {
+		// deepObject flags are registered outside flagValues; pflag panics on a redefined flag.
+		if _, exists := flagValues[name]; exists || cmd.Flags().Lookup(name) != nil {
 			return
 		}
 		value := ""
@@ -268,13 +269,16 @@ func generatedBody(in interface{ Read([]byte) (int, error) }, cmd *cobra.Command
 	set := false
 	missing := make([]string, 0)
 	for _, field := range body.Fields {
-		if !cmd.Flags().Changed(field.Flag) {
+		// A field whose flag a deepObject query param owns has no string value here;
+		// it can only be set through --input.
+		flagValue, settable := values[field.Flag]
+		if !settable || !cmd.Flags().Changed(field.Flag) {
 			if field.Required {
 				missing = append(missing, "--"+field.Flag)
 			}
 			continue
 		}
-		raw := *values[field.Flag]
+		raw := *flagValue
 		if isEventTimestamp(body.Wrapper, field.Path) {
 			normalized, err := normalizeEventTimestamp(raw)
 			if err != nil {
@@ -519,7 +523,7 @@ func identifierSubjects(operation generated.Operation, pathParameters []generate
 		}
 	}
 	for _, parameter := range operation.Parameters {
-		if parameter.In == "path" || !isIdentifierName(parameter.Name) || !cmd.Flags().Changed(parameter.Flag) {
+		if parameter.In == "path" || parameter.Style == deepObjectStyle || !isIdentifierName(parameter.Name) || !cmd.Flags().Changed(parameter.Flag) {
 			continue
 		}
 		if value := *values[parameter.Flag]; value != "" {
@@ -529,10 +533,11 @@ func identifierSubjects(operation generated.Operation, pathParameters []generate
 	if operation.Body != nil {
 		for _, field := range operation.Body.Fields {
 			name := field.Path[len(field.Path)-1]
-			if !isIdentifierName(name) || !cmd.Flags().Changed(field.Flag) {
+			flagValue, settable := values[field.Flag]
+			if !settable || !isIdentifierName(name) || !cmd.Flags().Changed(field.Flag) {
 				continue
 			}
-			if value := *values[field.Flag]; value != "" {
+			if value := *flagValue; value != "" {
 				subjects = append(subjects, transport.Subject{Kind: subjectKind(name, operation.Resource), Value: value})
 			}
 		}

@@ -264,7 +264,12 @@ func (g generator) parameters(raw any) ([]generated.Parameter, error) {
 			parameter.Explode = &explode
 		}
 		if location == "query" && parameter.Type == "object" {
-			if err := g.deepObject(&parameter, schema, !hasExplode || explode); err != nil {
+			// OpenAPI defaults explode to true only for style form (the query default),
+			// so a deepObject param without explode: true is refused.
+			if !hasExplode {
+				explode = parameter.Style == "" || parameter.Style == "form"
+			}
+			if err := g.deepObject(&parameter, schema, explode); err != nil {
 				return nil, err
 			}
 		}

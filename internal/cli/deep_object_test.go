@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -10,6 +11,9 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/getlago/lago-cli/internal/config"
+	"github.com/getlago/lago-cli/internal/generated"
 )
 
 // The five deepObject query params of the two specs, as the command that runs each.
@@ -81,6 +85,7 @@ func TestDeepObjectFlagsEncodeAsNameKeyValue(t *testing.T) {
 		{"spec form", currentUsage, []string{"--group", "group[cloud]=aws"}, "external_subscription_id=sub&group[cloud]=aws"},
 		{"spec form list", attributedUsage, []string{"--filters", "filters[model][]=opus"}, "external_subscription_id=sub&filters[model][]=opus"},
 		{"pair empty value is kept", v2CustomerList, []string{"--metadata", "reference="}, "metadata[reference]="},
+		{"pair key is trimmed", currentUsage, []string{"--group", " cloud =aws"}, "external_subscription_id=sub&group[cloud]=aws"},
 		{"pair key ends at the first =", v2CustomerList, []string{"--metadata", "note=a=b"}, "metadata[note]=a=b"},
 		{"repeated pair on --filters is a list", attributedUsage, []string{"--filters", "model=opus", "--filters", "model=haiku"}, "external_subscription_id=sub&filters[model][]=opus&filters[model][]=haiku"},
 		{"pairs with different keys", currentUsage, []string{"--group", "region=eu", "--group", "cloud=aws"}, "external_subscription_id=sub&group[cloud]=aws&group[region]=eu"},
@@ -141,6 +146,7 @@ func TestDeepObjectFlagsRefuseInvalidInputWithoutARequest(t *testing.T) {
 		{"JSON object and pair", currentUsage, []string{"--group", `{"cloud":"aws"}`, "--group", "region=eu"}, "cannot be combined"},
 		{"pair and JSON object", currentUsage, []string{"--group", "region=eu", "--group", `{"cloud":"aws"}`}, "cannot be combined"},
 		{"two JSON objects", currentUsage, []string{"--group", `{"cloud":"aws"}`, "--group", `{"region":"eu"}`}, "cannot be combined"},
+		{"pairs joined with &", attributedUsage, []string{"--filters", "filters[department]=rnd&filters[model][]=opus"}, "holds several pairs joined with"},
 		{"neither form", currentUsage, []string{"--group", "aws"}, "neither a JSON object nor a key=value pair"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -191,6 +197,51 @@ func TestDeepObjectFlagHelpShowsBothForms(t *testing.T) {
 			if !strings.Contains(usage, form) {
 				t.Errorf("%v --%s help %q lacks %q", test.command, test.flag, usage, form)
 			}
+		}
+	}
+}
+
+// A deepObject query param and a body field with the same flag name, and a deepObject
+// param whose name reads as an identifier, must neither redefine the flag (pflag
+// panics) nor reach identifierSubjects, which reads only string flags.
+func TestDeepObjectFlagSharesNameWithBodyFieldAndIdentifier(t *testing.T) {
+	var query string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query, _ = url.QueryUnescape(r.URL.RawQuery)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer server.Close()
+	operation := generated.Operation{
+		Resource: "things", Action: "create", OperationID: "createThing", Method: http.MethodPost, Path: "/things",
+		Parameters: []generated.Parameter{{Name: "code", Flag: "code", In: "query", Type: "object", Style: deepObjectStyle}},
+		Body:       &generated.Body{Fields: []generated.Field{{Path: []string{"code"}, Flag: "code", Type: "string"}}},
+	}
+	app := NewApp(strings.NewReader(""), io.Discard, io.Discard, "test")
+	app.loaded = true
+	app.resolved = config.Resolved{Name: "deep", Profile: config.Profile{Region: config.RegionSelf, APIURL: server.URL, APIKey: "fake-key", Mode: config.ModeTest, Insecure: true}}
+	command := newGeneratedCommand(app, operation)
+	command.SetArgs([]string{"--code", "cloud=aws"})
+	if err := command.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if query != "code[cloud]=aws" {
+		t.Fatalf("query = %q", query)
+	}
+}
+
+func TestDeepObjectHelpExampleIsShellSafe(t *testing.T) {
+	for _, test := range []struct {
+		example            string
+		jsonForm, pairForm string
+	}{
+		{`{"model":["opus","haiku"]}`, `--filters '{"model":"opus"}'`, "--filters model=opus"},
+		{`{"note":"a b"}`, `--filters '{"note":"a b"}'`, "--filters 'note=a b'"},
+		{`{"tier":1}`, `--filters '{"tier":"1"}'`, "--filters tier=1"},
+	} {
+		jsonForm, pairForm := deepObjectExamples(generated.Parameter{Name: "filters", Flag: "filters", Example: test.example})
+		if jsonForm != test.jsonForm || pairForm != test.pairForm {
+			t.Errorf("%s: got %s and %s", test.example, jsonForm, pairForm)
 		}
 	}
 }

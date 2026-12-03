@@ -301,10 +301,11 @@ func TestDeepObjectQueryParamsKeepTheirStyle(t *testing.T) {
 func TestGeneratorRejectsUnsupportedObjectQueryStyles(t *testing.T) {
 	t.Parallel()
 	for name, parameter := range map[string]map[string]any{
-		"no style":        {},
-		"form style":      {"style": "form"},
-		"explode false":   {"style": "deepObject", "explode": false},
-		"form unexploded": {"style": "form", "explode": false},
+		"no style":                   {},
+		"form style":                 {"style": "form"},
+		"explode false":              {"style": "deepObject", "explode": false},
+		"deepObject without explode": {"style": "deepObject"},
+		"form unexploded":            {"style": "form", "explode": false},
 	} {
 		parameter["name"] = "group"
 		parameter["in"] = "query"
