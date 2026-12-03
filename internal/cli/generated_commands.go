@@ -56,7 +56,15 @@ func newGeneratedCommand(app *App, operation generated.Operation) *cobra.Command
 		flagValues[name] = &value
 		cmd.Flags().StringVar(&value, name, "", description)
 	}
+	// deepObject flags are repeatable: each occurrence is a JSON object or one key=value pair.
+	deepObjectValues := map[string]*[]string{}
 	for _, parameter := range operation.Parameters {
+		if parameter.In == "query" && parameter.Style == deepObjectStyle {
+			values := []string{}
+			deepObjectValues[parameter.Flag] = &values
+			cmd.Flags().StringArrayVar(&values, parameter.Flag, nil, strings.TrimSuffix(flagDescription(parameter.Description, parameter.Type, parameter.Enum), ".")+". "+deepObjectHelp(parameter))
+			continue
+		}
 		if parameter.In != "path" {
 			addFlag(parameter.Flag, flagDescription(parameter.Description, parameter.Type, parameter.Enum))
 		}
@@ -104,6 +112,16 @@ func newGeneratedCommand(app *App, operation generated.Operation) *cobra.Command
 		query := make(url.Values)
 		for _, parameter := range operation.Parameters {
 			if parameter.In != "query" || !cmd.Flags().Changed(parameter.Flag) {
+				continue
+			}
+			if parameter.Style == deepObjectStyle {
+				encoded, err := deepObjectQuery(parameter, *deepObjectValues[parameter.Flag])
+				if err != nil {
+					return err
+				}
+				for name, values := range encoded {
+					query[name] = append(query[name], values...)
+				}
 				continue
 			}
 			for _, value := range queryValues(*flagValues[parameter.Flag], parameter.Type) {

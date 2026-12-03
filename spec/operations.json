@@ -6247,7 +6247,11 @@
           "in": "query",
           "type": "object",
           "required": false,
-          "description": "Values of usage attribution types to filter the usage by, keyed by type code, e.g. `filters[department]=rnd\u0026filters[model][]=opus\u0026filters[model][]=haiku`. Each type accepts up to 20 values, and up to 3 `flat` types can be filtered on. More than 20 values for a type returns a `too_many_values` validation error."
+          "description": "Values of usage attribution types to filter the usage by, keyed by type code, e.g. `filters[department]=rnd\u0026filters[model][]=opus\u0026filters[model][]=haiku`. Each type accepts up to 20 values, and up to 3 `flat` types can be filtered on. More than 20 values for a type returns a `too_many_values` validation error.",
+          "style": "deepObject",
+          "explode": true,
+          "array_values": true,
+          "example": "{\"department\":\"rnd\"}"
         },
         {
           "name": "from_datetime",
@@ -7937,7 +7941,10 @@
           "in": "query",
           "type": "object",
           "required": false,
-          "description": "Filter usage by pricing group. Pass key/value pairs as query parameters, e.g. `group[cloud]=aws`. Replaces deprecated `filter_by_group`.\n"
+          "description": "Filter usage by pricing group. Pass key/value pairs as query parameters, e.g. `group[cloud]=aws`. Replaces deprecated `filter_by_group`.\n",
+          "style": "deepObject",
+          "explode": true,
+          "example": "{\"cloud\":\"aws\"}"
         },
         {
           "name": "filter_by_charge_id",
@@ -7961,7 +7968,10 @@
           "in": "query",
           "type": "object",
           "required": false,
-          "description": "**Deprecated.** Filter usage by pricing group. Pass key/value pairs as query parameters, e.g. `filter_by_group[cloud]=aws`.\n"
+          "description": "**Deprecated.** Filter usage by pricing group. Pass key/value pairs as query parameters, e.g. `filter_by_group[cloud]=aws`.\n",
+          "style": "deepObject",
+          "explode": true,
+          "example": "{\"cloud\":\"aws\"}"
         },
         {
           "name": "full_usage",
@@ -8646,7 +8656,10 @@
           "in": "query",
           "type": "object",
           "required": false,
-          "description": "Filter usage by pricing group. Pass key/value pairs as query parameters, e.g. `group[cloud]=aws`.\n"
+          "description": "Filter usage by pricing group. Pass key/value pairs as query parameters, e.g. `group[cloud]=aws`.\n",
+          "style": "deepObject",
+          "explode": true,
+          "example": "{\"cloud\":\"aws\"}"
         },
         {
           "name": "filter_by_presentation",

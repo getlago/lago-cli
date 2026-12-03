@@ -42,8 +42,8 @@ This endpoint enables the retrieval of the usage-based billing data for a custom
 	\fBDeprecated.\fP Filter usage to a specific charge by its Lago ID (UUID).
 
 .PP
-\fB--filter-by-group\fP=""
-	\fBDeprecated.\fP Filter usage by pricing group. Pass key/value pairs as query parameters, e.g. 'filter_by_group[cloud]=aws'.
+\fB--filter-by-group\fP=[]
+	\fBDeprecated.\fP Filter usage by pricing group. Pass key/value pairs as query parameters, e.g. 'filter_by_group[cloud]=aws'. Pass a JSON object, such as --filter-by-group '{"cloud":"aws"}', or key=value pairs, such as --filter-by-group cloud=aws; repeat the flag for more pairs.
 
 .PP
 \fB--filter-by-presentation\fP=""
@@ -54,8 +54,8 @@ This endpoint enables the retrieval of the usage-based billing data for a custom
 	When 'true', returns usage since the subscription started instead of the current billing period. It requires the granular lifetime usage add-on, at least one of 'charge_id', 'charge_code', 'billable_metric_code' or 'group' (or their deprecated 'filter\fIby\fP*' equivalents), and a subscription without prorated charges. The request returns '405' when one of these conditions is not met.
 
 .PP
-\fB--group\fP=""
-	Filter usage by pricing group. Pass key/value pairs as query parameters, e.g. 'group[cloud]=aws'. Replaces deprecated 'filter_by_group'.
+\fB--group\fP=[]
+	Filter usage by pricing group. Pass key/value pairs as query parameters, e.g. 'group[cloud]=aws'. Replaces deprecated 'filter_by_group'. Pass a JSON object, such as --group '{"cloud":"aws"}', or key=value pairs, such as --group cloud=aws; repeat the flag for more pairs.
 
 .PP
 \fB-h\fP, \fB--help\fP[=false]

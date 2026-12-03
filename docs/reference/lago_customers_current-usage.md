@@ -26,10 +26,10 @@ lago customers current-usage <external_customer_id> [flags]
       --external-subscription-id string   The unique identifier of the subscription within your application.
       --filter-by-charge-code string      **Deprecated.** Filter usage to a specific charge by its code.
       --filter-by-charge-id string        **Deprecated.** Filter usage to a specific charge by its Lago ID (UUID).
-      --filter-by-group string            **Deprecated.** Filter usage by pricing group. Pass key/value pairs as query parameters, e.g. 'filter_by_group[cloud]=aws'.
+      --filter-by-group stringArray       **Deprecated.** Filter usage by pricing group. Pass key/value pairs as query parameters, e.g. 'filter_by_group[cloud]=aws'. Pass a JSON object, such as --filter-by-group '{"cloud":"aws"}', or key=value pairs, such as --filter-by-group cloud=aws; repeat the flag for more pairs.
       --filter-by-presentation string     Filter 'presentation_breakdowns' by a JSON-encoded array of presentation group key values. Only breakdowns matching the provided values will be returned. Pass an empty array to disable 'presentation_breakdowns' entirely.
       --full-usage string                 When 'true', returns usage since the subscription started instead of the current billing period. It requires the granular lifetime usage add-on, at least one of 'charge_id', 'charge_code', 'billable_metric_code' or 'group' (or their deprecated 'filter_by_*' equivalents), and a subscription without prorated charges. The request returns '405' when one of these conditions is not met.
-      --group string                      Filter usage by pricing group. Pass key/value pairs as query parameters, e.g. 'group[cloud]=aws'. Replaces deprecated 'filter_by_group'.
+      --group stringArray                 Filter usage by pricing group. Pass key/value pairs as query parameters, e.g. 'group[cloud]=aws'. Replaces deprecated 'filter_by_group'. Pass a JSON object, such as --group '{"cloud":"aws"}', or key=value pairs, such as --group cloud=aws; repeat the flag for more pairs.
   -h, --help                              help for current-usage
       --watch                             Poll and re-render when the response changes
       --watch-interval duration           Polling interval used with --watch (default 2s)

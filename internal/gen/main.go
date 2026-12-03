@@ -247,7 +247,7 @@ func (g generator) parameters(raw any) ([]generated.Parameter, error) {
 		if name == "" || location == "" {
 			return nil, fmt.Errorf("parameter is missing name or in")
 		}
-		result = append(result, generated.Parameter{
+		parameter := generated.Parameter{
 			Name:        name,
 			Flag:        normalizeName(strings.TrimSuffix(name, "[]")),
 			In:          location,
@@ -255,9 +255,68 @@ func (g generator) parameters(raw any) ([]generated.Parameter, error) {
 			Required:    boolValue(resolved["required"]),
 			Description: stringValue(resolved["description"]),
 			Enum:        stringSlice(schema["enum"]),
-		})
+			Style:       stringValue(resolved["style"]),
+		}
+		explode, hasExplode := resolved["explode"].(bool)
+		// explode is recorded with a style only: on plain query params it is the
+		// OpenAPI default and carries no meaning for the CLI.
+		if hasExplode && parameter.Style != "" {
+			parameter.Explode = &explode
+		}
+		if location == "query" && parameter.Type == "object" {
+			if err := g.deepObject(&parameter, schema, !hasExplode || explode); err != nil {
+				return nil, err
+			}
+		}
+		result = append(result, parameter)
 	}
 	return result, nil
+}
+
+// deepObject checks that an object query parameter uses style deepObject with explode,
+// the only object encoding the CLI sends (name[key]=value), and records whether its
+// values may be lists and the spec example. Any other style would bring back a single
+// raw string, which lago-api drops without an error.
+func (g generator) deepObject(parameter *generated.Parameter, schema map[string]any, explode bool) error {
+	if parameter.Style != "deepObject" || !explode {
+		return fmt.Errorf("query parameter %s is an object with style %q and explode %v: only style deepObject with explode true is supported", parameter.Name, parameter.Style, explode)
+	}
+	values, _ := schema["additionalProperties"].(map[string]any)
+	if values != nil {
+		resolved, err := g.resolveSchema(values)
+		if err != nil {
+			return err
+		}
+		parameter.ArrayValues = g.allowsArray(resolved)
+	}
+	if example, ok := schema["example"].(map[string]any); ok && len(example) > 0 {
+		encoded, err := json.Marshal(example)
+		if err != nil {
+			return err
+		}
+		parameter.Example = string(encoded)
+	}
+	return nil
+}
+
+func (g generator) allowsArray(schema map[string]any) bool {
+	if g.schemaType(schema) == "array" {
+		return true
+	}
+	for _, key := range []string{"oneOf", "anyOf"} {
+		members, _ := schema[key].([]any)
+		for _, raw := range members {
+			member, ok := raw.(map[string]any)
+			if !ok {
+				continue
+			}
+			resolved, err := g.resolveSchema(member)
+			if err == nil && g.schemaType(resolved) == "array" {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (g generator) body(raw any) (*generated.Body, error) {

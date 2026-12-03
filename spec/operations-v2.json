@@ -5763,7 +5763,9 @@
           "in": "query",
           "type": "object",
           "required": false,
-          "description": "Metadata key and value pairs to match. An empty value, such as metadata[reference]=, matches customers without that key."
+          "description": "Metadata key and value pairs to match. An empty value, such as metadata[reference]=, matches customers without that key.",
+          "style": "deepObject",
+          "explode": true
         },
         {
           "name": "currencies[]",

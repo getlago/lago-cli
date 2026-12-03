@@ -30,8 +30,8 @@ This endpoint retrieves the usage of an active subscription broken down by the v
 	The unique identifier of the subscription within your application. The subscription must be active.
 
 .PP
-\fB--filters\fP=""
-	Values of usage attribution types to filter the usage by, keyed by type code, e.g. 'filters[department]=rnd&filters[model][]=opus&filters[model][]=haiku'. Each type accepts up to 20 values, and up to 3 'flat' types can be filtered on. More than 20 values for a type returns a 'too_many_values' validation error.
+\fB--filters\fP=[]
+	Values of usage attribution types to filter the usage by, keyed by type code, e.g. 'filters[department]=rnd&filters[model][]=opus&filters[model][]=haiku'. Each type accepts up to 20 values, and up to 3 'flat' types can be filtered on. More than 20 values for a type returns a 'too_many_values' validation error. Pass a JSON object, such as --filters '{"department":"rnd"}', or key=value pairs, such as --filters department=rnd; repeat the flag for more pairs or more values of one key.
 
 .PP
 \fB--from-datetime\fP=""

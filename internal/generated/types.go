@@ -35,6 +35,16 @@ type Parameter struct {
 	Required    bool     `json:"required"`
 	Description string   `json:"description,omitempty"`
 	Enum        []string `json:"enum,omitempty"`
+	// Style and Explode mirror the spec. Style "deepObject" marks an object query
+	// parameter sent as name[key]=value; the generator refuses any other object style.
+	Style   string `json:"style,omitempty"`
+	Explode *bool  `json:"explode,omitempty"`
+	// ArrayValues marks a deepObject parameter whose values may be lists, sent as
+	// name[key][]=value.
+	ArrayValues bool `json:"array_values,omitempty"`
+	// Example is a compact JSON object taken from the spec example of a deepObject
+	// parameter, shown in the flag help.
+	Example string `json:"example,omitempty"`
 }
 
 type Body struct {
