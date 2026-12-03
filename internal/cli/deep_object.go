@@ -69,6 +69,10 @@ func deepObjectQuery(parameter generated.Parameter, raws []string) (url.Values, 
 			}
 			sawJSON = true
 			object, err := decodeDeepObject(raw)
+			var duplicate duplicateKeyError
+			if errors.As(err, &duplicate) {
+				return nil, deepObjectError(parameter, fmt.Sprintf("key %q is given twice in the JSON object", string(duplicate)))
+			}
 			if err != nil {
 				return nil, deepObjectError(parameter, "invalid JSON object: "+err.Error())
 			}
@@ -161,17 +165,42 @@ func deepObjectQuery(parameter generated.Parameter, raws []string) (url.Values, 
 	return query, nil
 }
 
+// duplicateKeyError names a key given twice in one JSON object. encoding/json keeps the
+// last value silently, which would differ from a repeated key=value pair.
+type duplicateKeyError string
+
+func (e duplicateKeyError) Error() string { return fmt.Sprintf("key %q is given twice", string(e)) }
+
+// decodeDeepObject reads one JSON object token by token, so a duplicate key is refused
+// rather than overwritten.
 func decodeDeepObject(raw string) (map[string]any, error) {
 	decoder := json.NewDecoder(strings.NewReader(raw))
 	decoder.UseNumber()
-	var object map[string]any
-	if err := decoder.Decode(&object); err != nil {
+	if token, err := decoder.Token(); err != nil {
 		return nil, err
-	}
-	if object == nil {
+	} else if token != json.Delim('{') {
 		return nil, errors.New("expected an object")
 	}
-	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+	object := map[string]any{}
+	for decoder.More() {
+		token, err := decoder.Token()
+		if err != nil {
+			return nil, err
+		}
+		key, _ := token.(string)
+		if _, exists := object[key]; exists {
+			return nil, duplicateKeyError(key)
+		}
+		var value any
+		if err := decoder.Decode(&value); err != nil {
+			return nil, err
+		}
+		object[key] = value
+	}
+	if _, err := decoder.Token(); err != nil {
+		return nil, err
+	}
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
 		return nil, errors.New("unexpected data after the object")
 	}
 	return object, nil
