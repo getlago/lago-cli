@@ -5,7 +5,7 @@ Update contract
 ### Synopsis
 
 PUT and PATCH both accept partial updates. Omitted fields are unchanged.
-Identifiers and customer are immutable. Lifecycle status determines which other fields can change: a draft is edited like a pending contract.
+External ID, contract code, and customer are immutable. Lifecycle status determines which other fields can change: a draft is edited like a pending contract.
 Requires the product catalog to be enabled and contract write permission on the API key.
 
 ```
@@ -23,8 +23,8 @@ lago v2 contracts update <external_id> [flags]
 
 ```
       --billing-anchor-date string                                   Optional billing anchor.
-      --billing-time string                                          Whether billing aligns to the calendar or contract anniversary.; one of: calendar, anniversary
       --consolidate-invoice string                                   Whether invoices can consolidate compatible contracts.
+      --contract-code string                                         Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid.
       --ended-at string                                              Optional end timestamp. Must be after the start and not already in the past.
   -h, --help                                                         help for update
       --input string                                                 Complete JSON request body or @file.json

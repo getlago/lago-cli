@@ -21,7 +21,8 @@ lago v2 contracts delete <external_id> [flags]
 ### Options
 
 ```
-  -h, --help   help for delete
+      --contract-code string   Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid.
+  -h, --help                   help for delete
 ```
 
 ### Options inherited from parent commands

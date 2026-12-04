@@ -22,6 +22,8 @@ lago v2 contract-applied-rate-cards create <contract_external_id> [flags]
 
 ```
       --billing-anchor-date string   Billing anchor for this applied card. Defaults to the contract anchor.
+      --billing-scope string         Groups priced segments within a billing cycle or bills each segment separately. Defaults to cycle.; one of: cycle, segment
+      --contract-code string         Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid.
   -h, --help                         help for create
       --input string                 Complete JSON request body or @file.json
       --rate-card-code string        Code of the rate card to attach.

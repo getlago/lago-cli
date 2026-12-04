@@ -1,0 +1,130 @@
+.nh
+.TH "LAGO" "1" "Sep 2026" "Lago CLI" "Lago CLI Manual"
+
+.SH NAME
+lago-v2-plan-wallets-patch - Update a wallet
+
+
+.SH SYNOPSIS
+\fBlago v2 plan-wallets patch   [flags]\fP
+
+
+.SH DESCRIPTION
+PUT and PATCH accept partial updates. Changes affect new contracts only. The code cannot change after the plan is attached to a contract. Supplied taxes, metadata and selectors replace their corresponding values. Catalog wallets must also be enabled for the organization. Requires the product catalog to be enabled and plan_wallet read or write permission on the API key, according to the HTTP method.
+
+
+.SH OPTIONS
+\fB--applies-to\fP=""
+	Complete fee selector set. An empty object or empty include list clears selectors and allows every fee. Null or omission preserves existing selectors.
+
+.PP
+\fB--code\fP=""
+	Wallet code, unique within its plan or contract.
+
+.PP
+\fB--currency\fP=""
+	Currency as an ISO 4217 code. Must match the plan or contract currency.
+
+.PP
+\fB-h\fP, \fB--help\fP[=false]
+	help for patch
+
+.PP
+\fB--input\fP=""
+	Complete JSON request body or @file.json
+
+.PP
+\fB--invoice-display-name\fP=""
+	Wallet name displayed on invoices.
+
+.PP
+\fB--metadata\fP=""
+	Metadata keys and values. Replaces existing metadata; null clears it. Omission preserves it.
+
+.PP
+\fB--name\fP=""
+	Wallet name.
+
+.PP
+\fB--priority\fP=""
+	Spending priority, from 1 (highest) to 50 (lowest).
+
+.PP
+\fB--tax-application\fP=""
+	Whether tax applies when credits are purchased or consumed.; one of: tax_on_consumption, tax_on_purchase
+
+.PP
+\fB--tax-codes\fP=""
+	Complete set of tax codes attached to the wallet, used only by tax_on_purchase wallets. An empty array removes the wallet-specific taxes, so taxes fall back to the plan, then the customer, then the billing entity. Null or omission keeps the current taxes.
+
+.PP
+\fB--top-up-max-amount-cents\fP=""
+	Maximum top-up amount in cents, or null for no maximum. Must be at least the minimum when both are set.
+
+.PP
+\fB--top-up-min-amount-cents\fP=""
+	Minimum top-up amount in cents, or null for no minimum.
+
+
+.SH OPTIONS INHERITED FROM PARENT COMMANDS
+\fB--api-key\fP=""
+	Override the Lago API key
+
+.PP
+\fB--api-url\fP=""
+	Override the Lago API URL
+
+.PP
+\fB--confirm\fP=""
+	Confirm a dangerous operation with its resource identifier
+
+.PP
+\fB--dry-run\fP[=false]
+	Print mutating requests without sending them
+
+.PP
+\fB--insecure\fP[=false]
+	Allow insecure HTTP or TLS for self-hosted Lago
+
+.PP
+\fB--mode\fP=""
+	Environment mode: live or test
+
+.PP
+\fB--no-retry\fP[=false]
+	Disable automatic retries
+
+.PP
+\fB-o\fP, \fB--output\fP="table"
+	Output format: table, json, or yaml
+
+.PP
+\fB--profile\fP=""
+	Named profile to use
+
+.PP
+\fB--query\fP=""
+	JMESPath expression applied to the response
+
+.PP
+\fB--timeout\fP=30s
+	Total request timeout
+
+.PP
+\fB--timing\fP[=false]
+	Print request latency breakdown
+
+.PP
+\fB--verbose\fP[=false]
+	Print redacted request and response details
+
+
+.SH EXAMPLE
+.EX
+  lago v2 plan-wallets patch <plan_code> <code> --input @payload.json
+  lago v2 plan-wallets patch <plan_code> <code> --input @payload.json --output json  # full resource
+.EE
+
+
+.SH SEE ALSO
+\fBlago-v2-plan-wallets(1)\fP

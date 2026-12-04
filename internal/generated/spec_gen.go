@@ -3,7 +3,7 @@
 package generated
 
 const SpecVersion = "1.57.0"
-const SpecSHA256 = "912ba513dd73e324cee5453b5ac5c748374e494356b8123f9465ff6bb8dd5408"
+const SpecSHA256 = "52139b8a38d558a6bbcadb132cee7f17c082f635d329aa10e28e84917761dde8"
 
 var Operations = mustDecodeOperations(operationsJSON)
 

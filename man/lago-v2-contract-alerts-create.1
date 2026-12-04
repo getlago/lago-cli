@@ -1,0 +1,106 @@
+.nh
+.TH "LAGO" "1" "Sep 2026" "Lago CLI" "Lago CLI Manual"
+
+.SH NAME
+lago-v2-contract-alerts-create - Create a contract alert
+
+
+.SH SYNOPSIS
+\fBlago v2 contract-alerts create  [flags]\fP
+
+
+.SH DESCRIPTION
+Creates an alert for a live contract. Requires a premium license and the contract alerts feature. Use an empty scope array to monitor all metered products for a usage_amount alert. Requires the product catalog to be enabled and alert read or write permission on the API key, according to the HTTP method.
+
+
+.SH OPTIONS
+\fB--alert-type\fP=""
+	Metric to monitor. usage_units requires a metered product scope.; one of: usage_amount, usage_units
+
+.PP
+\fB--code\fP=""
+	Unique alert code for the external contract identifier.
+
+.PP
+\fB-h\fP, \fB--help\fP[=false]
+	help for create
+
+.PP
+\fB--input\fP=""
+	Complete JSON request body or @file.json
+
+.PP
+\fB--name\fP=""
+	Alert name.
+
+.PP
+\fB--scope\fP=""
+	Alert scope. An empty array monitors all metered products for usage_amount; usage_units requires one product scope.
+
+.PP
+\fB--thresholds\fP=""
+	Complete threshold list, in cents for usage_amount or product units for usage_units. At most one recurring threshold is allowed.
+
+
+.SH OPTIONS INHERITED FROM PARENT COMMANDS
+\fB--api-key\fP=""
+	Override the Lago API key
+
+.PP
+\fB--api-url\fP=""
+	Override the Lago API URL
+
+.PP
+\fB--confirm\fP=""
+	Confirm a dangerous operation with its resource identifier
+
+.PP
+\fB--dry-run\fP[=false]
+	Print mutating requests without sending them
+
+.PP
+\fB--insecure\fP[=false]
+	Allow insecure HTTP or TLS for self-hosted Lago
+
+.PP
+\fB--mode\fP=""
+	Environment mode: live or test
+
+.PP
+\fB--no-retry\fP[=false]
+	Disable automatic retries
+
+.PP
+\fB-o\fP, \fB--output\fP="table"
+	Output format: table, json, or yaml
+
+.PP
+\fB--profile\fP=""
+	Named profile to use
+
+.PP
+\fB--query\fP=""
+	JMESPath expression applied to the response
+
+.PP
+\fB--timeout\fP=30s
+	Total request timeout
+
+.PP
+\fB--timing\fP[=false]
+	Print request latency breakdown
+
+.PP
+\fB--verbose\fP[=false]
+	Print redacted request and response details
+
+
+.SH EXAMPLE
+.EX
+  lago v2 contract-alerts create <contract_external_id> --input @payload.json
+  lago v2 contract-alerts create <contract_external_id> --input @payload.json --output json  # full resource
+.EE
+
+
+.SH SEE ALSO
+\fBlago-v2-contract-alerts(1)\fP

@@ -11,7 +11,7 @@ lago-v2-invoices-list - List invoices
 
 .SH DESCRIPTION
 Returns a cursor-paginated list. Use after or before to navigate. The page and per_page parameters are rejected.
-Only contract invoices and invoices containing contract fees are returned. The order is issuing_date descending, then created_at and identifier descending.
+Returns contract invoices, wallet credit purchase invoices and invoices containing catalog fees. The order is issuing_date descending, then created_at and identifier descending.
 Requires the product catalog to be enabled and invoice read permission on the API key.
 
 
@@ -69,7 +69,7 @@ Requires the product catalog to be enabled and invoice read permission on the AP
 
 .PP
 \fB--invoice-type\fP=""
-	Invoice type.; one of: contract, advance_fees
+	Invoice type.; one of: contract, advance_fees, credit_purchase
 
 .PP
 \fB--issuing-date-from\fP=""

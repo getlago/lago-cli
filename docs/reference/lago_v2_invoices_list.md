@@ -5,7 +5,7 @@ List invoices
 ### Synopsis
 
 Returns a cursor-paginated list. Use after or before to navigate. The page and per_page parameters are rejected.
-Only contract invoices and invoices containing contract fees are returned. The order is issuing_date descending, then created_at and identifier descending.
+Returns contract invoices, wallet credit purchase invoices and invoices containing catalog fees. The order is issuing_date descending, then created_at and identifier descending.
 Requires the product catalog to be enabled and invoice read permission on the API key.
 
 ```
@@ -34,7 +34,7 @@ lago v2 invoices list [flags]
       --external-customer-id string    External customer id.
   -h, --help                           help for list
       --include-total-count string     Requests the total number of matching records. Supported only on the first page, without after or before. The count can be estimated; total_count_estimated is then present and true.
-      --invoice-type string            Invoice type.; one of: contract, advance_fees
+      --invoice-type string            Invoice type.; one of: contract, advance_fees, credit_purchase
       --issuing-date-from string       Issuing date from.
       --issuing-date-to string         Issuing date to.
       --limit string                   Maximum number of records per page. Values outside the supported range return 400.

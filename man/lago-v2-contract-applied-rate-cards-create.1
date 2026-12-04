@@ -19,6 +19,14 @@ Requires the product catalog to be enabled and contract_rate_card write permissi
 	Billing anchor for this applied card. Defaults to the contract anchor.
 
 .PP
+\fB--billing-scope\fP=""
+	Groups priced segments within a billing cycle or bills each segment separately. Defaults to cycle.; one of: cycle, segment
+
+.PP
+\fB--contract-code\fP=""
+	Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid.
+
+.PP
 \fB-h\fP, \fB--help\fP[=false]
 	help for create
 

@@ -1,5 +1,5 @@
 {
-  "operation_count": 156,
+  "operation_count": 210,
   "operations": [
     {
       "resource": "activity-logs",
@@ -2404,6 +2404,348 @@
       "api_version": "v2"
     },
     {
+      "resource": "contract-alerts",
+      "action": "create",
+      "operation_id": "createContractAlert",
+      "method": "POST",
+      "path": "/contracts/{contract_external_id}/alerts",
+      "summary": "Create a contract alert",
+      "description": "Creates an alert for a live contract. Requires a premium license and the contract alerts feature. Use an empty scope array to monitor all metered products for a usage_amount alert. Requires the product catalog to be enabled and alert read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "contract_external_id",
+          "flag": "contract-external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "External contract identifier shared by all contract versions."
+        }
+      ],
+      "body": {
+        "wrapper": "alert",
+        "fields": [
+          {
+            "path": [
+              "alert_type"
+            ],
+            "flag": "alert-type",
+            "type": "string",
+            "required": true,
+            "complex": false,
+            "description": "Metric to monitor. usage_units requires a metered product scope.",
+            "enum": [
+              "usage_amount",
+              "usage_units"
+            ]
+          },
+          {
+            "path": [
+              "code"
+            ],
+            "flag": "code",
+            "type": "string",
+            "required": true,
+            "complex": false,
+            "description": "Unique alert code for the external contract identifier."
+          },
+          {
+            "path": [
+              "name"
+            ],
+            "flag": "name",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Alert name."
+          },
+          {
+            "path": [
+              "scope"
+            ],
+            "flag": "scope",
+            "type": "array",
+            "required": true,
+            "complex": true,
+            "description": "Alert scope. An empty array monitors all metered products for usage_amount; usage_units requires one product scope."
+          },
+          {
+            "path": [
+              "thresholds"
+            ],
+            "flag": "thresholds",
+            "type": "array",
+            "required": true,
+            "complex": true,
+            "description": "Complete threshold list, in cents for usage_amount or product units for usage_units. At most one recurring threshold is allowed."
+          }
+        ],
+        "required": true
+      },
+      "idempotent": false,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "contract-alerts",
+      "action": "delete",
+      "operation_id": "destroyContractAlert",
+      "method": "DELETE",
+      "path": "/contracts/{contract_external_id}/alerts/{code}",
+      "summary": "Delete a contract alert",
+      "description": "Soft-deletes the alert and deletes its thresholds. Requires the product catalog to be enabled and alert read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "contract_external_id",
+          "flag": "contract-external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "External contract identifier shared by all contract versions."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Alert code."
+        }
+      ],
+      "idempotent": false,
+      "dangerous": true,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "contract-alerts",
+      "action": "get",
+      "operation_id": "findContractAlert",
+      "method": "GET",
+      "path": "/contracts/{contract_external_id}/alerts/{code}",
+      "summary": "Retrieve a contract alert",
+      "description": "Returns an alert shared by all contract versions with the external identifier. Requires the product catalog to be enabled and alert read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "contract_external_id",
+          "flag": "contract-external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "External contract identifier shared by all contract versions."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Alert code."
+        }
+      ],
+      "idempotent": true,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": false,
+      "api_version": "v2"
+    },
+    {
+      "resource": "contract-alerts",
+      "action": "list",
+      "operation_id": "findAllContractAlerts",
+      "method": "GET",
+      "path": "/contracts/{contract_external_id}/alerts",
+      "summary": "List all contract alerts",
+      "description": "Returns a cursor-paginated list of alerts shared by all versions of this external contract identifier. Requires the product catalog to be enabled and alert read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "contract_external_id",
+          "flag": "contract-external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "External contract identifier shared by all contract versions."
+        },
+        {
+          "name": "limit",
+          "flag": "limit",
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "description": "Maximum number of records per page. Values outside the supported range return 400."
+        },
+        {
+          "name": "after",
+          "flag": "after",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Opaque next_cursor from a previous response. Returns the next page. Cannot be combined with before or include_total_count=true. Keep the same filters when paging."
+        },
+        {
+          "name": "before",
+          "flag": "before",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Opaque prev_cursor from a previous response. Returns the previous page in the same list order. Cannot be combined with after or include_total_count=true. Keep the same filters when paging."
+        },
+        {
+          "name": "include_total_count",
+          "flag": "include-total-count",
+          "in": "query",
+          "type": "boolean",
+          "required": false,
+          "description": "Requests the total number of matching records. Supported only on the first page, without after or before. The count can be estimated; total_count_estimated is then present and true."
+        },
+        {
+          "name": "created_at_from",
+          "flag": "created-at-from",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Inclusive lower bound on the creation time, as an ISO 8601 date or timestamp. A date starts at midnight UTC. Invalid values return 422."
+        },
+        {
+          "name": "created_at_to",
+          "flag": "created-at-to",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Inclusive upper bound on the creation time, as an ISO 8601 date or timestamp. A date includes that whole UTC day. Invalid values return 422."
+        }
+      ],
+      "idempotent": true,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": false,
+      "cursor_paginated": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "contract-alerts",
+      "action": "patch",
+      "operation_id": "patchContractAlert",
+      "method": "PATCH",
+      "path": "/contracts/{contract_external_id}/alerts/{code}",
+      "summary": "Update a contract alert",
+      "description": "PUT and PATCH accept partial updates to name and thresholds. Sending code, alert_type or scope is rejected. Requires at least one live contract with the external identifier. Requires the product catalog to be enabled and alert read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "contract_external_id",
+          "flag": "contract-external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "External contract identifier shared by all contract versions."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Alert code."
+        }
+      ],
+      "body": {
+        "wrapper": "alert",
+        "fields": [
+          {
+            "path": [
+              "name"
+            ],
+            "flag": "name",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Alert name."
+          },
+          {
+            "path": [
+              "thresholds"
+            ],
+            "flag": "thresholds",
+            "type": "array",
+            "required": false,
+            "nullable": true,
+            "complex": true,
+            "description": "Complete threshold list. Omitted or null preserves existing thresholds; an empty list is rejected."
+          }
+        ],
+        "required": true
+      },
+      "idempotent": false,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "contract-alerts",
+      "action": "update",
+      "operation_id": "updateContractAlert",
+      "method": "PUT",
+      "path": "/contracts/{contract_external_id}/alerts/{code}",
+      "summary": "Update a contract alert",
+      "description": "PUT and PATCH accept partial updates to name and thresholds. Sending code, alert_type or scope is rejected. Requires at least one live contract with the external identifier. Requires the product catalog to be enabled and alert read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "contract_external_id",
+          "flag": "contract-external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "External contract identifier shared by all contract versions."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Alert code."
+        }
+      ],
+      "body": {
+        "wrapper": "alert",
+        "fields": [
+          {
+            "path": [
+              "name"
+            ],
+            "flag": "name",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Alert name."
+          },
+          {
+            "path": [
+              "thresholds"
+            ],
+            "flag": "thresholds",
+            "type": "array",
+            "required": false,
+            "nullable": true,
+            "complex": true,
+            "description": "Complete threshold list. Omitted or null preserves existing thresholds; an empty list is rejected."
+          }
+        ],
+        "required": true
+      },
+      "idempotent": false,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
       "resource": "contract-applied-rate-cards",
       "action": "create",
       "operation_id": "createContractAppliedRateCard",
@@ -2419,6 +2761,14 @@
           "type": "string",
           "required": true,
           "description": "Contract external id."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
         }
       ],
       "body": {
@@ -2434,6 +2784,20 @@
             "nullable": true,
             "complex": false,
             "description": "Billing anchor for this applied card. Defaults to the contract anchor."
+          },
+          {
+            "path": [
+              "billing_scope"
+            ],
+            "flag": "billing-scope",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Groups priced segments within a billing cycle or bills each segment separately. Defaults to cycle.",
+            "enum": [
+              "cycle",
+              "segment"
+            ]
           },
           {
             "path": [
@@ -2500,6 +2864,14 @@
           "type": "string",
           "required": true,
           "description": "Code of the rate card applied to the parent, returned as rate_card_code on the applied rate card."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
         }
       ],
       "idempotent": false,
@@ -2532,6 +2904,14 @@
           "type": "string",
           "required": true,
           "description": "Code of the rate card applied to the parent, returned as rate_card_code on the applied rate card."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
         }
       ],
       "idempotent": true,
@@ -2556,6 +2936,14 @@
           "type": "string",
           "required": true,
           "description": "Contract external id."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
         },
         {
           "name": "limit",
@@ -2637,6 +3025,14 @@
           "type": "string",
           "required": true,
           "description": "Code of the rate card applied to the parent, returned as rate_card_code on the applied rate card."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
         }
       ],
       "body": {
@@ -2651,6 +3047,20 @@
             "required": false,
             "complex": false,
             "description": "Billing anchor for this applied card. Null is rejected. Omit the field to keep the current anchor."
+          },
+          {
+            "path": [
+              "billing_scope"
+            ],
+            "flag": "billing-scope",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Groups priced segments within a billing cycle or bills each segment separately. Omit the field to keep the current scope.",
+            "enum": [
+              "cycle",
+              "segment"
+            ]
           },
           {
             "path": [
@@ -2696,6 +3106,14 @@
           "type": "string",
           "required": true,
           "description": "Code of the rate card applied to the parent, returned as rate_card_code on the applied rate card."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
         }
       ],
       "body": {
@@ -2713,6 +3131,20 @@
           },
           {
             "path": [
+              "billing_scope"
+            ],
+            "flag": "billing-scope",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Groups priced segments within a billing cycle or bills each segment separately. Omit the field to keep the current scope.",
+            "enum": [
+              "cycle",
+              "segment"
+            ]
+          },
+          {
+            "path": [
               "units"
             ],
             "flag": "units",
@@ -2723,6 +3155,162 @@
             "description": "Quantity for fixed pricing. Null uses the default quantity. Sent as a decimal string."
           }
         ],
+        "required": true
+      },
+      "idempotent": false,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "contract-entitlements",
+      "action": "delete",
+      "operation_id": "destroyContractEntitlement",
+      "method": "DELETE",
+      "path": "/contracts/{contract_external_id}/entitlements/{code}",
+      "summary": "Delete an entitlement",
+      "description": "Removes the effective feature from the contract and returns the entitlement as it applied before removal. Only live contracts can be edited. Pagination and expansions are rejected. Requires the product catalog to be enabled and contract read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "contract_external_id",
+          "flag": "contract-external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "External identifier of the contract."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Feature code."
+        }
+      ],
+      "idempotent": false,
+      "dangerous": true,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "contract-entitlements",
+      "action": "delete-privilege",
+      "operation_id": "destroyContractEntitlementPrivilege",
+      "method": "DELETE",
+      "path": "/contracts/{contract_external_id}/entitlements/{code}/privileges/{privilege_code}",
+      "summary": "Delete an entitlement privilege",
+      "description": "Removes one privilege value and returns the entitlement with its remaining values. Only live contracts can be edited. Pagination and expansions are rejected. Requires the product catalog to be enabled and contract read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "contract_external_id",
+          "flag": "contract-external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "External identifier of the contract."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Feature code."
+        },
+        {
+          "name": "privilege_code",
+          "flag": "privilege-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Privilege code."
+        }
+      ],
+      "idempotent": false,
+      "dangerous": true,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "contract-entitlements",
+      "action": "list",
+      "operation_id": "findAllContractEntitlements",
+      "method": "GET",
+      "path": "/contracts/{contract_external_id}/entitlements",
+      "summary": "List all entitlements",
+      "description": "Returns all effective contract entitlements without pagination metadata. Pagination parameters are rejected on every entitlement action. Requires the product catalog to be enabled and contract read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "contract_external_id",
+          "flag": "contract-external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "External identifier of the contract."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
+        }
+      ],
+      "idempotent": true,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": false,
+      "api_version": "v2"
+    },
+    {
+      "resource": "contract-entitlements",
+      "action": "update",
+      "operation_id": "updateContractEntitlements",
+      "method": "PATCH",
+      "path": "/contracts/{contract_external_id}/entitlements",
+      "summary": "Update entitlements",
+      "description": "Merges the supplied feature and privilege values, preserving omitted entries. Only live contracts (draft, pending or active) can be edited. Values equal to the plan value remove the corresponding contract override. An empty entitlements object changes nothing. Pagination and expansions are rejected. Requires the product catalog to be enabled and contract read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "contract_external_id",
+          "flag": "contract-external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "External identifier of the contract."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
+        }
+      ],
+      "body": {
+        "wrapper": "entitlements",
         "required": true
       },
       "idempotent": false,
@@ -2755,6 +3343,14 @@
           "type": "string",
           "required": true,
           "description": "Code of the rate card applied to the parent, returned as rate_card_code on the applied rate card."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
         }
       ],
       "body": {
@@ -2853,6 +3449,14 @@
           "type": "string",
           "required": true,
           "description": "Code."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
         }
       ],
       "idempotent": false,
@@ -2885,6 +3489,14 @@
           "type": "string",
           "required": true,
           "description": "Code of the rate card applied to the parent, returned as rate_card_code on the applied rate card."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
         }
       ],
       "idempotent": true,
@@ -2925,6 +3537,14 @@
           "type": "string",
           "required": true,
           "description": "Code."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
         }
       ],
       "body": {
@@ -3023,6 +3643,14 @@
           "type": "string",
           "required": true,
           "description": "Code."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
         }
       ],
       "body": {
@@ -3090,13 +3718,1237 @@
       "api_version": "v2"
     },
     {
+      "resource": "contract-wallet-alerts",
+      "action": "create",
+      "operation_id": "createContractWalletAlert",
+      "method": "POST",
+      "path": "/contracts/{contract_external_id}/wallets/{wallet_code}/alerts",
+      "summary": "Create a wallet alert",
+      "description": "Creates an alert. Only one alert per balance type is allowed. The contract must be live and the wallet must not be terminated. Requires the product catalog to be enabled and alert read or write permission on the API key, according to the HTTP method. Catalog wallets must also be enabled for the organization.",
+      "parameters": [
+        {
+          "name": "contract_external_id",
+          "flag": "contract-external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "External identifier of the contract."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
+        },
+        {
+          "name": "wallet_code",
+          "flag": "wallet-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Wallet code."
+        }
+      ],
+      "body": {
+        "wrapper": "alert",
+        "fields": [
+          {
+            "path": [
+              "alert_type"
+            ],
+            "flag": "alert-type",
+            "type": "string",
+            "required": true,
+            "complex": false,
+            "description": "Wallet balance to monitor. At most one alert of each type is allowed.",
+            "enum": [
+              "balance",
+              "ongoing_balance"
+            ]
+          },
+          {
+            "path": [
+              "code"
+            ],
+            "flag": "code",
+            "type": "string",
+            "required": true,
+            "complex": false,
+            "description": "Unique alert code within the wallet."
+          },
+          {
+            "path": [
+              "name"
+            ],
+            "flag": "name",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Alert name."
+          },
+          {
+            "path": [
+              "thresholds"
+            ],
+            "flag": "thresholds",
+            "type": "array",
+            "required": true,
+            "complex": true,
+            "description": "Complete threshold list, in whole cents. balance alerts cannot have negative threshold lines. Ongoing balance thresholds can be negative."
+          }
+        ],
+        "required": true
+      },
+      "idempotent": false,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "contract-wallet-alerts",
+      "action": "delete",
+      "operation_id": "destroyContractWalletAlert",
+      "method": "DELETE",
+      "path": "/contracts/{contract_external_id}/wallets/{wallet_code}/alerts/{code}",
+      "summary": "Delete a wallet alert",
+      "description": "Deletes the alert and its thresholds. The contract must be live and the wallet must not be terminated. Requires the product catalog to be enabled and alert read or write permission on the API key, according to the HTTP method. Catalog wallets must also be enabled for the organization.",
+      "parameters": [
+        {
+          "name": "contract_external_id",
+          "flag": "contract-external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "External identifier of the contract."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
+        },
+        {
+          "name": "wallet_code",
+          "flag": "wallet-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Wallet code."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Alert code."
+        }
+      ],
+      "idempotent": false,
+      "dangerous": true,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "contract-wallet-alerts",
+      "action": "get",
+      "operation_id": "findContractWalletAlert",
+      "method": "GET",
+      "path": "/contracts/{contract_external_id}/wallets/{wallet_code}/alerts/{code}",
+      "summary": "Retrieve a wallet alert",
+      "description": "Returns the alert. Requires the product catalog to be enabled and alert read or write permission on the API key, according to the HTTP method. Catalog wallets must also be enabled for the organization.",
+      "parameters": [
+        {
+          "name": "contract_external_id",
+          "flag": "contract-external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "External identifier of the contract."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
+        },
+        {
+          "name": "wallet_code",
+          "flag": "wallet-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Wallet code."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Alert code."
+        }
+      ],
+      "idempotent": true,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": false,
+      "api_version": "v2"
+    },
+    {
+      "resource": "contract-wallet-alerts",
+      "action": "list",
+      "operation_id": "findAllContractWalletAlerts",
+      "method": "GET",
+      "path": "/contracts/{contract_external_id}/wallets/{wallet_code}/alerts",
+      "summary": "List all wallet alerts",
+      "description": "Returns the complete list, newest first, without pagination metadata. Pagination parameters are rejected. Requires the product catalog to be enabled and alert read or write permission on the API key, according to the HTTP method. Catalog wallets must also be enabled for the organization.",
+      "parameters": [
+        {
+          "name": "contract_external_id",
+          "flag": "contract-external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "External identifier of the contract."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
+        },
+        {
+          "name": "wallet_code",
+          "flag": "wallet-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Wallet code."
+        }
+      ],
+      "idempotent": true,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": false,
+      "api_version": "v2"
+    },
+    {
+      "resource": "contract-wallet-alerts",
+      "action": "patch",
+      "operation_id": "patchContractWalletAlert",
+      "method": "PATCH",
+      "path": "/contracts/{contract_external_id}/wallets/{wallet_code}/alerts/{code}",
+      "summary": "Update a wallet alert",
+      "description": "PUT and PATCH accept partial updates to the name and thresholds. Sending code or alert_type is rejected. A supplied threshold list replaces the existing list. The contract must be live and the wallet must not be terminated. Requires the product catalog to be enabled and alert read or write permission on the API key, according to the HTTP method. Catalog wallets must also be enabled for the organization.",
+      "parameters": [
+        {
+          "name": "contract_external_id",
+          "flag": "contract-external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "External identifier of the contract."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
+        },
+        {
+          "name": "wallet_code",
+          "flag": "wallet-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Wallet code."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Alert code."
+        }
+      ],
+      "body": {
+        "wrapper": "alert",
+        "fields": [
+          {
+            "path": [
+              "name"
+            ],
+            "flag": "name",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Alert name."
+          },
+          {
+            "path": [
+              "thresholds"
+            ],
+            "flag": "thresholds",
+            "type": "array",
+            "required": false,
+            "complex": true,
+            "description": "Complete threshold list, in whole cents. balance alerts cannot have negative threshold lines. Ongoing balance thresholds can be negative."
+          }
+        ],
+        "required": true
+      },
+      "idempotent": false,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "contract-wallet-alerts",
+      "action": "update",
+      "operation_id": "updateContractWalletAlert",
+      "method": "PUT",
+      "path": "/contracts/{contract_external_id}/wallets/{wallet_code}/alerts/{code}",
+      "summary": "Update a wallet alert",
+      "description": "PUT and PATCH accept partial updates to the name and thresholds. Sending code or alert_type is rejected. A supplied threshold list replaces the existing list. The contract must be live and the wallet must not be terminated. Requires the product catalog to be enabled and alert read or write permission on the API key, according to the HTTP method. Catalog wallets must also be enabled for the organization.",
+      "parameters": [
+        {
+          "name": "contract_external_id",
+          "flag": "contract-external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "External identifier of the contract."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
+        },
+        {
+          "name": "wallet_code",
+          "flag": "wallet-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Wallet code."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Alert code."
+        }
+      ],
+      "body": {
+        "wrapper": "alert",
+        "fields": [
+          {
+            "path": [
+              "name"
+            ],
+            "flag": "name",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Alert name."
+          },
+          {
+            "path": [
+              "thresholds"
+            ],
+            "flag": "thresholds",
+            "type": "array",
+            "required": false,
+            "complex": true,
+            "description": "Complete threshold list, in whole cents. balance alerts cannot have negative threshold lines. Ongoing balance thresholds can be negative."
+          }
+        ],
+        "required": true
+      },
+      "idempotent": false,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "contract-wallet-transactions",
+      "action": "get",
+      "operation_id": "findContractWalletTransaction",
+      "method": "GET",
+      "path": "/contracts/{contract_external_id}/wallets/{wallet_code}/transactions/{id}",
+      "summary": "Retrieve a contract wallet transaction",
+      "description": "Returns one transaction belonging to the wallet. Requires the product catalog to be enabled and wallet_transaction read or write permission on the API key, according to the HTTP method. Catalog wallets must also be enabled for the organization.",
+      "parameters": [
+        {
+          "name": "contract_external_id",
+          "flag": "contract-external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "External identifier of the contract."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
+        },
+        {
+          "name": "wallet_code",
+          "flag": "wallet-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Wallet code."
+        },
+        {
+          "name": "id",
+          "flag": "id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Wallet transaction identifier."
+        }
+      ],
+      "idempotent": true,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": false,
+      "api_version": "v2"
+    },
+    {
+      "resource": "contract-wallet-transactions",
+      "action": "list",
+      "operation_id": "findAllContractWalletTransactions",
+      "method": "GET",
+      "path": "/contracts/{contract_external_id}/wallets/{wallet_code}/transactions",
+      "summary": "List all contract wallet transactions",
+      "description": "Returns a cursor-paginated list, newest first. Requires the product catalog to be enabled and wallet_transaction read or write permission on the API key, according to the HTTP method. Catalog wallets must also be enabled for the organization.",
+      "parameters": [
+        {
+          "name": "contract_external_id",
+          "flag": "contract-external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "External identifier of the contract."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
+        },
+        {
+          "name": "wallet_code",
+          "flag": "wallet-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Wallet code."
+        },
+        {
+          "name": "limit",
+          "flag": "limit",
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "description": "Maximum number of records per page. Values outside the supported range return 400."
+        },
+        {
+          "name": "after",
+          "flag": "after",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Opaque next_cursor from a previous response. Returns the next page. Cannot be combined with before or include_total_count=true. Keep the same filters when paging."
+        },
+        {
+          "name": "before",
+          "flag": "before",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Opaque prev_cursor from a previous response. Returns the previous page in the same list order. Cannot be combined with after or include_total_count=true. Keep the same filters when paging."
+        },
+        {
+          "name": "include_total_count",
+          "flag": "include-total-count",
+          "in": "query",
+          "type": "boolean",
+          "required": false,
+          "description": "Requests the total number of matching records. Supported only on the first page, without after or before. The count can be estimated; total_count_estimated is then present and true."
+        },
+        {
+          "name": "created_at_from",
+          "flag": "created-at-from",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Inclusive lower bound on the creation time, as an ISO 8601 date or timestamp. A date starts at midnight UTC. Invalid values return 422."
+        },
+        {
+          "name": "created_at_to",
+          "flag": "created-at-to",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Inclusive upper bound on the creation time, as an ISO 8601 date or timestamp. A date includes that whole UTC day. Invalid values return 422."
+        },
+        {
+          "name": "direction",
+          "flag": "direction",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Filter by transaction direction.",
+          "enum": [
+            "inbound",
+            "outbound"
+          ]
+        },
+        {
+          "name": "status",
+          "flag": "status",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Filter by transaction status.",
+          "enum": [
+            "pending",
+            "settled",
+            "failed"
+          ]
+        },
+        {
+          "name": "reason",
+          "flag": "reason",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Filter by transaction reason.",
+          "enum": [
+            "top_up",
+            "credit_allocation",
+            "invoice_void",
+            "invoice_application",
+            "void"
+          ]
+        },
+        {
+          "name": "credit_allocation_code",
+          "flag": "credit-allocation-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Filter by credit allocation code, including removed allocations."
+        }
+      ],
+      "idempotent": true,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": false,
+      "cursor_paginated": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "contract-wallets",
+      "action": "create",
+      "operation_id": "createContractWallet",
+      "method": "POST",
+      "path": "/contracts/{contract_external_id}/wallets",
+      "summary": "Create a wallet",
+      "description": "Creates a wallet on a live contract (draft, pending or active). Catalog wallets must also be enabled for the organization. Requires the product catalog to be enabled and contract_wallet read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "contract_external_id",
+          "flag": "contract-external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "External identifier of the contract."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
+        }
+      ],
+      "body": {
+        "wrapper": "contract_wallet",
+        "fields": [
+          {
+            "path": [
+              "applies_to"
+            ],
+            "flag": "applies-to",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Fee selectors that limit which fees the wallet pays. Omitted, null, an empty object or an empty include list allows every fee."
+          },
+          {
+            "path": [
+              "code"
+            ],
+            "flag": "code",
+            "type": "string",
+            "required": true,
+            "complex": false,
+            "description": "Wallet code, unique within its plan or contract."
+          },
+          {
+            "path": [
+              "currency"
+            ],
+            "flag": "currency",
+            "type": "string",
+            "required": true,
+            "complex": false,
+            "description": "Currency as an ISO 4217 code. Must match the plan or contract currency."
+          },
+          {
+            "path": [
+              "invoice_display_name"
+            ],
+            "flag": "invoice-display-name",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Wallet name displayed on invoices."
+          },
+          {
+            "path": [
+              "metadata"
+            ],
+            "flag": "metadata",
+            "type": "object",
+            "required": false,
+            "nullable": true,
+            "complex": true,
+            "description": "Metadata keys and values. Omitted or null creates the wallet without metadata."
+          },
+          {
+            "path": [
+              "name"
+            ],
+            "flag": "name",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Wallet name."
+          },
+          {
+            "path": [
+              "priority"
+            ],
+            "flag": "priority",
+            "type": "integer",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Spending priority, from 1 (highest) to 50 (lowest). Omitted or null defaults to 50."
+          },
+          {
+            "path": [
+              "tax_application"
+            ],
+            "flag": "tax-application",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Whether tax applies when credits are purchased or consumed. Omitted or null defaults to tax_on_consumption.",
+            "enum": [
+              "tax_on_consumption",
+              "tax_on_purchase",
+              ""
+            ]
+          },
+          {
+            "path": [
+              "tax_codes"
+            ],
+            "flag": "tax-codes",
+            "type": "array",
+            "required": false,
+            "nullable": true,
+            "complex": true,
+            "description": "Tax codes attached to the wallet, used only by tax_on_purchase wallets. Omitted, null or an empty array attaches no wallet-specific taxes. For tax_on_purchase, taxes fall back to the plan, then the customer, then the billing entity."
+          },
+          {
+            "path": [
+              "top_up_max_amount_cents"
+            ],
+            "flag": "top-up-max-amount-cents",
+            "type": "integer",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Maximum top-up amount in cents, or null for no maximum. Must be at least the minimum when both are set."
+          },
+          {
+            "path": [
+              "top_up_min_amount_cents"
+            ],
+            "flag": "top-up-min-amount-cents",
+            "type": "integer",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Minimum top-up amount in cents, or null for no minimum."
+          }
+        ],
+        "required": true
+      },
+      "idempotent": false,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "contract-wallets",
+      "action": "delete",
+      "operation_id": "destroyContractWallet",
+      "method": "DELETE",
+      "path": "/contracts/{contract_external_id}/wallets/{code}",
+      "summary": "Delete a wallet",
+      "description": "Soft-deletes a wallet of a live contract only when it has no positive balance, unsettled inbound transactions or credit allocations. Catalog wallets must also be enabled for the organization. Requires the product catalog to be enabled and contract_wallet read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "contract_external_id",
+          "flag": "contract-external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "External identifier of the contract."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Contract Wallet code."
+        }
+      ],
+      "idempotent": false,
+      "dangerous": true,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "contract-wallets",
+      "action": "get",
+      "operation_id": "findContractWallet",
+      "method": "GET",
+      "path": "/contracts/{contract_external_id}/wallets/{code}",
+      "summary": "Retrieve a wallet",
+      "description": "Returns the requested record. Catalog wallets must also be enabled for the organization. Requires the product catalog to be enabled and contract_wallet read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "contract_external_id",
+          "flag": "contract-external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "External identifier of the contract."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Contract Wallet code."
+        },
+        {
+          "name": "expands[]",
+          "flag": "expands",
+          "in": "query",
+          "type": "array",
+          "required": false,
+          "description": "Relationships to include. Only the listed expansions are supported."
+        }
+      ],
+      "idempotent": true,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": false,
+      "api_version": "v2"
+    },
+    {
+      "resource": "contract-wallets",
+      "action": "list",
+      "operation_id": "findAllContractWallets",
+      "method": "GET",
+      "path": "/contracts/{contract_external_id}/wallets",
+      "summary": "List all wallets",
+      "description": "Returns a cursor-paginated list, newest first. Offset pagination parameters are rejected. Catalog wallets must also be enabled for the organization. Requires the product catalog to be enabled and contract_wallet read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "contract_external_id",
+          "flag": "contract-external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "External identifier of the contract."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
+        },
+        {
+          "name": "limit",
+          "flag": "limit",
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "description": "Maximum number of records per page. Values outside the supported range return 400."
+        },
+        {
+          "name": "after",
+          "flag": "after",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Opaque next_cursor from a previous response. Returns the next page. Cannot be combined with before or include_total_count=true. Keep the same filters when paging."
+        },
+        {
+          "name": "before",
+          "flag": "before",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Opaque prev_cursor from a previous response. Returns the previous page in the same list order. Cannot be combined with after or include_total_count=true. Keep the same filters when paging."
+        },
+        {
+          "name": "include_total_count",
+          "flag": "include-total-count",
+          "in": "query",
+          "type": "boolean",
+          "required": false,
+          "description": "Requests the total number of matching records. Supported only on the first page, without after or before. The count can be estimated; total_count_estimated is then present and true."
+        },
+        {
+          "name": "created_at_from",
+          "flag": "created-at-from",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Inclusive lower bound on the creation time, as an ISO 8601 date or timestamp. A date starts at midnight UTC. Invalid values return 422."
+        },
+        {
+          "name": "created_at_to",
+          "flag": "created-at-to",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Inclusive upper bound on the creation time, as an ISO 8601 date or timestamp. A date includes that whole UTC day. Invalid values return 422."
+        }
+      ],
+      "idempotent": true,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": false,
+      "cursor_paginated": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "contract-wallets",
+      "action": "patch",
+      "operation_id": "patchContractWallet",
+      "method": "PATCH",
+      "path": "/contracts/{contract_external_id}/wallets/{code}",
+      "summary": "Update a wallet",
+      "description": "PUT and PATCH accept partial updates. Only live contracts can be edited. The wallet code, currency and tax application cannot change. Supplied taxes, metadata and selectors replace their corresponding values. Catalog wallets must also be enabled for the organization. Requires the product catalog to be enabled and contract_wallet read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "contract_external_id",
+          "flag": "contract-external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "External identifier of the contract."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Contract Wallet code."
+        }
+      ],
+      "body": {
+        "wrapper": "contract_wallet",
+        "fields": [
+          {
+            "path": [
+              "applies_to"
+            ],
+            "flag": "applies-to",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Complete fee selector set. An empty object or empty include list clears selectors and allows every fee. Null or omission preserves existing selectors."
+          },
+          {
+            "path": [
+              "code"
+            ],
+            "flag": "code",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Wallet code, unique within its plan or contract. Cannot be changed after creation."
+          },
+          {
+            "path": [
+              "currency"
+            ],
+            "flag": "currency",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Currency as an ISO 4217 code. Must match the plan or contract currency. Cannot be changed after creation."
+          },
+          {
+            "path": [
+              "invoice_display_name"
+            ],
+            "flag": "invoice-display-name",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Wallet name displayed on invoices."
+          },
+          {
+            "path": [
+              "metadata"
+            ],
+            "flag": "metadata",
+            "type": "object",
+            "required": false,
+            "nullable": true,
+            "complex": true,
+            "description": "Metadata keys and values. Replaces existing metadata; null clears it. Omission preserves it."
+          },
+          {
+            "path": [
+              "name"
+            ],
+            "flag": "name",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Wallet name."
+          },
+          {
+            "path": [
+              "priority"
+            ],
+            "flag": "priority",
+            "type": "integer",
+            "required": false,
+            "complex": false,
+            "description": "Spending priority, from 1 (highest) to 50 (lowest)."
+          },
+          {
+            "path": [
+              "tax_application"
+            ],
+            "flag": "tax-application",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Whether tax applies when credits are purchased or consumed. Cannot be changed after creation.",
+            "enum": [
+              "tax_on_consumption",
+              "tax_on_purchase"
+            ]
+          },
+          {
+            "path": [
+              "tax_codes"
+            ],
+            "flag": "tax-codes",
+            "type": "array",
+            "required": false,
+            "nullable": true,
+            "complex": true,
+            "description": "Complete set of tax codes attached to the wallet, used only by tax_on_purchase wallets. An empty array removes the wallet-specific taxes, so taxes fall back to the plan, then the customer, then the billing entity. Null or omission keeps the current taxes."
+          },
+          {
+            "path": [
+              "top_up_max_amount_cents"
+            ],
+            "flag": "top-up-max-amount-cents",
+            "type": "integer",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Maximum top-up amount in cents, or null for no maximum. Must be at least the minimum when both are set."
+          },
+          {
+            "path": [
+              "top_up_min_amount_cents"
+            ],
+            "flag": "top-up-min-amount-cents",
+            "type": "integer",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Minimum top-up amount in cents, or null for no minimum."
+          }
+        ],
+        "required": true
+      },
+      "idempotent": false,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "contract-wallets",
+      "action": "update",
+      "operation_id": "updateContractWallet",
+      "method": "PUT",
+      "path": "/contracts/{contract_external_id}/wallets/{code}",
+      "summary": "Update a wallet",
+      "description": "PUT and PATCH accept partial updates. Only live contracts can be edited. The wallet code, currency and tax application cannot change. Supplied taxes, metadata and selectors replace their corresponding values. Catalog wallets must also be enabled for the organization. Requires the product catalog to be enabled and contract_wallet read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "contract_external_id",
+          "flag": "contract-external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "External identifier of the contract."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Contract Wallet code."
+        }
+      ],
+      "body": {
+        "wrapper": "contract_wallet",
+        "fields": [
+          {
+            "path": [
+              "applies_to"
+            ],
+            "flag": "applies-to",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Complete fee selector set. An empty object or empty include list clears selectors and allows every fee. Null or omission preserves existing selectors."
+          },
+          {
+            "path": [
+              "code"
+            ],
+            "flag": "code",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Wallet code, unique within its plan or contract. Cannot be changed after creation."
+          },
+          {
+            "path": [
+              "currency"
+            ],
+            "flag": "currency",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Currency as an ISO 4217 code. Must match the plan or contract currency. Cannot be changed after creation."
+          },
+          {
+            "path": [
+              "invoice_display_name"
+            ],
+            "flag": "invoice-display-name",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Wallet name displayed on invoices."
+          },
+          {
+            "path": [
+              "metadata"
+            ],
+            "flag": "metadata",
+            "type": "object",
+            "required": false,
+            "nullable": true,
+            "complex": true,
+            "description": "Metadata keys and values. Replaces existing metadata; null clears it. Omission preserves it."
+          },
+          {
+            "path": [
+              "name"
+            ],
+            "flag": "name",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Wallet name."
+          },
+          {
+            "path": [
+              "priority"
+            ],
+            "flag": "priority",
+            "type": "integer",
+            "required": false,
+            "complex": false,
+            "description": "Spending priority, from 1 (highest) to 50 (lowest)."
+          },
+          {
+            "path": [
+              "tax_application"
+            ],
+            "flag": "tax-application",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Whether tax applies when credits are purchased or consumed. Cannot be changed after creation.",
+            "enum": [
+              "tax_on_consumption",
+              "tax_on_purchase"
+            ]
+          },
+          {
+            "path": [
+              "tax_codes"
+            ],
+            "flag": "tax-codes",
+            "type": "array",
+            "required": false,
+            "nullable": true,
+            "complex": true,
+            "description": "Complete set of tax codes attached to the wallet, used only by tax_on_purchase wallets. An empty array removes the wallet-specific taxes, so taxes fall back to the plan, then the customer, then the billing entity. Null or omission keeps the current taxes."
+          },
+          {
+            "path": [
+              "top_up_max_amount_cents"
+            ],
+            "flag": "top-up-max-amount-cents",
+            "type": "integer",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Maximum top-up amount in cents, or null for no maximum. Must be at least the minimum when both are set."
+          },
+          {
+            "path": [
+              "top_up_min_amount_cents"
+            ],
+            "flag": "top-up-min-amount-cents",
+            "type": "integer",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Minimum top-up amount in cents, or null for no minimum."
+          }
+        ],
+        "required": true
+      },
+      "idempotent": false,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
       "resource": "contracts",
       "action": "create",
       "operation_id": "createContract",
       "method": "POST",
       "path": "/contracts",
       "summary": "Create contract",
-      "description": "Creates a contract for an existing customer. The plan is optional. One draft, pending or active contract may use an external_id at a time. A plan supplies the initial applied rate cards.\nWith status draft, the contract is prepared without billing, whatever its start date: its rate cards and overrides can be edited until it is published with POST /contracts/{external_id}/publish.\nRequires the product catalog to be enabled and contract write permission on the API key.",
+      "description": "Creates a contract for an existing customer. The plan is optional. One draft, pending or active contract may use an external_id at a time. A plan supplies the initial applied rate cards.\nA nonblank code is required. It is immutable and must be unique for the external_id within the organization, including canceled and terminated contracts. Reusing the code returns 422 value_already_exist on code.\nWith status draft, the contract is prepared without billing, whatever its start date: its rate cards and overrides can be edited until it is published with POST /contracts/{external_id}/publish.\nRequires the product catalog to be enabled and contract write permission on the API key.",
       "body": {
         "wrapper": "contract",
         "fields": [
@@ -3113,17 +4965,13 @@
           },
           {
             "path": [
-              "billing_time"
+              "code"
             ],
-            "flag": "billing-time",
+            "flag": "code",
             "type": "string",
-            "required": false,
+            "required": true,
             "complex": false,
-            "description": "Whether billing aligns to the calendar or contract anniversary.",
-            "enum": [
-              "calendar",
-              "anniversary"
-            ]
+            "description": "Immutable contract code. Must be unique for this external ID within the organization, including canceled and terminated contracts."
           },
           {
             "path": [
@@ -3274,6 +5122,14 @@
           "description": "External id."
         },
         {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
+        },
+        {
           "name": "apply_taxes",
           "flag": "apply-taxes",
           "in": "query",
@@ -3340,6 +5196,14 @@
           "type": "string",
           "required": true,
           "description": "External id."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
         }
       ],
       "idempotent": false,
@@ -3355,7 +5219,7 @@
       "method": "GET",
       "path": "/contracts/{external_id}",
       "summary": "Retrieve contract",
-      "description": "Without status, retrieves the live pending or active contract. A status can select a historical terminated or canceled contract.\nRequires the product catalog to be enabled and contract read permission on the API key.",
+      "description": "Returns the contract identified by its external ID. Use contract_code when multiple contracts share that external ID, including historical contracts.\nRequires the product catalog to be enabled and contract read permission on the API key.",
       "parameters": [
         {
           "name": "external_id",
@@ -3366,26 +5230,20 @@
           "description": "External id."
         },
         {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
+        },
+        {
           "name": "expands[]",
           "flag": "expands",
           "in": "query",
           "type": "array",
           "required": false,
           "description": "Relationships to include in this response. Only one expansion level is supported."
-        },
-        {
-          "name": "status",
-          "flag": "status",
-          "in": "query",
-          "type": "string",
-          "required": false,
-          "description": "Selects a lifecycle status. An unknown value falls back to active.",
-          "enum": [
-            "pending",
-            "active",
-            "terminated",
-            "canceled"
-          ]
         }
       ],
       "idempotent": true,
@@ -3522,7 +5380,7 @@
       "method": "PATCH",
       "path": "/contracts/{external_id}",
       "summary": "Update contract",
-      "description": "PUT and PATCH both accept partial updates. Omitted fields are unchanged.\nIdentifiers and customer are immutable. Lifecycle status determines which other fields can change: a draft is edited like a pending contract.\nRequires the product catalog to be enabled and contract write permission on the API key.",
+      "description": "PUT and PATCH both accept partial updates. Omitted fields are unchanged.\nExternal ID, contract code, and customer are immutable. Lifecycle status determines which other fields can change: a draft is edited like a pending contract.\nRequires the product catalog to be enabled and contract write permission on the API key.",
       "parameters": [
         {
           "name": "external_id",
@@ -3531,6 +5389,14 @@
           "type": "string",
           "required": true,
           "description": "External id."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
         }
       ],
       "body": {
@@ -3546,20 +5412,6 @@
             "nullable": true,
             "complex": false,
             "description": "Optional billing anchor."
-          },
-          {
-            "path": [
-              "billing_time"
-            ],
-            "flag": "billing-time",
-            "type": "string",
-            "required": false,
-            "complex": false,
-            "description": "Whether billing aligns to the calendar or contract anniversary.",
-            "enum": [
-              "calendar",
-              "anniversary"
-            ]
           },
           {
             "path": [
@@ -3695,7 +5547,7 @@
           "in": "query",
           "type": "string",
           "required": false,
-          "description": "Code of the contract to publish. Required when several contracts, canceled and terminated ones included, share the external id, as when a canceled draft is replaced by a new one."
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
         },
         {
           "name": "expands[]",
@@ -3719,7 +5571,7 @@
       "method": "PUT",
       "path": "/contracts/{external_id}",
       "summary": "Update contract",
-      "description": "PUT and PATCH both accept partial updates. Omitted fields are unchanged.\nIdentifiers and customer are immutable. Lifecycle status determines which other fields can change: a draft is edited like a pending contract.\nRequires the product catalog to be enabled and contract write permission on the API key.",
+      "description": "PUT and PATCH both accept partial updates. Omitted fields are unchanged.\nExternal ID, contract code, and customer are immutable. Lifecycle status determines which other fields can change: a draft is edited like a pending contract.\nRequires the product catalog to be enabled and contract write permission on the API key.",
       "parameters": [
         {
           "name": "external_id",
@@ -3728,6 +5580,14 @@
           "type": "string",
           "required": true,
           "description": "External id."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid."
         }
       ],
       "body": {
@@ -3743,20 +5603,6 @@
             "nullable": true,
             "complex": false,
             "description": "Optional billing anchor."
-          },
-          {
-            "path": [
-              "billing_time"
-            ],
-            "flag": "billing-time",
-            "type": "string",
-            "required": false,
-            "complex": false,
-            "description": "Whether billing aligns to the calendar or contract anniversary.",
-            "enum": [
-              "calendar",
-              "anniversary"
-            ]
           },
           {
             "path": [
@@ -5533,7 +7379,8 @@
           "description": "Invoice type.",
           "enum": [
             "contract",
-            "advance_fees"
+            "advance_fees",
+            "credit_purchase"
           ]
         },
         {
@@ -7376,6 +9223,600 @@
       "api_version": "v2"
     },
     {
+      "resource": "feature-privileges",
+      "action": "create",
+      "operation_id": "createFeaturePrivilege",
+      "method": "POST",
+      "path": "/features/{feature_code}/privileges",
+      "summary": "Create a privilege",
+      "description": "Adds a privilege to the feature. At most 50 privileges are allowed per feature. Omitted value_type defaults to string. Requires the product catalog to be enabled and feature read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "feature_code",
+          "flag": "feature-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the parent feature."
+        }
+      ],
+      "body": {
+        "wrapper": "privilege",
+        "fields": [
+          {
+            "path": [
+              "code"
+            ],
+            "flag": "code",
+            "type": "string",
+            "required": true,
+            "complex": false,
+            "description": "Unique privilege code within the feature."
+          },
+          {
+            "path": [
+              "name"
+            ],
+            "flag": "name",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Privilege name."
+          },
+          {
+            "path": [
+              "select_options"
+            ],
+            "flag": "select-options",
+            "type": "array",
+            "required": false,
+            "nullable": true,
+            "complex": true,
+            "description": "Allowed string values. Required and nonempty for a select privilege; ignored for other types."
+          },
+          {
+            "path": [
+              "value_type"
+            ],
+            "flag": "value-type",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Type of entitlement values. Omitted or null defaults to string.",
+            "enum": [
+              "integer",
+              "string",
+              "boolean",
+              "select",
+              ""
+            ]
+          }
+        ],
+        "required": true
+      },
+      "idempotent": false,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "feature-privileges",
+      "action": "delete",
+      "operation_id": "destroyFeaturePrivilege",
+      "method": "DELETE",
+      "path": "/features/{feature_code}/privileges/{code}",
+      "summary": "Delete a privilege",
+      "description": "Soft-deletes the privilege and removes its entitlement values. Requires the product catalog to be enabled and feature read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "feature_code",
+          "flag": "feature-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the parent feature."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Feature Privilege code."
+        }
+      ],
+      "idempotent": false,
+      "dangerous": true,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "feature-privileges",
+      "action": "get",
+      "operation_id": "findFeaturePrivilege",
+      "method": "GET",
+      "path": "/features/{feature_code}/privileges/{code}",
+      "summary": "Retrieve a privilege",
+      "description": "Returns the requested record. Requires the product catalog to be enabled and feature read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "feature_code",
+          "flag": "feature-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the parent feature."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Feature Privilege code."
+        }
+      ],
+      "idempotent": true,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": false,
+      "api_version": "v2"
+    },
+    {
+      "resource": "feature-privileges",
+      "action": "list",
+      "operation_id": "findAllFeaturePrivileges",
+      "method": "GET",
+      "path": "/features/{feature_code}/privileges",
+      "summary": "List all privileges",
+      "description": "Returns the complete list without pagination metadata. Pagination parameters are rejected. Requires the product catalog to be enabled and feature read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "feature_code",
+          "flag": "feature-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the parent feature."
+        }
+      ],
+      "idempotent": true,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": false,
+      "api_version": "v2"
+    },
+    {
+      "resource": "feature-privileges",
+      "action": "patch",
+      "operation_id": "patchFeaturePrivilege",
+      "method": "PATCH",
+      "path": "/features/{feature_code}/privileges/{code}",
+      "summary": "Update a privilege",
+      "description": "Updates the name and select options. PUT and PATCH accept partial updates. Existing select options cannot be removed. The code and value type cannot be changed. Requires the product catalog to be enabled and feature read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "feature_code",
+          "flag": "feature-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the parent feature."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Feature Privilege code."
+        }
+      ],
+      "body": {
+        "wrapper": "privilege",
+        "fields": [
+          {
+            "path": [
+              "name"
+            ],
+            "flag": "name",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Privilege name."
+          },
+          {
+            "path": [
+              "select_options"
+            ],
+            "flag": "select-options",
+            "type": "array",
+            "required": false,
+            "nullable": true,
+            "complex": true,
+            "description": "Complete list of allowed values for a select privilege. Existing options cannot be removed. Ignored for other privilege types."
+          }
+        ],
+        "required": true
+      },
+      "idempotent": false,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "feature-privileges",
+      "action": "update",
+      "operation_id": "updateFeaturePrivilege",
+      "method": "PUT",
+      "path": "/features/{feature_code}/privileges/{code}",
+      "summary": "Update a privilege",
+      "description": "Updates the name and select options. PUT and PATCH accept partial updates. Existing select options cannot be removed. The code and value type cannot be changed. Requires the product catalog to be enabled and feature read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "feature_code",
+          "flag": "feature-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the parent feature."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Feature Privilege code."
+        }
+      ],
+      "body": {
+        "wrapper": "privilege",
+        "fields": [
+          {
+            "path": [
+              "name"
+            ],
+            "flag": "name",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Privilege name."
+          },
+          {
+            "path": [
+              "select_options"
+            ],
+            "flag": "select-options",
+            "type": "array",
+            "required": false,
+            "nullable": true,
+            "complex": true,
+            "description": "Complete list of allowed values for a select privilege. Existing options cannot be removed. Ignored for other privilege types."
+          }
+        ],
+        "required": true
+      },
+      "idempotent": false,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "features",
+      "action": "create",
+      "operation_id": "createFeature",
+      "method": "POST",
+      "path": "/features",
+      "summary": "Create a feature",
+      "description": "Creates a feature and optionally up to 50 initial privileges. Requires the product catalog to be enabled and feature read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "expands[]",
+          "flag": "expands",
+          "in": "query",
+          "type": "array",
+          "required": false,
+          "description": "Relationships to include. Only the listed expansions are supported."
+        }
+      ],
+      "body": {
+        "wrapper": "feature",
+        "fields": [
+          {
+            "path": [
+              "code"
+            ],
+            "flag": "code",
+            "type": "string",
+            "required": true,
+            "complex": false,
+            "description": "Unique feature code within the organization."
+          },
+          {
+            "path": [
+              "description"
+            ],
+            "flag": "description",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Feature description."
+          },
+          {
+            "path": [
+              "name"
+            ],
+            "flag": "name",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Feature name."
+          },
+          {
+            "path": [
+              "privileges"
+            ],
+            "flag": "privileges",
+            "type": "array",
+            "required": false,
+            "nullable": true,
+            "complex": true,
+            "description": "Initial privileges. At most 50 privileges are allowed."
+          }
+        ],
+        "required": true
+      },
+      "idempotent": false,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "features",
+      "action": "delete",
+      "operation_id": "destroyFeature",
+      "method": "DELETE",
+      "path": "/features/{code}",
+      "summary": "Delete a feature",
+      "description": "Soft-deletes the feature, its privileges and associated entitlements. Requires the product catalog to be enabled and feature read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Feature code."
+        }
+      ],
+      "idempotent": false,
+      "dangerous": true,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "features",
+      "action": "get",
+      "operation_id": "findFeature",
+      "method": "GET",
+      "path": "/features/{code}",
+      "summary": "Retrieve a feature",
+      "description": "Returns the requested record. Requires the product catalog to be enabled and feature read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Feature code."
+        },
+        {
+          "name": "expands[]",
+          "flag": "expands",
+          "in": "query",
+          "type": "array",
+          "required": false,
+          "description": "Relationships to include. Only the listed expansions are supported."
+        }
+      ],
+      "idempotent": true,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": false,
+      "api_version": "v2"
+    },
+    {
+      "resource": "features",
+      "action": "list",
+      "operation_id": "findAllFeatures",
+      "method": "GET",
+      "path": "/features",
+      "summary": "List all features",
+      "description": "Returns a cursor-paginated list, newest first. Offset pagination parameters are rejected. Requires the product catalog to be enabled and feature read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "limit",
+          "flag": "limit",
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "description": "Maximum number of records per page. Values outside the supported range return 400."
+        },
+        {
+          "name": "after",
+          "flag": "after",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Opaque next_cursor from a previous response. Returns the next page. Cannot be combined with before or include_total_count=true. Keep the same filters when paging."
+        },
+        {
+          "name": "before",
+          "flag": "before",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Opaque prev_cursor from a previous response. Returns the previous page in the same list order. Cannot be combined with after or include_total_count=true. Keep the same filters when paging."
+        },
+        {
+          "name": "include_total_count",
+          "flag": "include-total-count",
+          "in": "query",
+          "type": "boolean",
+          "required": false,
+          "description": "Requests the total number of matching records. Supported only on the first page, without after or before. The count can be estimated; total_count_estimated is then present and true."
+        },
+        {
+          "name": "created_at_from",
+          "flag": "created-at-from",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Inclusive lower bound on the creation time, as an ISO 8601 date or timestamp. A date starts at midnight UTC. Invalid values return 422."
+        },
+        {
+          "name": "created_at_to",
+          "flag": "created-at-to",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Inclusive upper bound on the creation time, as an ISO 8601 date or timestamp. A date includes that whole UTC day. Invalid values return 422."
+        },
+        {
+          "name": "search_term",
+          "flag": "search-term",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Searches feature names, codes and descriptions."
+        }
+      ],
+      "idempotent": true,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": false,
+      "cursor_paginated": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "features",
+      "action": "patch",
+      "operation_id": "patchFeature",
+      "method": "PATCH",
+      "path": "/features/{code}",
+      "summary": "Update a feature",
+      "description": "Updates the name and description. PUT and PATCH accept partial updates; the code and privileges are not changed. Requires the product catalog to be enabled and feature read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Feature code."
+        }
+      ],
+      "body": {
+        "wrapper": "feature",
+        "fields": [
+          {
+            "path": [
+              "description"
+            ],
+            "flag": "description",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Feature description."
+          },
+          {
+            "path": [
+              "name"
+            ],
+            "flag": "name",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Feature name."
+          }
+        ],
+        "required": true
+      },
+      "idempotent": false,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "features",
+      "action": "update",
+      "operation_id": "updateFeature",
+      "method": "PUT",
+      "path": "/features/{code}",
+      "summary": "Update a feature",
+      "description": "Updates the name and description. PUT and PATCH accept partial updates; the code and privileges are not changed. Requires the product catalog to be enabled and feature read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Feature code."
+        }
+      ],
+      "body": {
+        "wrapper": "feature",
+        "fields": [
+          {
+            "path": [
+              "description"
+            ],
+            "flag": "description",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Feature description."
+          },
+          {
+            "path": [
+              "name"
+            ],
+            "flag": "name",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Feature name."
+          }
+        ],
+        "required": true
+      },
+      "idempotent": false,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
       "resource": "fees",
       "action": "delete",
       "operation_id": "destroyFee",
@@ -7817,7 +10258,7 @@
       "method": "GET",
       "path": "/invoices",
       "summary": "List invoices",
-      "description": "Returns a cursor-paginated list. Use after or before to navigate. The page and per_page parameters are rejected.\nOnly contract invoices and invoices containing contract fees are returned. The order is issuing_date descending, then created_at and identifier descending.\nRequires the product catalog to be enabled and invoice read permission on the API key.",
+      "description": "Returns a cursor-paginated list. Use after or before to navigate. The page and per_page parameters are rejected.\nReturns contract invoices, wallet credit purchase invoices and invoices containing catalog fees. The order is issuing_date descending, then created_at and identifier descending.\nRequires the product catalog to be enabled and invoice read permission on the API key.",
       "parameters": [
         {
           "name": "limit",
@@ -7876,7 +10317,8 @@
           "description": "Invoice type.",
           "enum": [
             "contract",
-            "advance_fees"
+            "advance_fees",
+            "credit_purchase"
           ]
         },
         {
@@ -9259,6 +11701,190 @@
       "api_version": "v2"
     },
     {
+      "resource": "plan-entitlements",
+      "action": "delete",
+      "operation_id": "destroyPlanEntitlement",
+      "method": "DELETE",
+      "path": "/plans/{plan_code}/entitlements/{code}",
+      "summary": "Delete an entitlement",
+      "description": "Soft-deletes the plan entitlement and returns its previous values. Pagination and expansions are rejected. Requires the product catalog to be enabled and plan read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "plan_code",
+          "flag": "plan-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Catalog plan code."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Feature code."
+        }
+      ],
+      "idempotent": false,
+      "dangerous": true,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "plan-entitlements",
+      "action": "delete-privilege",
+      "operation_id": "destroyPlanEntitlementPrivilege",
+      "method": "DELETE",
+      "path": "/plans/{plan_code}/entitlements/{code}/privileges/{privilege_code}",
+      "summary": "Delete an entitlement privilege",
+      "description": "Removes one privilege value and returns the entitlement with its remaining values. Pagination and expansions are rejected. Requires the product catalog to be enabled and plan read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "plan_code",
+          "flag": "plan-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Catalog plan code."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Feature code."
+        },
+        {
+          "name": "privilege_code",
+          "flag": "privilege-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Privilege code."
+        }
+      ],
+      "idempotent": false,
+      "dangerous": true,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "plan-entitlements",
+      "action": "get",
+      "operation_id": "findPlanEntitlement",
+      "method": "GET",
+      "path": "/plans/{plan_code}/entitlements/{code}",
+      "summary": "Retrieve a plan entitlement",
+      "description": "Returns the plan entitlement. Pagination and expansions are rejected. Requires the product catalog to be enabled and plan read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "plan_code",
+          "flag": "plan-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Catalog plan code."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Feature code."
+        }
+      ],
+      "idempotent": true,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": false,
+      "api_version": "v2"
+    },
+    {
+      "resource": "plan-entitlements",
+      "action": "list",
+      "operation_id": "findAllPlanEntitlements",
+      "method": "GET",
+      "path": "/plans/{plan_code}/entitlements",
+      "summary": "List all entitlements",
+      "description": "Returns all plan entitlements without pagination metadata. Pagination parameters are rejected on every entitlement action. Requires the product catalog to be enabled and plan read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "plan_code",
+          "flag": "plan-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Catalog plan code."
+        }
+      ],
+      "idempotent": true,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": false,
+      "api_version": "v2"
+    },
+    {
+      "resource": "plan-entitlements",
+      "action": "replace",
+      "operation_id": "replacePlanEntitlements",
+      "method": "POST",
+      "path": "/plans/{plan_code}/entitlements",
+      "summary": "Replace plan entitlements",
+      "description": "Replaces the feature set. Omitted features are removed; an empty entitlements object removes every entitlement. A nonempty privilege map replaces the values for that feature; an empty feature map preserves its existing values. Pagination and expansions are rejected. Requires the product catalog to be enabled and plan read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "plan_code",
+          "flag": "plan-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Catalog plan code."
+        }
+      ],
+      "body": {
+        "wrapper": "entitlements",
+        "required": true
+      },
+      "idempotent": false,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "plan-entitlements",
+      "action": "update",
+      "operation_id": "updatePlanEntitlements",
+      "method": "PATCH",
+      "path": "/plans/{plan_code}/entitlements",
+      "summary": "Update entitlements",
+      "description": "Merges the supplied feature and privilege values, preserving omitted entries. An empty entitlements object changes nothing. Pagination and expansions are rejected. Requires the product catalog to be enabled and plan read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "plan_code",
+          "flag": "plan-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Catalog plan code."
+        }
+      ],
+      "body": {
+        "wrapper": "entitlements",
+        "required": true
+      },
+      "idempotent": false,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
       "resource": "plan-rate-phases",
       "action": "create",
       "operation_id": "createPlanRatePhase",
@@ -9606,6 +12232,949 @@
             "required": false,
             "complex": false,
             "description": "Pricing override. On update, null removes the existing override."
+          }
+        ],
+        "required": true
+      },
+      "idempotent": false,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "plan-wallet-alerts",
+      "action": "create",
+      "operation_id": "createPlanWalletAlert",
+      "method": "POST",
+      "path": "/plans/{plan_code}/wallets/{wallet_code}/alerts",
+      "summary": "Create a wallet alert",
+      "description": "Creates an alert template, copied to new contract wallets. Only one alert per balance type is allowed. Requires the product catalog to be enabled and alert read or write permission on the API key, according to the HTTP method. Catalog wallets must also be enabled for the organization.",
+      "parameters": [
+        {
+          "name": "plan_code",
+          "flag": "plan-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Catalog plan code."
+        },
+        {
+          "name": "wallet_code",
+          "flag": "wallet-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Wallet code."
+        }
+      ],
+      "body": {
+        "wrapper": "alert",
+        "fields": [
+          {
+            "path": [
+              "alert_type"
+            ],
+            "flag": "alert-type",
+            "type": "string",
+            "required": true,
+            "complex": false,
+            "description": "Wallet balance to monitor. At most one alert of each type is allowed.",
+            "enum": [
+              "balance",
+              "ongoing_balance"
+            ]
+          },
+          {
+            "path": [
+              "code"
+            ],
+            "flag": "code",
+            "type": "string",
+            "required": true,
+            "complex": false,
+            "description": "Unique alert code within the wallet."
+          },
+          {
+            "path": [
+              "name"
+            ],
+            "flag": "name",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Alert name."
+          },
+          {
+            "path": [
+              "thresholds"
+            ],
+            "flag": "thresholds",
+            "type": "array",
+            "required": true,
+            "complex": true,
+            "description": "Complete threshold list, in whole cents. balance alerts cannot have negative threshold lines. Ongoing balance thresholds can be negative."
+          }
+        ],
+        "required": true
+      },
+      "idempotent": false,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "plan-wallet-alerts",
+      "action": "delete",
+      "operation_id": "destroyPlanWalletAlert",
+      "method": "DELETE",
+      "path": "/plans/{plan_code}/wallets/{wallet_code}/alerts/{code}",
+      "summary": "Delete a wallet alert",
+      "description": "Deletes the alert and its thresholds. Requires the product catalog to be enabled and alert read or write permission on the API key, according to the HTTP method. Catalog wallets must also be enabled for the organization.",
+      "parameters": [
+        {
+          "name": "plan_code",
+          "flag": "plan-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Catalog plan code."
+        },
+        {
+          "name": "wallet_code",
+          "flag": "wallet-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Wallet code."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Alert code."
+        }
+      ],
+      "idempotent": false,
+      "dangerous": true,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "plan-wallet-alerts",
+      "action": "get",
+      "operation_id": "findPlanWalletAlert",
+      "method": "GET",
+      "path": "/plans/{plan_code}/wallets/{wallet_code}/alerts/{code}",
+      "summary": "Retrieve a wallet alert",
+      "description": "Returns the alert. Requires the product catalog to be enabled and alert read or write permission on the API key, according to the HTTP method. Catalog wallets must also be enabled for the organization.",
+      "parameters": [
+        {
+          "name": "plan_code",
+          "flag": "plan-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Catalog plan code."
+        },
+        {
+          "name": "wallet_code",
+          "flag": "wallet-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Wallet code."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Alert code."
+        }
+      ],
+      "idempotent": true,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": false,
+      "api_version": "v2"
+    },
+    {
+      "resource": "plan-wallet-alerts",
+      "action": "list",
+      "operation_id": "findAllPlanWalletAlerts",
+      "method": "GET",
+      "path": "/plans/{plan_code}/wallets/{wallet_code}/alerts",
+      "summary": "List all wallet alerts",
+      "description": "Returns the complete list, newest first, without pagination metadata. Pagination parameters are rejected. Requires the product catalog to be enabled and alert read or write permission on the API key, according to the HTTP method. Catalog wallets must also be enabled for the organization.",
+      "parameters": [
+        {
+          "name": "plan_code",
+          "flag": "plan-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Catalog plan code."
+        },
+        {
+          "name": "wallet_code",
+          "flag": "wallet-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Wallet code."
+        }
+      ],
+      "idempotent": true,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": false,
+      "api_version": "v2"
+    },
+    {
+      "resource": "plan-wallet-alerts",
+      "action": "patch",
+      "operation_id": "patchPlanWalletAlert",
+      "method": "PATCH",
+      "path": "/plans/{plan_code}/wallets/{wallet_code}/alerts/{code}",
+      "summary": "Update a wallet alert",
+      "description": "PUT and PATCH accept partial updates to the name and thresholds. Sending code or alert_type is rejected. A supplied threshold list replaces the existing list. Requires the product catalog to be enabled and alert read or write permission on the API key, according to the HTTP method. Catalog wallets must also be enabled for the organization.",
+      "parameters": [
+        {
+          "name": "plan_code",
+          "flag": "plan-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Catalog plan code."
+        },
+        {
+          "name": "wallet_code",
+          "flag": "wallet-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Wallet code."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Alert code."
+        }
+      ],
+      "body": {
+        "wrapper": "alert",
+        "fields": [
+          {
+            "path": [
+              "name"
+            ],
+            "flag": "name",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Alert name."
+          },
+          {
+            "path": [
+              "thresholds"
+            ],
+            "flag": "thresholds",
+            "type": "array",
+            "required": false,
+            "complex": true,
+            "description": "Complete threshold list, in whole cents. balance alerts cannot have negative threshold lines. Ongoing balance thresholds can be negative."
+          }
+        ],
+        "required": true
+      },
+      "idempotent": false,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "plan-wallet-alerts",
+      "action": "update",
+      "operation_id": "updatePlanWalletAlert",
+      "method": "PUT",
+      "path": "/plans/{plan_code}/wallets/{wallet_code}/alerts/{code}",
+      "summary": "Update a wallet alert",
+      "description": "PUT and PATCH accept partial updates to the name and thresholds. Sending code or alert_type is rejected. A supplied threshold list replaces the existing list. Requires the product catalog to be enabled and alert read or write permission on the API key, according to the HTTP method. Catalog wallets must also be enabled for the organization.",
+      "parameters": [
+        {
+          "name": "plan_code",
+          "flag": "plan-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Catalog plan code."
+        },
+        {
+          "name": "wallet_code",
+          "flag": "wallet-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Wallet code."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Alert code."
+        }
+      ],
+      "body": {
+        "wrapper": "alert",
+        "fields": [
+          {
+            "path": [
+              "name"
+            ],
+            "flag": "name",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Alert name."
+          },
+          {
+            "path": [
+              "thresholds"
+            ],
+            "flag": "thresholds",
+            "type": "array",
+            "required": false,
+            "complex": true,
+            "description": "Complete threshold list, in whole cents. balance alerts cannot have negative threshold lines. Ongoing balance thresholds can be negative."
+          }
+        ],
+        "required": true
+      },
+      "idempotent": false,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "plan-wallets",
+      "action": "create",
+      "operation_id": "createPlanWallet",
+      "method": "POST",
+      "path": "/plans/{plan_code}/wallets",
+      "summary": "Create a wallet",
+      "description": "Creates a wallet template copied to new contracts. Catalog wallets must also be enabled for the organization. Requires the product catalog to be enabled and plan_wallet read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "plan_code",
+          "flag": "plan-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Catalog plan code."
+        }
+      ],
+      "body": {
+        "wrapper": "plan_wallet",
+        "fields": [
+          {
+            "path": [
+              "applies_to"
+            ],
+            "flag": "applies-to",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Fee selectors that limit which fees the wallet pays. Omitted, null, an empty object or an empty include list allows every fee."
+          },
+          {
+            "path": [
+              "code"
+            ],
+            "flag": "code",
+            "type": "string",
+            "required": true,
+            "complex": false,
+            "description": "Wallet code, unique within its plan or contract."
+          },
+          {
+            "path": [
+              "currency"
+            ],
+            "flag": "currency",
+            "type": "string",
+            "required": true,
+            "complex": false,
+            "description": "Currency as an ISO 4217 code. Must match the plan or contract currency."
+          },
+          {
+            "path": [
+              "invoice_display_name"
+            ],
+            "flag": "invoice-display-name",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Wallet name displayed on invoices."
+          },
+          {
+            "path": [
+              "metadata"
+            ],
+            "flag": "metadata",
+            "type": "object",
+            "required": false,
+            "nullable": true,
+            "complex": true,
+            "description": "Metadata keys and values. Omitted or null creates the wallet without metadata."
+          },
+          {
+            "path": [
+              "name"
+            ],
+            "flag": "name",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Wallet name."
+          },
+          {
+            "path": [
+              "priority"
+            ],
+            "flag": "priority",
+            "type": "integer",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Spending priority, from 1 (highest) to 50 (lowest). Omitted or null defaults to 50."
+          },
+          {
+            "path": [
+              "tax_application"
+            ],
+            "flag": "tax-application",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Whether tax applies when credits are purchased or consumed. Omitted or null defaults to tax_on_consumption.",
+            "enum": [
+              "tax_on_consumption",
+              "tax_on_purchase",
+              ""
+            ]
+          },
+          {
+            "path": [
+              "tax_codes"
+            ],
+            "flag": "tax-codes",
+            "type": "array",
+            "required": false,
+            "nullable": true,
+            "complex": true,
+            "description": "Tax codes attached to the wallet, used only by tax_on_purchase wallets. Omitted, null or an empty array attaches no wallet-specific taxes. For tax_on_purchase, taxes fall back to the plan, then the customer, then the billing entity."
+          },
+          {
+            "path": [
+              "top_up_max_amount_cents"
+            ],
+            "flag": "top-up-max-amount-cents",
+            "type": "integer",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Maximum top-up amount in cents, or null for no maximum. Must be at least the minimum when both are set."
+          },
+          {
+            "path": [
+              "top_up_min_amount_cents"
+            ],
+            "flag": "top-up-min-amount-cents",
+            "type": "integer",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Minimum top-up amount in cents, or null for no minimum."
+          }
+        ],
+        "required": true
+      },
+      "idempotent": false,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "plan-wallets",
+      "action": "delete",
+      "operation_id": "destroyPlanWallet",
+      "method": "DELETE",
+      "path": "/plans/{plan_code}/wallets/{code}",
+      "summary": "Delete a wallet",
+      "description": "Soft-deletes the template without changing existing contract wallets. Catalog wallets must also be enabled for the organization. Requires the product catalog to be enabled and plan_wallet read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "plan_code",
+          "flag": "plan-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Catalog plan code."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Plan Wallet code."
+        }
+      ],
+      "idempotent": false,
+      "dangerous": true,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "plan-wallets",
+      "action": "get",
+      "operation_id": "findPlanWallet",
+      "method": "GET",
+      "path": "/plans/{plan_code}/wallets/{code}",
+      "summary": "Retrieve a wallet",
+      "description": "Returns the requested record. Catalog wallets must also be enabled for the organization. Requires the product catalog to be enabled and plan_wallet read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "plan_code",
+          "flag": "plan-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Catalog plan code."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Plan Wallet code."
+        },
+        {
+          "name": "expands[]",
+          "flag": "expands",
+          "in": "query",
+          "type": "array",
+          "required": false,
+          "description": "Relationships to include. Only the listed expansions are supported."
+        }
+      ],
+      "idempotent": true,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": false,
+      "api_version": "v2"
+    },
+    {
+      "resource": "plan-wallets",
+      "action": "list",
+      "operation_id": "findAllPlanWallets",
+      "method": "GET",
+      "path": "/plans/{plan_code}/wallets",
+      "summary": "List all wallets",
+      "description": "Returns a cursor-paginated list, newest first. Offset pagination parameters are rejected. Catalog wallets must also be enabled for the organization. Requires the product catalog to be enabled and plan_wallet read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "plan_code",
+          "flag": "plan-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Catalog plan code."
+        },
+        {
+          "name": "limit",
+          "flag": "limit",
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "description": "Maximum number of records per page. Values outside the supported range return 400."
+        },
+        {
+          "name": "after",
+          "flag": "after",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Opaque next_cursor from a previous response. Returns the next page. Cannot be combined with before or include_total_count=true. Keep the same filters when paging."
+        },
+        {
+          "name": "before",
+          "flag": "before",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Opaque prev_cursor from a previous response. Returns the previous page in the same list order. Cannot be combined with after or include_total_count=true. Keep the same filters when paging."
+        },
+        {
+          "name": "include_total_count",
+          "flag": "include-total-count",
+          "in": "query",
+          "type": "boolean",
+          "required": false,
+          "description": "Requests the total number of matching records. Supported only on the first page, without after or before. The count can be estimated; total_count_estimated is then present and true."
+        },
+        {
+          "name": "created_at_from",
+          "flag": "created-at-from",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Inclusive lower bound on the creation time, as an ISO 8601 date or timestamp. A date starts at midnight UTC. Invalid values return 422."
+        },
+        {
+          "name": "created_at_to",
+          "flag": "created-at-to",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Inclusive upper bound on the creation time, as an ISO 8601 date or timestamp. A date includes that whole UTC day. Invalid values return 422."
+        }
+      ],
+      "idempotent": true,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": false,
+      "cursor_paginated": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "plan-wallets",
+      "action": "patch",
+      "operation_id": "patchPlanWallet",
+      "method": "PATCH",
+      "path": "/plans/{plan_code}/wallets/{code}",
+      "summary": "Update a wallet",
+      "description": "PUT and PATCH accept partial updates. Changes affect new contracts only. The code cannot change after the plan is attached to a contract. Supplied taxes, metadata and selectors replace their corresponding values. Catalog wallets must also be enabled for the organization. Requires the product catalog to be enabled and plan_wallet read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "plan_code",
+          "flag": "plan-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Catalog plan code."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Plan Wallet code."
+        }
+      ],
+      "body": {
+        "wrapper": "plan_wallet",
+        "fields": [
+          {
+            "path": [
+              "applies_to"
+            ],
+            "flag": "applies-to",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Complete fee selector set. An empty object or empty include list clears selectors and allows every fee. Null or omission preserves existing selectors."
+          },
+          {
+            "path": [
+              "code"
+            ],
+            "flag": "code",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Wallet code, unique within its plan or contract."
+          },
+          {
+            "path": [
+              "currency"
+            ],
+            "flag": "currency",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Currency as an ISO 4217 code. Must match the plan or contract currency."
+          },
+          {
+            "path": [
+              "invoice_display_name"
+            ],
+            "flag": "invoice-display-name",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Wallet name displayed on invoices."
+          },
+          {
+            "path": [
+              "metadata"
+            ],
+            "flag": "metadata",
+            "type": "object",
+            "required": false,
+            "nullable": true,
+            "complex": true,
+            "description": "Metadata keys and values. Replaces existing metadata; null clears it. Omission preserves it."
+          },
+          {
+            "path": [
+              "name"
+            ],
+            "flag": "name",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Wallet name."
+          },
+          {
+            "path": [
+              "priority"
+            ],
+            "flag": "priority",
+            "type": "integer",
+            "required": false,
+            "complex": false,
+            "description": "Spending priority, from 1 (highest) to 50 (lowest)."
+          },
+          {
+            "path": [
+              "tax_application"
+            ],
+            "flag": "tax-application",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Whether tax applies when credits are purchased or consumed.",
+            "enum": [
+              "tax_on_consumption",
+              "tax_on_purchase"
+            ]
+          },
+          {
+            "path": [
+              "tax_codes"
+            ],
+            "flag": "tax-codes",
+            "type": "array",
+            "required": false,
+            "nullable": true,
+            "complex": true,
+            "description": "Complete set of tax codes attached to the wallet, used only by tax_on_purchase wallets. An empty array removes the wallet-specific taxes, so taxes fall back to the plan, then the customer, then the billing entity. Null or omission keeps the current taxes."
+          },
+          {
+            "path": [
+              "top_up_max_amount_cents"
+            ],
+            "flag": "top-up-max-amount-cents",
+            "type": "integer",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Maximum top-up amount in cents, or null for no maximum. Must be at least the minimum when both are set."
+          },
+          {
+            "path": [
+              "top_up_min_amount_cents"
+            ],
+            "flag": "top-up-min-amount-cents",
+            "type": "integer",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Minimum top-up amount in cents, or null for no minimum."
+          }
+        ],
+        "required": true
+      },
+      "idempotent": false,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "plan-wallets",
+      "action": "update",
+      "operation_id": "updatePlanWallet",
+      "method": "PUT",
+      "path": "/plans/{plan_code}/wallets/{code}",
+      "summary": "Update a wallet",
+      "description": "PUT and PATCH accept partial updates. Changes affect new contracts only. The code cannot change after the plan is attached to a contract. Supplied taxes, metadata and selectors replace their corresponding values. Catalog wallets must also be enabled for the organization. Requires the product catalog to be enabled and plan_wallet read or write permission on the API key, according to the HTTP method.",
+      "parameters": [
+        {
+          "name": "plan_code",
+          "flag": "plan-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Catalog plan code."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Plan Wallet code."
+        }
+      ],
+      "body": {
+        "wrapper": "plan_wallet",
+        "fields": [
+          {
+            "path": [
+              "applies_to"
+            ],
+            "flag": "applies-to",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Complete fee selector set. An empty object or empty include list clears selectors and allows every fee. Null or omission preserves existing selectors."
+          },
+          {
+            "path": [
+              "code"
+            ],
+            "flag": "code",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Wallet code, unique within its plan or contract."
+          },
+          {
+            "path": [
+              "currency"
+            ],
+            "flag": "currency",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Currency as an ISO 4217 code. Must match the plan or contract currency."
+          },
+          {
+            "path": [
+              "invoice_display_name"
+            ],
+            "flag": "invoice-display-name",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Wallet name displayed on invoices."
+          },
+          {
+            "path": [
+              "metadata"
+            ],
+            "flag": "metadata",
+            "type": "object",
+            "required": false,
+            "nullable": true,
+            "complex": true,
+            "description": "Metadata keys and values. Replaces existing metadata; null clears it. Omission preserves it."
+          },
+          {
+            "path": [
+              "name"
+            ],
+            "flag": "name",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Wallet name."
+          },
+          {
+            "path": [
+              "priority"
+            ],
+            "flag": "priority",
+            "type": "integer",
+            "required": false,
+            "complex": false,
+            "description": "Spending priority, from 1 (highest) to 50 (lowest)."
+          },
+          {
+            "path": [
+              "tax_application"
+            ],
+            "flag": "tax-application",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Whether tax applies when credits are purchased or consumed.",
+            "enum": [
+              "tax_on_consumption",
+              "tax_on_purchase"
+            ]
+          },
+          {
+            "path": [
+              "tax_codes"
+            ],
+            "flag": "tax-codes",
+            "type": "array",
+            "required": false,
+            "nullable": true,
+            "complex": true,
+            "description": "Complete set of tax codes attached to the wallet, used only by tax_on_purchase wallets. An empty array removes the wallet-specific taxes, so taxes fall back to the plan, then the customer, then the billing entity. Null or omission keeps the current taxes."
+          },
+          {
+            "path": [
+              "top_up_max_amount_cents"
+            ],
+            "flag": "top-up-max-amount-cents",
+            "type": "integer",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Maximum top-up amount in cents, or null for no maximum. Must be at least the minimum when both are set."
+          },
+          {
+            "path": [
+              "top_up_min_amount_cents"
+            ],
+            "flag": "top-up-min-amount-cents",
+            "type": "integer",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Minimum top-up amount in cents, or null for no minimum."
           }
         ],
         "required": true
@@ -12668,6 +16237,6 @@
       "api_version": "v2"
     }
   ],
-  "spec_sha256": "8befef70ddf0c872b8d015646f9a4c4505afddc08c686fcc9916190350bef753",
+  "spec_sha256": "3c7c2afd2fa5d0ee72cada3542dec3e4d7ae0221c0365b3fe4c09ad984c37f12",
   "spec_version": "2.0.0-beta"
 }

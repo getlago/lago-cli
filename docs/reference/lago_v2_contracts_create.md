@@ -5,6 +5,7 @@ Create contract
 ### Synopsis
 
 Creates a contract for an existing customer. The plan is optional. One draft, pending or active contract may use an external_id at a time. A plan supplies the initial applied rate cards.
+A nonblank code is required. It is immutable and must be unique for the external_id within the organization, including canceled and terminated contracts. Reusing the code returns 422 value_already_exist on code.
 With status draft, the contract is prepared without billing, whatever its start date: its rate cards and overrides can be edited until it is published with POST /contracts/{external_id}/publish.
 Requires the product catalog to be enabled and contract write permission on the API key.
 
@@ -23,7 +24,7 @@ lago v2 contracts create [flags]
 
 ```
       --billing-anchor-date string                                   Optional billing anchor.
-      --billing-time string                                          Whether billing aligns to the calendar or contract anniversary.; one of: calendar, anniversary
+      --code string                                                  Immutable contract code. Must be unique for this external ID within the organization, including canceled and terminated contracts.
       --consolidate-invoice string                                   Whether invoices can consolidate compatible contracts.
       --ended-at string                                              Optional end timestamp. Must be after the start and not already in the past.
       --external-customer-id string                                  External customer identifier.

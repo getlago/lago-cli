@@ -23,7 +23,7 @@ lago v2 contracts publish <external_id> [flags]
 ### Options
 
 ```
-      --contract-code string   Code of the contract to publish. Required when several contracts, canceled and terminated ones included, share the external id, as when a canceled draft is replaced by a new one.
+      --contract-code string   Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid.
       --expands string         Relationships to include in this response. Only one expansion level is supported.
   -h, --help                   help for publish
 ```
