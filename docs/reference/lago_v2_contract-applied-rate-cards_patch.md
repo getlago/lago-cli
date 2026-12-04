@@ -23,6 +23,8 @@ lago v2 contract-applied-rate-cards patch <contract_external_id> <code> [flags]
 
 ```
       --billing-anchor-date string   Billing anchor for this applied card. Null is rejected. Omit the field to keep the current anchor.
+      --billing-scope string         Groups priced segments within a billing cycle or bills each segment separately. Omit the field to keep the current scope.; one of: cycle, segment
+      --contract-code string         Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid.
   -h, --help                         help for patch
       --input string                 Complete JSON request body or @file.json
       --units string                 Quantity for fixed pricing. Null uses the default quantity. Sent as a decimal string.

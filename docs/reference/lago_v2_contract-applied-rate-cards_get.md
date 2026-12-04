@@ -20,6 +20,7 @@ lago v2 contract-applied-rate-cards get <contract_external_id> <code> [flags]
 ### Options
 
 ```
+      --contract-code string      Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid.
   -h, --help                      help for get
       --watch                     Poll and re-render when the response changes
       --watch-interval duration   Polling interval used with --watch (default 2s)

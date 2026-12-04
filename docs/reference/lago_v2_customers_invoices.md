@@ -31,7 +31,7 @@ lago v2 customers invoices <customer_external_id> [flags]
       --currency string                Currency as an ISO 4217 code.
   -h, --help                           help for invoices
       --include-total-count string     Requests the total number of matching records. Supported only on the first page, without after or before. The count can be estimated; total_count_estimated is then present and true.
-      --invoice-type string            Invoice type.; one of: contract, advance_fees
+      --invoice-type string            Invoice type.; one of: contract, advance_fees, credit_purchase
       --issuing-date-from string       Issuing date from.
       --issuing-date-to string         Issuing date to.
       --limit string                   Maximum number of records per page. Values outside the supported range return 400.

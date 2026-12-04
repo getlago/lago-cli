@@ -24,6 +24,7 @@ lago v2 contract-rate-phases update <contract_external_id> <applied_rate_card_co
 ```
       --billing-interval-cycle-count string   Number of billing cycles. Only the final phase is indefinite, represented by null.
       --code string                           Code unique within the applied rate card.
+      --contract-code string                  Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid.
   -h, --help                                  help for update
       --input string                          Complete JSON request body or @file.json
       --name string                           Name of the phase.

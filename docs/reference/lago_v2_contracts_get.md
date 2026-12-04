@@ -4,7 +4,7 @@ Retrieve contract
 
 ### Synopsis
 
-Without status, retrieves the live pending or active contract. A status can select a historical terminated or canceled contract.
+Returns the contract identified by its external ID. Use contract_code when multiple contracts share that external ID, including historical contracts.
 Requires the product catalog to be enabled and contract read permission on the API key.
 
 ```
@@ -20,9 +20,9 @@ lago v2 contracts get <external_id> [flags]
 ### Options
 
 ```
+      --contract-code string      Code of the contract to select. Required when multiple contracts share the external ID, including canceled and terminated contracts. Otherwise, it can be omitted. Omitting it when the external ID is ambiguous returns 422 value_is_mandatory on contract_code; a blank value returns 422 value_is_invalid.
       --expands string            Relationships to include in this response. Only one expansion level is supported.
   -h, --help                      help for get
-      --status string             Selects a lifecycle status. An unknown value falls back to active.; one of: pending, active, terminated, canceled
       --watch                     Poll and re-render when the response changes
       --watch-interval duration   Polling interval used with --watch (default 2s)
 ```
