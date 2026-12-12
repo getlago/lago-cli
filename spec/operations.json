@@ -8,7 +8,7 @@
       "method": "GET",
       "path": "/activity_logs/{activity_id}",
       "summary": "Retrieve an activity log",
-      "description": "This endpoint retrieves an existing activity log that represents an action performed on some resource. The activity log is identified by its unique activity_id.",
+      "description": "This endpoint retrieves an existing activity log that represents an action performed on some resource. The activity log is identified by its unique activity_id. This is a premium feature.",
       "docs_url": "https://getlago.com/docs/api-reference/audit-logs/activity-logs-object",
       "parameters": [
         {
@@ -32,7 +32,7 @@
       "method": "GET",
       "path": "/activity_logs",
       "summary": "List all activity logs",
-      "description": "This endpoint retrieves all existing activity logs that represent actions performed on application resources. Logs are returned from the most recent to the oldest.",
+      "description": "This endpoint retrieves all existing activity logs that represent actions performed on application resources. Logs are returned from the most recent to the oldest. Logs older than the retention period of your organization are left out. The retention period is 30 days unless another one was set for your organization. This is a premium feature.",
       "docs_url": "https://getlago.com/docs/api-reference/audit-logs/activity-logs-object",
       "parameters": [
         {
@@ -2528,7 +2528,7 @@
       "method": "PUT",
       "path": "/billable_metrics/{code}",
       "summary": "Update a billable metric",
-      "description": "This endpoint updates an existing billable metric representing a pricing component of your application.\n\nOnce the billable metric is used by a plan charge, only `name`, `description` and `filters` are applied. The other fields are ignored.",
+      "description": "This endpoint updates an existing billable metric representing a pricing component of your application.\n\nOnce the billable metric is used by a plan charge or a product, only `name`, `description` and `filters` are applied. The other fields are ignored.",
       "docs_url": "https://getlago.com/docs/api-reference/billable-metrics/object",
       "parameters": [
         {
@@ -2692,7 +2692,7 @@
       "method": "POST",
       "path": "/billing_entities",
       "summary": "Create a billing entity",
-      "description": "This endpoint is used to create a new billing entity",
+      "description": "This endpoint is used to create a new billing entity.\n\nThe number of active billing entities an organization may hold is capped. Without the multi-entity add-on the cap is one, so an organization that already has a billing entity gets a `403` answer here. The add-on raises the cap to two, and its enterprise version removes it.",
       "docs_url": "https://getlago.com/docs/api-reference/billing-entities/object",
       "body": {
         "wrapper": "billing_entity",
@@ -4211,7 +4211,7 @@
             "type": "array",
             "required": false,
             "complex": true,
-            "description": "The codes of the invoice custom section that should be associated with this billing entity"
+            "description": "The codes of the invoice custom sections to apply to this billing entity. The list replaces the current selection, so a section missing from it is removed and an empty array removes them all. A code that matches no invoice custom section of the organization is ignored, without an error."
           },
           {
             "path": [
@@ -4244,7 +4244,7 @@
             "required": false,
             "nullable": true,
             "complex": false,
-            "description": "The base64 encoded logo image for the billing entity. Accepted formats are PNG, JPG and JPEG, up to 800 kB. Sending \"null\" removes the current logo."
+            "description": "The base64 encoded logo image for the billing entity. Accepted formats are PNG, JPG and JPEG, up to 800 kB. Sending `null` removes the current logo."
           },
           {
             "path": [
@@ -5644,7 +5644,7 @@
             "required": false,
             "nullable": true,
             "complex": false,
-            "description": "The reason of the credit note creation.\nPossible values are `duplicated_charge`, `product_unsatisfactory`, `order_change`, `order_cancellation`, `fraudulent_charge` or `other`.",
+            "description": "The reason of the credit note creation.\nPossible values are `duplicated_charge`, `product_unsatisfactory`, `order_change`, `order_cancellation`, `fraudulent_charge` or `other`.\nWhen the field is omitted or set to `null`, the credit note is created with the reason `other`.",
             "enum": [
               "duplicated_charge",
               "product_unsatisfactory",
@@ -5849,7 +5849,7 @@
       "method": "GET",
       "path": "/credit_notes",
       "summary": "List all credit notes",
-      "description": "This endpoint lists all existing credit notes.",
+      "description": "This endpoint lists all existing credit notes.\nCredit notes are returned from the most recent to the oldest. The endpoint takes no sort parameter.",
       "docs_url": "https://getlago.com/docs/api-reference/credit-notes/credit-note-object",
       "parameters": [
         {
@@ -7714,7 +7714,7 @@
       "method": "GET",
       "path": "/customers/{external_customer_id}/credit_notes",
       "summary": "List all customer's credit notes",
-      "description": "This endpoint lists all existing credit notes for a customer.",
+      "description": "This endpoint lists all existing credit notes for a customer.\nCredit notes are returned from the most recent to the oldest. The endpoint takes no sort parameter.",
       "docs_url": "https://getlago.com/docs/api-reference/customers/object",
       "parameters": [
         {
@@ -7988,6 +7988,14 @@
           "type": "string",
           "required": false,
           "description": "Filter `presentation_breakdowns` by a JSON-encoded array of presentation group key values. Only breakdowns matching the provided values will be returned. Pass an empty array to disable `presentation_breakdowns` entirely.\n"
+        },
+        {
+          "name": "skip_grouping",
+          "flag": "skip-grouping",
+          "in": "query",
+          "type": "boolean",
+          "required": false,
+          "description": "When `true`, the usage of a charge is not split by the pricing group keys of its billable metric, so `grouped_usage` comes back empty and the units and amounts of the charge are returned as a single total.\n"
         }
       ],
       "idempotent": true,
@@ -8050,7 +8058,7 @@
       "method": "GET",
       "path": "/customers/{external_customer_id}/invoices",
       "summary": "List all customer's invoices",
-      "description": "This endpoint is used for retrieving all invoices of a customer.",
+      "description": "This endpoint is used for retrieving all invoices of a customer. Invoices are ordered by issuing date, from the most recent to the oldest.",
       "docs_url": "https://getlago.com/docs/api-reference/customers/object",
       "parameters": [
         {
@@ -8231,7 +8239,7 @@
           "in": "query",
           "type": "array",
           "required": false,
-          "description": "Filter invoices by billing entity codes. Possible values are the billing entity codes you have created."
+          "description": "Filter invoices by billing entity codes. Possible values are the billing entity codes you have created. A code that does not match a billing entity of the organization returns a `404` error."
         },
         {
           "name": "metadata[key]",
@@ -8394,7 +8402,7 @@
       "method": "GET",
       "path": "/customers/{external_customer_id}/past_usage",
       "summary": "Retrieve customer past usage",
-      "description": "This endpoint enables the retrieval of the usage-based billing data for a customer within past periods.",
+      "description": "This endpoint enables the retrieval of the usage-based billing data for a customer within past periods. Periods are returned from the most recent to the oldest.",
       "docs_url": "https://getlago.com/docs/api-reference/customers/object",
       "parameters": [
         {
@@ -8443,7 +8451,7 @@
           "in": "query",
           "type": "integer",
           "required": false,
-          "description": "Number of past billing periods to return in the result."
+          "description": "Number of past billing periods to return in the result. When it is sent, it replaces `per_page` as the size of the page returned."
         }
       ],
       "idempotent": true,
@@ -8668,6 +8676,14 @@
           "type": "string",
           "required": false,
           "description": "Filter `presentation_breakdowns` by a JSON-encoded array of presentation group key values. Only breakdowns matching the provided values will be returned. Pass an empty array to disable `presentation_breakdowns` entirely.\n"
+        },
+        {
+          "name": "skip_grouping",
+          "flag": "skip-grouping",
+          "in": "query",
+          "type": "boolean",
+          "required": false,
+          "description": "When `true`, the usage of a charge is not split by the pricing group keys of its billable metric, so `grouped_usage` comes back empty and the units and amounts of the charge are returned as a single total.\n"
         }
       ],
       "idempotent": true,
@@ -8682,7 +8698,7 @@
       "method": "GET",
       "path": "/customers/{external_customer_id}/subscriptions",
       "summary": "List all customer's subscriptions",
-      "description": "This endpoint retrieves all active subscriptions for a customer.",
+      "description": "This endpoint retrieves all active subscriptions for a customer. Subscriptions are ordered by subscription date, from the most recent to the oldest.",
       "docs_url": "https://getlago.com/docs/api-reference/customers/object",
       "parameters": [
         {
@@ -9637,7 +9653,7 @@
       "method": "GET",
       "path": "/features",
       "summary": "List all features",
-      "description": "This endpoint retrieves all existing features that represent entitlement components of your application.",
+      "description": "This endpoint retrieves all existing features that represent entitlement components of your application. Features are ordered by creation date, from the most recent to the oldest.",
       "docs_url": "https://getlago.com/docs/api-reference/entitlements/features/feature-object",
       "parameters": [
         {
@@ -10542,7 +10558,7 @@
       "method": "GET",
       "path": "/invoices",
       "summary": "List all invoices",
-      "description": "This endpoint is used for retrieving all invoices.",
+      "description": "This endpoint is used for retrieving all invoices. Invoices are ordered by issuing date, from the most recent to the oldest.",
       "docs_url": "https://getlago.com/docs/api-reference/invoices/invoice-object",
       "parameters": [
         {
@@ -10723,7 +10739,7 @@
           "in": "query",
           "type": "array",
           "required": false,
-          "description": "Filter invoices by billing entity codes. Possible values are the billing entity codes you have created."
+          "description": "Filter invoices by billing entity codes. Possible values are the billing entity codes you have created. A code that does not match a billing entity of the organization returns a `404` error."
         },
         {
           "name": "metadata[key]",
@@ -12601,7 +12617,7 @@
             "type": "integer",
             "required": false,
             "complex": false,
-            "description": "The grace period, expressed in days, for finalizing the invoice. This period refers to the additional time granted to your customers beyond the invoice due date to adjust usage and line items. Can be overwritten by the customer's grace period. This is a premium feature, the value is ignored without a premium license."
+            "description": "The grace period, expressed in days, for finalizing the invoice. This period refers to the additional time granted to your customers beyond the invoice due date to adjust usage and line items. It cannot be negative. Can be overwritten by the customer's grace period. This is a premium feature, the value is ignored without a premium license."
           },
           {
             "path": [
@@ -13383,7 +13399,7 @@
       "method": "GET",
       "path": "/customers/{external_customer_id}/payment_methods",
       "summary": "List all customer payment methods",
-      "description": "This endpoint retrieves all payment methods of a customer.",
+      "description": "This endpoint retrieves all payment methods of a customer.\nPayment methods are returned from the most recent to the oldest. The endpoint takes no sort parameter.",
       "docs_url": "https://getlago.com/docs/api-reference/payment-methods/payment-method-object",
       "parameters": [
         {
@@ -13423,7 +13439,7 @@
       "method": "PUT",
       "path": "/customers/{external_customer_id}/payment_methods/{lago_id}/set_as_default",
       "summary": "Set the payment method as default",
-      "description": "This endpoint sets a payment method as the customer's default one. It is the payment method Lago uses when a payment is triggered without an explicit one. Any other default payment method of the customer is unset.",
+      "description": "This endpoint sets a payment method as the customer's default one. It is the payment method Lago uses when a payment is triggered without an explicit one. Any other default payment method of the customer is unset.\nThe payment methods of a customer are updated under a lock. When another request holds that lock, the endpoint returns a `422` error with the `lock_acquisition_failed` code and nothing is changed. The request can be retried.",
       "docs_url": "https://getlago.com/docs/api-reference/payment-methods/payment-method-object",
       "parameters": [
         {
@@ -15572,7 +15588,7 @@
       "method": "GET",
       "path": "/plans",
       "summary": "List all plans",
-      "description": "This endpoint retrieves all existing plans.",
+      "description": "This endpoint retrieves all existing plans. Plans are ordered by name, in ascending alphabetical order. Deleted plans are not listed.",
       "docs_url": "https://getlago.com/docs/api-reference/plans/object",
       "parameters": [
         {
@@ -15632,7 +15648,7 @@
       "method": "POST",
       "path": "/plans/{code}/metadata",
       "summary": "Replace plan metadata",
-      "description": "This endpoint replaces all existing metadata on a plan with the provided key-value pairs.\nAny existing metadata keys not included in the request will be removed.",
+      "description": "This endpoint replaces all existing metadata on a plan with the provided key-value pairs.\nAny existing metadata keys not included in the request will be removed.\nLeaving `metadata` out of the body changes nothing, use the delete endpoint to remove every key.",
       "docs_url": "https://getlago.com/docs/api-reference/plans/object",
       "parameters": [
         {
@@ -17224,7 +17240,7 @@
       "method": "GET",
       "path": "/subscriptions/{external_id}/alerts",
       "summary": "List subscription alerts",
-      "description": "This endpoint enables the retrieval of all alerts for a subscription.",
+      "description": "This endpoint enables the retrieval of all alerts for a subscription. Alerts are returned from the most recent to the oldest. The endpoint takes no sort parameter.",
       "docs_url": "https://getlago.com/docs/api-reference/subscriptions/subscription-object",
       "parameters": [
         {
@@ -17887,7 +17903,7 @@
       "method": "POST",
       "path": "/subscriptions/{external_id}/alerts",
       "summary": "Create subscription alert(s)",
-      "description": "This endpoint allows you to create alerts for a subscription. Send a single alert object wrapped in `alert` key to create one alert, or an array of alert objects wrapped in `alerts` key to create multiple alerts atomically.",
+      "description": "This endpoint allows you to create alerts for a subscription. Send a single alert object wrapped in `alert` key to create one alert, or an array of alert objects wrapped in `alerts` key to create multiple alerts atomically. A subscription accepts one alert per alert type, and one alert per pair of alert type and billable metric for the types based on a billable metric. A second one returns a `422` error with `alert_already_exists` on `base`. The code of the alert must be unique among the alerts of the subscription, and a code already taken returns a `422` error with `value_already_exist` on `code`.",
       "docs_url": "https://getlago.com/docs/api-reference/subscriptions/subscription-object",
       "parameters": [
         {
@@ -18689,7 +18705,7 @@
       "method": "GET",
       "path": "/subscriptions",
       "summary": "List all subscriptions",
-      "description": "This endpoint retrieves all active subscriptions.",
+      "description": "This endpoint retrieves all active subscriptions. Subscriptions are ordered by subscription date, from the most recent to the oldest.",
       "docs_url": "https://getlago.com/docs/api-reference/subscriptions/subscription-object",
       "parameters": [
         {
@@ -21752,7 +21768,7 @@
       "method": "POST",
       "path": "/customers/{external_customer_id}/wallets/{wallet_code}/alerts",
       "summary": "Create wallet alert(s)",
-      "description": "This endpoint allows you to create new alerts for a wallet. Send a single alert object wrapped in `alert` key to create one alert, or an array of alert objects wrapped in `alerts` key to create multiple alerts atomically.",
+      "description": "This endpoint allows you to create new alerts for a wallet. Send a single alert object wrapped in `alert` key to create one alert, or an array of alert objects wrapped in `alerts` key to create multiple alerts atomically. A wallet accepts one alert per alert type, and a second one returns a `422` error with `alert_already_exists` on `base`. The code of the alert must be unique among the alerts of the wallet, and a code already taken returns a `422` error with `value_already_exist` on `code`.",
       "docs_url": "https://getlago.com/docs/api-reference/wallets/wallet-object",
       "parameters": [
         {
@@ -22300,7 +22316,7 @@
       "method": "GET",
       "path": "/customers/{external_customer_id}/wallets/{wallet_code}/alerts",
       "summary": "List wallet alerts",
-      "description": "This endpoint enables the retrieval of all alerts for a wallet.",
+      "description": "This endpoint enables the retrieval of all alerts for a wallet. Alerts are returned from the most recent to the oldest. The endpoint takes no sort parameter.",
       "docs_url": "https://getlago.com/docs/api-reference/wallets/wallet-object",
       "parameters": [
         {
@@ -23425,7 +23441,7 @@
             "type": "string",
             "required": true,
             "complex": false,
-            "description": "The URL of the webhook endpoint. It must be an HTTP or HTTPS URL with a host, and it must be unique within the organization."
+            "description": "The URL of the webhook endpoint. It must be an HTTP or HTTPS URL with a host, and it must be unique within the organization. A URL whose host resolves to a private network address is refused."
           }
         ],
         "required": true
@@ -23490,7 +23506,7 @@
       "method": "GET",
       "path": "/webhook_endpoints",
       "summary": "List all webhook endpoints",
-      "description": "This endpoint is used to list all webhook endpoints. The listed endpoints do not include their `signing_keys`.",
+      "description": "This endpoint is used to list all webhook endpoints. Webhook endpoints are ordered by URL, in ascending alphabetical order. The listed endpoints do not include their `signing_keys`.",
       "docs_url": "https://getlago.com/docs/api-reference/webhook-endpoints/webhook-endpoint-object",
       "parameters": [
         {
@@ -23582,7 +23598,7 @@
             "type": "string",
             "required": false,
             "complex": false,
-            "description": "The URL of the webhook endpoint. It must be an HTTP or HTTPS URL with a host, and it must be unique within the organization."
+            "description": "The URL of the webhook endpoint. It must be an HTTP or HTTPS URL with a host, and it must be unique within the organization. A URL whose host resolves to a private network address is refused."
           }
         ],
         "required": true
@@ -23621,6 +23637,6 @@
       "mutation": false
     }
   ],
-  "spec_sha256": "912ba513dd73e324cee5453b5ac5c748374e494356b8123f9465ff6bb8dd5408",
-  "spec_version": "1.57.0"
+  "spec_sha256": "3f66d3a5f2eeae8fa78c9b446505e428e7269731f0a5cba239f12f64734c555c",
+  "spec_version": "1.58.0"
 }

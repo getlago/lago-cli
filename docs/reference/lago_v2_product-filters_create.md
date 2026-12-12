@@ -4,8 +4,9 @@ Create filter
 
 ### Synopsis
 
-Creates a filter for a metered product only. Values must refer to keys and configured values of its billable metric. A key-only entry cannot be combined with specific values for the same key.
-Requires the product catalog to be enabled and product write permission on the API key.
+Creates a filter on a metered product. Each entry names a filter key on the product’s billable metric. Supply a configured value to match it, or omit the value to match all configured values for that key. Creating a filter on a fixed product returns 422. Lago sends the `product_filter.created` webhook.
+
+Requires the product catalog to be enabled and `product` write permission on the API key.
 
 ```
 lago v2 product-filters create <product_code> [flags]
@@ -21,13 +22,13 @@ lago v2 product-filters create <product_code> [flags]
 ### Options
 
 ```
-      --code string                   Unique code within the organization.
-      --description string            Internal description.
+      --code string                   Unique code of the filter within its product. Rate cards and the filter endpoints refer to the filter by this code. Letters, digits, '_', '-' and '.' are allowed. On update, it cannot change once a rate card of the product is applied to a plan or a contract.
+      --description string            Free-text description of the product filter. Send 'null' to remove it.
   -h, --help                          help for create
       --input string                  Complete JSON request body or @file.json
-      --invoice-display-name string   Name used on invoices. Defaults to the name when blank.
-      --name string                   Name shown in the catalog.
-      --values string                 Matches against keys of the product billable metric. Cannot be empty.
+      --invoice-display-name string   Name of the filter on invoices, where it labels the fees of the matching usage under the product. Lago uses 'name' when it is blank or 'null'.
+      --name string                   Name of the product filter, shown in the Lago app. Invoices use it when 'invoice_display_name' is blank.
+      --values string                 Values of the billable metric filters that select the usage. An event matches when it has one of the listed values for each key. Two filters of a product cannot have the same values. On update, the list replaces the current values, and it cannot change while a contract that is not canceled has a rate card scoped to the filter.
 ```
 
 ### Options inherited from parent commands

@@ -10,34 +10,44 @@ lago-v2-contracts-create - Create contract
 
 
 .SH DESCRIPTION
-Creates a contract for an existing customer. The plan is optional. One draft, pending or active contract may use an external_id at a time. A plan supplies the initial applied rate cards.
-With status draft, the contract is prepared without billing, whatever its start date: its rate cards and overrides can be edited until it is published with POST /contracts/{external_id}/publish.
-Requires the product catalog to be enabled and contract write permission on the API key.
+Creates a contract for an existing customer. With \fBplan_code\fR, Lago copies the rate cards of the plan onto the contract, with their units and rate phases. Without a plan, price the contract by attaching rate cards with \fBPOST /contracts/{contract_external_id}/applied_rate_cards\fR\&.
+
+.PP
+The start date sets the status: \fBactive\fR when the start has arrived, \fBpending\fR when it is in the future. Lago activates a pending contract when its start arrives. A start in the past bills the periods elapsed since then. Send \fBstatus\fR as \fBdraft\fR to prepare the contract without billing it, whatever its start: a draft keeps its rate cards, phases and settings editable until you publish it with \fBPOST /contracts/{external_id}/publish\fR\&.
+
+.PP
+Only one draft, pending or active contract can use an \fBexternal_id\fR at a time: a second one returns 422 \fBvalue_already_exists\fR on \fBexternal_id\fR\&. Reuse the \fBexternal_id\fR once its contract is canceled or terminated, with a new \fBcode\fR\&. A \fBcode\fR already used with this \fBexternal_id\fR, even by a canceled or terminated contract, returns 422 \fBvalue_already_exist\fR on \fBcode\fR\&.
+
+.PP
+Lago sends \fBcontract.created\fR, then \fBcontract.started\fR when the contract starts at creation.
+
+.PP
+Requires the product catalog to be enabled and \fBcontract\fR write permission on the API key.
 
 
 .SH OPTIONS
 \fB--billing-anchor-date\fP=""
-	Optional billing anchor.
+	Date that the billing cycles of the rate cards align to. With a monthly rate and an anchor on the 15th, the cycles start on the 15th of each month, and the first cycle runs from the start to the next 15th. Omitted or 'null', Lago uses the start date in the timezone of the customer.
 
 .PP
-\fB--billing-time\fP=""
-	Whether billing aligns to the calendar or contract anniversary.; one of: calendar, anniversary
+\fB--code\fP=""
+	Code of the contract, unique among the contracts that share its 'external_id', including canceled and terminated ones. It cannot change. Send it as 'contract_code' to pick this contract when several contracts share the 'external_id'.
 
 .PP
 \fB--consolidate-invoice\fP=""
-	Whether invoices can consolidate compatible contracts.
+	When 'true', the rate cards of the contract billed on the same day can share one invoice with other rate cards of the customer that have the same currency, billing entity, payment method and purchase order number. When 'false', each billing of a rate card of the contract has its own invoice. Defaults to 'true'.
 
 .PP
 \fB--ended-at\fP=""
-	Optional end timestamp. Must be after the start and not already in the past.
+	Planned end of the contract, read like 'started_at'. It must be in the future (422 'already_ended') and not before 'started_at'. When it passes, Lago terminates the contract. Omitted or 'null', the contract has no planned end.
 
 .PP
 \fB--external-customer-id\fP=""
-	External customer identifier.
+	'external_id' of the customer who holds the contract. The customer must exist.
 
 .PP
 \fB--external-id\fP=""
-	Unique identifier for a live contract in your application.
+	ID of the contract in your system, used to address it in the API. It cannot change. Only one draft, pending or active contract can use it at a time, so it can be reused once its contract is canceled or terminated.
 
 .PP
 \fB-h\fP, \fB--help\fP[=false]
@@ -49,31 +59,31 @@ Requires the product catalog to be enabled and contract write permission on the 
 
 .PP
 \fB--invoice-custom-section-invoice-custom-section-codes\fP=""
-	Invoice custom section codes.
+	Codes of the invoice custom sections to show on the invoices of the contract. Unknown codes are ignored. Without a selection, the invoices use the sections of the customer.
 
 .PP
 \fB--invoice-custom-section-skip-invoice-custom-sections\fP=""
-	Whether to skip invoice custom sections.
+	When 'true', the contract adds no invoice custom section to its invoices, and 'invoice_custom_section_codes' is ignored. Defaults to 'false'.
 
 .PP
 \fB--name\fP=""
-	Contract name.
+	Display name of the contract. It is matched by the 'search_term' filter of the list.
 
 .PP
 \fB--plan-code\fP=""
-	Optional plan code. Plan-less contracts use directly attached rate cards.
+	Code of the plan to create the contract from. Lago copies the rate cards of the plan onto the contract, with their units and rate phases. Omitted or 'null', the contract has no plan, and you price it by applying rate cards to it.
 
 .PP
 \fB--purchase-order-number\fP=""
-	Purchase order reference.
+	Purchase order number of the customer, copied to the invoices of the contract. Up to 255 characters. Spaces around it are removed, and a blank value is stored as 'null'.
 
 .PP
 \fB--started-at\fP=""
-	Start timestamp. Defaults to now. A future start creates a pending contract. Required for a draft (422 value_is_mandatory otherwise).
+	Start of the contract, as an ISO 8601 date and time. A value without a UTC offset is read in the timezone of the customer. Omitted or 'null', the contract starts at its creation. A start in the future creates a 'pending' contract, which Lago activates when the start arrives. A start in the past bills the periods elapsed since then. Required for a draft.
 
 .PP
 \fB--status\fP=""
-	Set to draft to prepare the contract without billing it, whatever its start date, until it is published. Omitted or null, the start date decides between pending and active. Any other value answers 422 value_is_invalid. Requires Lago v1.58.0 or later; older servers ignore it and create a contract that bills.; one of: draft,
+	Send 'draft' to create the contract as a draft, which does not bill until you publish it, whatever its start date. A draft requires 'started_at'. Omitted or 'null', the start date decides: 'active' when it has arrived, 'pending' otherwise. Any other value returns 422 'value_is_invalid'. Requires Lago v1.58.0 or later: earlier versions ignore it and create a contract that bills.; one of: draft,
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS

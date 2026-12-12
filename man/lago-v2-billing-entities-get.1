@@ -10,13 +10,15 @@ lago-v2-billing-entities-get - Retrieve billing entity
 
 
 .SH DESCRIPTION
-Returns an active entity matching the code, or an archived entity if no active entity has that code. Relationships are included only when requested with expands[].
-Requires the product catalog to be enabled and billing_entity read permission on the API key.
+Retrieves a billing entity by its code. Use \fBexpands[]\fR to include its taxes or its invoice custom sections.
+
+.PP
+Requires the product catalog to be enabled and \fBbilling_entity\fR read permission on the API key.
 
 
 .SH OPTIONS
 \fB--expands\fP=""
-	Relationships to include in this response. Only one expansion level is supported.
+	Related records to include in this response. Repeat 'expands[]' to request several. An unsupported name returns a 400 'invalid_expand' error.
 
 .PP
 \fB-h\fP, \fB--help\fP[=false]

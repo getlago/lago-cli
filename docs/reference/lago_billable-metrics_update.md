@@ -6,7 +6,7 @@ Update a billable metric
 
 This endpoint updates an existing billable metric representing a pricing component of your application.
 
-Once the billable metric is used by a plan charge, only `name`, `description` and `filters` are applied. The other fields are ignored.
+Once the billable metric is used by a plan charge or a product, only `name`, `description` and `filters` are applied. The other fields are ignored.
 
 ```
 lago billable-metrics update <code> [flags]

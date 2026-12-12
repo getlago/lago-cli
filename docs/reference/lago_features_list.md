@@ -4,7 +4,7 @@ List all features
 
 ### Synopsis
 
-This endpoint retrieves all existing features that represent entitlement components of your application.
+This endpoint retrieves all existing features that represent entitlement components of your application. Features are ordered by creation date, from the most recent to the oldest.
 
 ```
 lago features list [flags]

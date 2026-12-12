@@ -10,21 +10,26 @@ lago-v2-contracts-get - Retrieve contract
 
 
 .SH DESCRIPTION
-Without status, retrieves the live pending or active contract. A status can select a historical terminated or canceled contract.
-Requires the product catalog to be enabled and contract read permission on the API key.
+Returns the contract with this \fBexternal_id\fR, whatever its status. When several contracts share the \fBexternal_id\fR, including canceled and terminated ones, send \fBcontract_code\fR to pick one.
+
+.PP
+Use \fBexpands[]\fR to include the applied rate cards, the plan, the customer or the invoice custom sections of the contract.
+
+.PP
+Requires the product catalog to be enabled and \fBcontract\fR read permission on the API key.
 
 
 .SH OPTIONS
+\fB--contract-code\fP=""
+	Code of the contract to use when several contracts share the external ID, counting contracts of every status. Required in that case, and optional otherwise. Without it, an ambiguous external ID returns a 422 'value_is_mandatory' error on 'contract_code'. A blank value returns a 422 'value_is_invalid' error.
+
+.PP
 \fB--expands\fP=""
-	Relationships to include in this response. Only one expansion level is supported.
+	Related records to include in the response. Repeat 'expands[]' to request several. Only the listed names are supported, one level deep. Any other name returns a 400 error.
 
 .PP
 \fB-h\fP, \fB--help\fP[=false]
 	help for get
-
-.PP
-\fB--status\fP=""
-	Selects a lifecycle status. An unknown value falls back to active.; one of: pending, active, terminated, canceled
 
 .PP
 \fB--watch\fP[=false]

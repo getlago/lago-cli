@@ -1,0 +1,137 @@
+.nh
+.TH "LAGO" "1" "Sep 2026" "Lago CLI" "Lago CLI Manual"
+
+.SH NAME
+lago-v2-contract-wallets-create - Create a wallet
+
+
+.SH SYNOPSIS
+\fBlago v2 contract-wallets create  [flags]\fP
+
+
+.SH DESCRIPTION
+Adds a wallet to a contract. The wallet currency must be the contract currency. The contract must be in \fBdraft\fR, \fBpending\fR or \fBactive\fR status, or the request returns a 403 \fBcontract_not_live\fR error. Lago already copies the wallet templates of the contract plan when the contract is created, so use this endpoint for additional wallets.
+
+.PP
+Requires the product catalog and catalog wallets to be enabled for the organization, and \fBcontract_wallet\fR write permission on the API key.
+
+
+.SH OPTIONS
+\fB--applies-to\fP=""
+	Selectors that limit the fees the wallet can pay. When 'null', omitted or empty, the wallet has no selector.
+
+.PP
+\fB--code\fP=""
+	Code of the wallet, unique within the contract. It identifies the wallet in API paths and cannot change later. Letters, digits, '_', '-' and '.' are allowed, and a code made only of dots is refused.
+
+.PP
+\fB--contract-code\fP=""
+	Code of the contract to use when several contracts share the external ID, counting contracts of every status. Required in that case, and optional otherwise. Without it, an ambiguous external ID returns a 422 'value_is_mandatory' error on 'contract_code'. A blank value returns a 422 'value_is_invalid' error.
+
+.PP
+\fB--currency\fP=""
+	Currency of the wallet, as a three-letter ISO 4217 code. Must be the currency of the contract, and cannot change later.
+
+.PP
+\fB-h\fP, \fB--help\fP[=false]
+	help for create
+
+.PP
+\fB--input\fP=""
+	Complete JSON request body or @file.json
+
+.PP
+\fB--invoice-display-name\fP=""
+	Name of the wallet on credit purchase invoices. When empty, invoices show 'name'.
+
+.PP
+\fB--metadata\fP=""
+	Metadata of the wallet, as key and value pairs. Up to 50 keys of at most 100 characters each. When 'null' or omitted, the wallet has no metadata.
+
+.PP
+\fB--name\fP=""
+	Name of the wallet. Credit purchase invoices show it when 'invoice_display_name' is empty.
+
+.PP
+\fB--priority\fP=""
+	Spending priority of the wallet, from 1 (highest) to 50 (lowest). When 'null' or omitted, defaults to 50.
+
+.PP
+\fB--tax-application\fP=""
+	When credit purchases are taxed. 'tax_on_purchase' taxes the invoice of each credit purchase. 'tax_on_consumption' bills credit purchases without tax. When 'null' or omitted, defaults to 'tax_on_consumption'. Cannot change later.; one of: tax_on_consumption, tax_on_purchase,
+
+.PP
+\fB--tax-codes\fP=""
+	Codes of the taxes for credit purchases of a 'tax_on_purchase' wallet. Without them, purchases use the taxes of the contract plan, then of the customer, then of the billing entity. An unknown code returns a 404 error.
+
+.PP
+\fB--top-up-max-amount-cents\fP=""
+	Maximum amount of a paid top-up, in cents of the wallet currency, or 'null' for no maximum. Must be at least 'top_up_min_amount_cents' when both are set.
+
+.PP
+\fB--top-up-min-amount-cents\fP=""
+	Minimum amount of a paid top-up, in cents of the wallet currency, or 'null' for no minimum.
+
+
+.SH OPTIONS INHERITED FROM PARENT COMMANDS
+\fB--api-key\fP=""
+	Override the Lago API key
+
+.PP
+\fB--api-url\fP=""
+	Override the Lago API URL
+
+.PP
+\fB--confirm\fP=""
+	Confirm a dangerous operation with its resource identifier
+
+.PP
+\fB--dry-run\fP[=false]
+	Print mutating requests without sending them
+
+.PP
+\fB--insecure\fP[=false]
+	Allow insecure HTTP or TLS for self-hosted Lago
+
+.PP
+\fB--mode\fP=""
+	Environment mode: live or test
+
+.PP
+\fB--no-retry\fP[=false]
+	Disable automatic retries
+
+.PP
+\fB-o\fP, \fB--output\fP="table"
+	Output format: table, json, or yaml
+
+.PP
+\fB--profile\fP=""
+	Named profile to use
+
+.PP
+\fB--query\fP=""
+	JMESPath expression applied to the response
+
+.PP
+\fB--timeout\fP=30s
+	Total request timeout
+
+.PP
+\fB--timing\fP[=false]
+	Print request latency breakdown
+
+.PP
+\fB--verbose\fP[=false]
+	Print redacted request and response details
+
+
+.SH EXAMPLE
+.EX
+  lago v2 contract-wallets create <contract_external_id> --input @payload.json
+  lago v2 contract-wallets create <contract_external_id> --input @payload.json --output json  # full resource
+.EE
+
+
+.SH SEE ALSO
+\fBlago-v2-contract-wallets(1)\fP

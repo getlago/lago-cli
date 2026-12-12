@@ -4,8 +4,9 @@ Delete a customer payment method
 
 ### Synopsis
 
-Deletes the payment method and returns it with deleted_at set.
-Requires the product catalog to be enabled and payment_method write permission on the API key.
+Deletes the payment method in Lago and returns it with `deleted_at` set and `is_default` set to `false`. Lago does not remove it from the payment provider, and does not choose another default payment method.
+
+Requires the product catalog to be enabled and `payment_method` write permission on the API key.
 
 ```
 lago v2 customers delete-payment-method <customer_external_id> <lago_id> [flags]

@@ -1,0 +1,105 @@
+.nh
+.TH "LAGO" "1" "Sep 2026" "Lago CLI" "Lago CLI Manual"
+
+.SH NAME
+lago-v2-feature-privileges-create - Create a privilege
+
+
+.SH SYNOPSIS
+\fBlago v2 feature-privileges create  [flags]\fP
+
+
+.SH DESCRIPTION
+Adds a privilege to the feature. A feature has at most 50 privileges, and a 51st returns a 422 \fBtoo_many_privileges\fR error on \fBbase\fR, with \fBmax_items\fR in \fBmeta\fR\&. A \fBcode\fR already used by another privilege of the feature returns a 422 \fBvalue_already_exist\fR error on \fBcode\fR\&. A missing \fBcode\fR returns a 422 \fBvalue_is_mandatory\fR error on \fBcode\fR, an unknown \fBvalue_type\fR a 422 \fBvalue_is_invalid\fR error on \fBvalue_type\fR, and a \fBselect\fR privilege without options a 422 \fBinvalid_format\fR error on \fBselect_options\fR\&. Lago sends the \fBfeature.updated\fR webhook.
+
+.PP
+Requires the product catalog to be enabled and \fBfeature\fR write permission on the API key.
+
+
+.SH OPTIONS
+\fB--code\fP=""
+	Unique code of the privilege within the feature. Plan and contract entitlements set a value for the privilege by this code. Surrounding spaces are removed. It cannot change after creation.
+
+.PP
+\fB-h\fP, \fB--help\fP[=false]
+	help for create
+
+.PP
+\fB--input\fP=""
+	Complete JSON request body or @file.json
+
+.PP
+\fB--name\fP=""
+	Name of the privilege, shown in the Lago app.
+
+.PP
+\fB--select-options\fP=""
+	Values that entitlements can choose from. Required and nonempty when 'value_type' is 'select', and ignored for the other types.
+
+.PP
+\fB--value-type\fP=""
+	Type of the value that entitlements give the privilege: 'integer', 'string', 'boolean', or 'select' for one of 'select_options'. Defaults to 'string' when omitted or 'null'. It cannot change after creation.; one of: integer, string, boolean, select,
+
+
+.SH OPTIONS INHERITED FROM PARENT COMMANDS
+\fB--api-key\fP=""
+	Override the Lago API key
+
+.PP
+\fB--api-url\fP=""
+	Override the Lago API URL
+
+.PP
+\fB--confirm\fP=""
+	Confirm a dangerous operation with its resource identifier
+
+.PP
+\fB--dry-run\fP[=false]
+	Print mutating requests without sending them
+
+.PP
+\fB--insecure\fP[=false]
+	Allow insecure HTTP or TLS for self-hosted Lago
+
+.PP
+\fB--mode\fP=""
+	Environment mode: live or test
+
+.PP
+\fB--no-retry\fP[=false]
+	Disable automatic retries
+
+.PP
+\fB-o\fP, \fB--output\fP="table"
+	Output format: table, json, or yaml
+
+.PP
+\fB--profile\fP=""
+	Named profile to use
+
+.PP
+\fB--query\fP=""
+	JMESPath expression applied to the response
+
+.PP
+\fB--timeout\fP=30s
+	Total request timeout
+
+.PP
+\fB--timing\fP[=false]
+	Print request latency breakdown
+
+.PP
+\fB--verbose\fP[=false]
+	Print redacted request and response details
+
+
+.SH EXAMPLE
+.EX
+  lago v2 feature-privileges create <feature_code> --input @payload.json
+  lago v2 feature-privileges create <feature_code> --input @payload.json --output json  # full resource
+.EE
+
+
+.SH SEE ALSO
+\fBlago-v2-feature-privileges(1)\fP

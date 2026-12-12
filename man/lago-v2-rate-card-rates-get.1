@@ -10,8 +10,10 @@ lago-v2-rate-card-rates-get - Retrieve rate
 
 
 .SH DESCRIPTION
-Returns the record without nested relationships unless a supported expansion is requested.
-Requires the product catalog to be enabled and rate_card read permission on the API key.
+Retrieves a rate of the card by its code. A deleted rate returns 404.
+
+.PP
+Requires the product catalog to be enabled and \fBrate_card\fR read permission on the API key.
 
 
 .SH OPTIONS

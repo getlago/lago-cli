@@ -4,9 +4,9 @@ Update product category
 
 ### Synopsis
 
-PUT and PATCH both accept partial updates. Omitted fields are unchanged.
+Updates the fields sent and keeps the others. Once a rate card of one of its products is applied to a plan or a contract, a new `code` returns 422. Lago sends the `product_category.updated` webhook.
 
-Requires the product catalog to be enabled and product_category write permission on the API key.
+Requires the product catalog to be enabled and `product_category` write permission on the API key.
 
 ```
 lago v2 product-categories patch <code> [flags]
@@ -22,12 +22,12 @@ lago v2 product-categories patch <code> [flags]
 ### Options
 
 ```
-      --code string                   Unique code within the organization.
-      --description string            Internal description.
+      --code string                   Unique code of the product category in the organization. Products and the category endpoints refer to the category by this code. Letters, digits, '_', '-' and '.' are allowed. On update, it cannot change once a rate card of one of its products is applied to a plan or a contract.
+      --description string            Free-text description of the product category. Send 'null' to remove it.
   -h, --help                          help for patch
       --input string                  Complete JSON request body or @file.json
-      --invoice-display-name string   Name used on invoices. Defaults to the name when blank.
-      --name string                   Name shown in the catalog.
+      --invoice-display-name string   Name of the category on invoices, where it groups the fees of its products. Lago uses 'name' when it is blank or 'null'.
+      --name string                   Name of the product category, shown in the Lago app. Invoices use it when 'invoice_display_name' is blank.
 ```
 
 ### Options inherited from parent commands

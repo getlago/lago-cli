@@ -10,8 +10,13 @@ lago-v2-fees-delete - Delete fee
 
 
 .SH DESCRIPTION
-Only uninvoiced fees can be deleted. A fee already attached to an invoice returns 422 invoiced_fee.
-Requires the product catalog to be enabled and fee write permission on the API key.
+Deletes a fee not on an invoice and returns it with \fBdeleted_at\fR set. The fee is then no longer listed or retrievable.
+
+.PP
+A fee on an invoice returns 422 \fBinvoiced_fee\fR\&.
+
+.PP
+Requires the product catalog to be enabled and \fBfee\fR write permission on the API key.
 
 
 .SH OPTIONS

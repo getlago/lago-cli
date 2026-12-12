@@ -4,9 +4,9 @@ Update rate card
 
 ### Synopsis
 
-PUT and PATCH both accept partial updates. Omitted fields are unchanged.
-Product and product filter are fixed at creation. Once any rate exists, currency, applied_pricing_unit_code, billing_timing, proration, regroup_paid_fees and display_on_invoice cannot change. Code and currency also cannot change while the card is attached to a plan or contract. Tax assignments remain editable.
-Requires the product catalog to be enabled and rate_card write permission on the API key.
+Updates the fields sent and keeps the others. The product and the product filter cannot change. Once the card has a rate, a new `currency`, `applied_pricing_unit_code`, `billing_timing`, `proration`, `regroup_paid_fees` or `display_on_invoice` returns 422. Once the card is applied to a plan or a contract, a new `code` or `currency` returns 422. `tax_codes` stays editable. Lago sends the `rate_card.updated` webhook.
+
+Requires the product catalog to be enabled and `rate_card` write permission on the API key.
 
 ```
 lago v2 rate-cards patch <code> [flags]
@@ -22,18 +22,18 @@ lago v2 rate-cards patch <code> [flags]
 ### Options
 
 ```
-      --applied-pricing-unit-code string   Pricing unit code, or null for currency pricing.
-      --billing-timing string              When fees are billed.; one of: arrears, advance
-      --code string                        Unique code within the organization.
-      --currency string                    ISO 4217 billing currency.
-      --description string                 Internal description.
-      --display-on-invoice string          Whether generated fees are shown on invoices.
+      --applied-pricing-unit-code string   Code of the pricing unit that the rates of the card are expressed in. 'null' prices directly in 'currency'. It cannot change once the card has a rate.
+      --billing-timing string              When Lago bills the fees of the card. 'arrears' bills at the end of each billing period. 'advance' bills a 'fixed' product at the start of the period, and a 'metered' product as its usage events arrive. It cannot change once the card has a rate.; one of: arrears, advance
+      --code string                        New unique code of the rate card among the organization's rate cards that are not deleted. Letters, digits, '_', '-' and '.' are allowed. It cannot change once the card is applied to a plan or a contract.
+      --currency string                    Three-letter ISO 4217 code of the currency the card bills in. It cannot change once the card has a rate or is applied to a plan or a contract.
+      --description string                 Free-text description of the rate card. Send 'null' to remove it.
+      --display-on-invoice string          Whether the fees of the card appear on invoices. 'false' is allowed only for a 'metered' product billed in 'advance'. It cannot change once the card has a rate.
   -h, --help                               help for patch
       --input string                       Complete JSON request body or @file.json
-      --name string                        Name shown in the catalog.
-      --proration string                   Whether charges are prorated.
-      --regroup-paid-fees string           Only for hidden advance fees. Null keeps paid fees standalone.; one of: invoice,
-      --tax-codes string                   Tax codes to assign. An empty array clears the assignments.
+      --name string                        Name of the rate card, shown in the Lago app.
+      --proration string                   Whether Lago prorates the fees of a partial billing period. For a 'metered' product, the billable metric must be 'recurring' and must not use 'weighted_sum_agg'. It cannot change once the card has a rate.
+      --regroup-paid-fees string           What Lago does with the paid fees of a card whose 'display_on_invoice' is 'false'. 'invoice' groups them into an invoice at the end of the billing period, and 'null' leaves them without an invoice. It cannot change once the card has a rate.; one of: invoice,
+      --tax-codes string                   Codes of the taxes applied to the fees of the card. The list replaces the current taxes, and an empty array removes them all. An unknown code returns 404. Lago refreshes the draft invoices that hold fees of the card.
 ```
 
 ### Options inherited from parent commands

@@ -4,9 +4,9 @@ List plan rate phases
 
 ### Synopsis
 
-Returns the complete list without cursor metadata.
-Phases are returned in position order.
-Requires the product catalog to be enabled and plan_rate_card read permission on the API key.
+Lists all the pricing phases of a rate card attached to a catalog plan, in position order. The list is not paginated, and pagination parameters are rejected.
+
+Requires the product catalog to be enabled and `plan_rate_card` read permission on the API key.
 
 ```
 lago v2 plan-rate-phases list <plan_code> <applied_rate_card_code> [flags]

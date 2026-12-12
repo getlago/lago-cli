@@ -1,0 +1,97 @@
+.nh
+.TH "LAGO" "1" "Sep 2026" "Lago CLI" "Lago CLI Manual"
+
+.SH NAME
+lago-v2-plan-wallet-alerts-patch - Update a wallet alert
+
+
+.SH SYNOPSIS
+\fBlago v2 plan-wallet-alerts patch    [flags]\fP
+
+
+.SH DESCRIPTION
+Updates the name or the thresholds of an alert template. Send only the fields to change. \fBthresholds\fR replaces the whole list. Sending \fBcode\fR or \fBalert_type\fR returns a 422 \fBvalue_cannot_be_changed\fR error. Alerts already copied to contract wallets do not change.
+
+.PP
+Requires the product catalog and catalog wallets to be enabled for the organization, and \fBalert\fR write permission on the API key.
+
+
+.SH OPTIONS
+\fB-h\fP, \fB--help\fP[=false]
+	help for patch
+
+.PP
+\fB--input\fP=""
+	Complete JSON request body or @file.json
+
+.PP
+\fB--name\fP=""
+	Name of the alert.
+
+.PP
+\fB--thresholds\fP=""
+	Complete list of thresholds, from 1 to 20, which replaces the current list. Values are in whole cents of the wallet currency. A 'balance' alert cannot have a threshold below 0, including the first step of a recurring threshold. An 'ongoing_balance' alert accepts negative values.
+
+
+.SH OPTIONS INHERITED FROM PARENT COMMANDS
+\fB--api-key\fP=""
+	Override the Lago API key
+
+.PP
+\fB--api-url\fP=""
+	Override the Lago API URL
+
+.PP
+\fB--confirm\fP=""
+	Confirm a dangerous operation with its resource identifier
+
+.PP
+\fB--dry-run\fP[=false]
+	Print mutating requests without sending them
+
+.PP
+\fB--insecure\fP[=false]
+	Allow insecure HTTP or TLS for self-hosted Lago
+
+.PP
+\fB--mode\fP=""
+	Environment mode: live or test
+
+.PP
+\fB--no-retry\fP[=false]
+	Disable automatic retries
+
+.PP
+\fB-o\fP, \fB--output\fP="table"
+	Output format: table, json, or yaml
+
+.PP
+\fB--profile\fP=""
+	Named profile to use
+
+.PP
+\fB--query\fP=""
+	JMESPath expression applied to the response
+
+.PP
+\fB--timeout\fP=30s
+	Total request timeout
+
+.PP
+\fB--timing\fP[=false]
+	Print request latency breakdown
+
+.PP
+\fB--verbose\fP[=false]
+	Print redacted request and response details
+
+
+.SH EXAMPLE
+.EX
+  lago v2 plan-wallet-alerts patch <plan_code> <wallet_code> <code> --input @payload.json
+  lago v2 plan-wallet-alerts patch <plan_code> <wallet_code> <code> --input @payload.json --output json  # full resource
+.EE
+
+
+.SH SEE ALSO
+\fBlago-v2-plan-wallet-alerts(1)\fP

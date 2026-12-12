@@ -4,8 +4,13 @@ Delete contract
 
 ### Synopsis
 
-DELETE ends the contract lifecycle; it does not delete the record. Active contracts are terminated; draft and pending contracts are canceled.
-Requires the product catalog to be enabled and contract write permission on the API key.
+Ends the contract and returns it. The contract itself is kept.
+
+An `active` contract is terminated: `status` becomes `terminated`, `terminated_at` is set to now, and Lago schedules the last billing of its rate cards up to that time. A `draft` or `pending` contract is canceled: `status` becomes `canceled`, `canceled_at` is set, and nothing is billed. In both cases, the alerts of the contract wallets are deleted. Lago sends `contract.terminated` or `contract.canceled`.
+
+A contract already terminated or canceled returns 422 `cannot_terminate`.
+
+Requires the product catalog to be enabled and `contract` write permission on the API key.
 
 ```
 lago v2 contracts delete <external_id> [flags]
@@ -21,7 +26,8 @@ lago v2 contracts delete <external_id> [flags]
 ### Options
 
 ```
-  -h, --help   help for delete
+      --contract-code string   Code of the contract to use when several contracts share the external ID, counting contracts of every status. Required in that case, and optional otherwise. Without it, an ambiguous external ID returns a 422 'value_is_mandatory' error on 'contract_code'. A blank value returns a 422 'value_is_invalid' error.
+  -h, --help                   help for delete
 ```
 
 ### Options inherited from parent commands

@@ -4,8 +4,11 @@ Delete fee
 
 ### Synopsis
 
-Only uninvoiced fees can be deleted. A fee already attached to an invoice returns 422 invoiced_fee.
-Requires the product catalog to be enabled and fee write permission on the API key.
+Deletes a fee not on an invoice and returns it with `deleted_at` set. The fee is then no longer listed or retrievable.
+
+A fee on an invoice returns 422 `invoiced_fee`.
+
+Requires the product catalog to be enabled and `fee` write permission on the API key.
 
 ```
 lago v2 fees delete <lago_id> [flags]

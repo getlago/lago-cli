@@ -4,9 +4,9 @@ Update webhook endpoint
 
 ### Synopsis
 
-PUT and PATCH both accept partial updates. Omitted fields are unchanged. Switching to standard_webhooks creates the endpoint's signing key, or reuses the key kept from an earlier switch; request expands[]=signing_keys to read it.
+Updates the webhook endpoint. Send only the fields you want to change. An endpoint that still uses `jwt` or `hmac` keeps it until you switch it to `standard_webhooks`. The switch creates a signing key for the endpoint, or reuses the key kept from an earlier switch. Request `expands[]=signing_keys` to read it.
 
-Requires the product catalog to be enabled and webhook_endpoint write permission on the API key.
+Requires the product catalog to be enabled and `webhook_endpoint` write permission on the API key.
 
 ```
 lago v2 webhook-endpoints update <lago_id> [flags]
@@ -22,13 +22,13 @@ lago v2 webhook-endpoints update <lago_id> [flags]
 ### Options
 
 ```
-      --event-types string      Event types to deliver. Null or ["*"] selects all events. Names are trimmed, lowercased and deduplicated. An empty array selects none.
-      --expands string          Relationships to include in this response. Only one expansion level is supported.
+      --event-types string      Event types to deliver to the endpoint. Send 'null' or '["*"]' for every event type, or an empty array for none. Names are trimmed, lowercased and deduplicated. An unknown name returns 422.
+      --expands string          Related records to include in the response. 'signing_keys' adds the secrets that verify the endpoint's deliveries.
   -h, --help                    help for update
       --input string            Complete JSON request body or @file.json
-      --name string             Endpoint name.
-      --signature-algo string   Webhook signature algorithm. Only 'standard_webhooks' is accepted, and it is the default on create. Another value returns 422 with 'value_is_invalid' on 'signature_algo' and the accepted algorithms in 'allowed_values'. An existing endpoint keeps its algorithm when the field is omitted or sent with its current value.; one of: standard_webhooks
-      --webhook-url string      Public URL receiving webhook requests. Private addresses are rejected.
+      --name string             Name that tells this endpoint apart from the organization's other endpoints. Send 'null' to remove it.
+      --signature-algo string   Scheme Lago uses to sign deliveries. Only 'standard_webhooks' is accepted, and it is the default on create. Another value returns 422 'value_is_invalid' on 'signature_algo', with the accepted values in 'allowed_values'. An existing endpoint keeps its scheme when the field is omitted or sent with its current value.; one of: standard_webhooks
+      --webhook-url string      URL to which Lago sends a 'POST' request for each subscribed event. It must be a valid URL that is unique in the organization. URLs that point to private or local network addresses are rejected.
 ```
 
 ### Options inherited from parent commands

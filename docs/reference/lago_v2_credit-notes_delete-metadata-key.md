@@ -4,8 +4,11 @@ Delete one credit note metadata key
 
 ### Synopsis
 
-Deletes one metadata key from a finalized credit note and returns the remaining metadata.
-Requires the product catalog to be enabled and credit_note write permission on the API key.
+Removes one key from the metadata of a credit note and returns the remaining metadata.
+
+A credit note without metadata, or a draft credit note, returns 404.
+
+Requires the product catalog to be enabled and `credit_note` write permission on the API key.
 
 ```
 lago v2 credit-notes delete-metadata-key <credit_note_id> <key> [flags]

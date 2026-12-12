@@ -4,7 +4,7 @@ List subscription alerts
 
 ### Synopsis
 
-This endpoint enables the retrieval of all alerts for a subscription.
+This endpoint enables the retrieval of all alerts for a subscription. Alerts are returned from the most recent to the oldest. The endpoint takes no sort parameter.
 
 ```
 lago subscriptions alerts <external_id> [flags]

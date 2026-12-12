@@ -10,13 +10,25 @@ lago-v2-contracts-current-usage - Retrieve contract current usage
 
 
 .SH DESCRIPTION
-Returns usage across the open billing windows of the active or pending contract. Pending contracts have no usage. Totals may span multiple invoices.
-Requires the product catalog to be enabled and customer_usage read permission on the API key.
+Returns the usage of the contract in the current billing window of each applied rate card, priced as Lago invoices it. Each rate card has its own window, so the windows can end on different dates and bill on different invoices. Rate cards are listed by window start, oldest first. A rate card without a rate is left out.
+
+.PP
+Draft, pending, and canceled contracts return zero totals and an empty \fBrate_cards\fR list. Active and terminated contracts can return usage up to the earlier of \fBended_at\fR and \fBterminated_at\fR, when set. After that time, they also return zero totals and an empty list.
+
+.PP
+When several filters are sent, a rate card must match all of them, and the totals cover only the matching rate cards. Taxes are computed unless \fBapply_taxes\fR is \fBfalse\fR\&. When the customer is linked to a tax provider and the provider fails, the request returns 422 \fBprovider_error\fR\&.
+
+.PP
+Requires the product catalog to be enabled and \fBcustomer_usage\fR read permission on the API key.
 
 
 .SH OPTIONS
 \fB--apply-taxes\fP=""
-	Apply taxes.
+	When 'true', computes the taxes of the usage, through the tax provider of the customer when there is one. When 'false', 'taxes_amount_cents' is '0'. Defaults to 'true'.
+
+.PP
+\fB--contract-code\fP=""
+	Code of the contract to use when several contracts share the external ID, counting contracts of every status. Required in that case, and optional otherwise. Without it, an ambiguous external ID returns a 422 'value_is_mandatory' error on 'contract_code'. A blank value returns a 422 'value_is_invalid' error.
 
 .PP
 \fB-h\fP, \fB--help\fP[=false]
@@ -24,19 +36,19 @@ Requires the product catalog to be enabled and customer_usage read permission on
 
 .PP
 \fB--product-code\fP=""
-	Product code.
+	Returns only the usage of the rate cards that price the product with this code. Exact match.
 
 .PP
 \fB--product-filter-code\fP=""
-	Product filter code.
+	Returns only the usage of the rate cards that price the product filter with this code. Exact match.
 
 .PP
 \fB--product-type\fP=""
-	Product type.; one of: metered, fixed
+	Returns only the usage of 'fixed' or of 'metered' products. Any other value returns 422 'value_is_invalid'.; one of: metered, fixed
 
 .PP
 \fB--rate-card-code\fP=""
-	Rate card code.
+	Returns only the usage of the applied rate card with this rate card code. Exact match.
 
 .PP
 \fB--watch\fP[=false]

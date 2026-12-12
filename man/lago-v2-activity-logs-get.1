@@ -10,8 +10,13 @@ lago-v2-activity-logs-get - Retrieve activity log
 
 
 .SH DESCRIPTION
-Requires a premium license and available log storage. No expansions are supported.
-Requires the product catalog to be enabled and activity_log read permission on the API key.
+Retrieves one recorded action, with the user who made it, the affected resource and the recorded changes. No expansions are supported.
+
+.PP
+Lago returns 403 \fBfeature_unavailable\fR if the instance lacks a premium license or activity logging is unavailable.
+
+.PP
+Requires the product catalog to be enabled and \fBactivity_log\fR read permission on the API key.
 
 
 .SH OPTIONS

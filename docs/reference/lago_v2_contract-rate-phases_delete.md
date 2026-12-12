@@ -4,8 +4,9 @@ Delete rate phase
 
 ### Synopsis
 
-Removes the phase and renumbers later positions. The final indefinite phase and the only remaining phase cannot be deleted.
-Requires the product catalog to be enabled and contract_rate_card write permission on the API key.
+Deletes a rate phase of a rate card applied to a `draft` or `pending` contract, with its rate override. The later phases move up by one. Other contracts return 422 `contract_locked`. The last, indefinite phase cannot be deleted (422 `indefinite_phase_not_deletable`), nor the only phase (422 `cannot_delete_last_phase`). Lago sends `contract_rate_card.updated`.
+
+Requires the product catalog to be enabled and `contract_rate_card` write permission on the API key.
 
 ```
 lago v2 contract-rate-phases delete <contract_external_id> <applied_rate_card_code> <code> [flags]
@@ -21,7 +22,8 @@ lago v2 contract-rate-phases delete <contract_external_id> <applied_rate_card_co
 ### Options
 
 ```
-  -h, --help   help for delete
+      --contract-code string   Code of the contract to use when several contracts share the external ID, counting contracts of every status. Required in that case, and optional otherwise. Without it, an ambiguous external ID returns a 422 'value_is_mandatory' error on 'contract_code'. A blank value returns a 422 'value_is_invalid' error.
+  -h, --help                   help for delete
 ```
 
 ### Options inherited from parent commands

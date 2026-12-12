@@ -10,8 +10,13 @@ lago-v2-invoices-retry-taxes - Retry invoice taxes
 
 
 .SH DESCRIPTION
-Retries failed tax processing for an eligible invoice.
-Requires the product catalog to be enabled and invoice write permission on the API key.
+Fetches the taxes of a \fBfailed\fR invoice again from the tax provider. Lago moves the invoice to \fBpending\fR, answers with it, and fetches the taxes in the background. Once the taxes are applied, Lago finalizes the invoice.
+
+.PP
+An invoice in another status returns 422 \fBinvalid_status\fR\&.
+
+.PP
+Requires the product catalog to be enabled and \fBinvoice\fR write permission on the API key.
 
 
 .SH OPTIONS

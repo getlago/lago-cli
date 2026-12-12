@@ -10,13 +10,15 @@ lago-v2-rate-cards-get - Retrieve rate card
 
 
 .SH DESCRIPTION
-Returns the record without nested relationships unless a supported expansion is requested.
-Requires the product catalog to be enabled and rate_card read permission on the API key.
+Retrieves a rate card by its code. A deleted rate card returns 404. Request \fBexpands[]\fR to include its rates, taxes, product or product filter.
+
+.PP
+Requires the product catalog to be enabled and \fBrate_card\fR read permission on the API key.
 
 
 .SH OPTIONS
 \fB--expands\fP=""
-	Relationships to include in this response. Only one expansion level is supported.
+	Related records to include in the response. 'active_rate' adds the rate in effect, 'rates' all the rates, 'taxes' the applied taxes, 'product' the product and 'product_filter' the product filter. Repeat the parameter to request several. Any other name returns 400.
 
 .PP
 \fB-h\fP, \fB--help\fP[=false]

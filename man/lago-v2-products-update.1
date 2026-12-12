@@ -10,18 +10,19 @@ lago-v2-products-update - Update product
 
 
 .SH DESCRIPTION
-PUT and PATCH both accept partial updates. Omitted fields are unchanged.
-Product type and billable metric cannot be changed through this endpoint. A blank product_category_code detaches the category.
-Requires the product catalog to be enabled and product write permission on the API key.
+Updates the fields sent and keeps the others. \fBproduct_type\fR and \fBbillable_metric_code\fR cannot change. A \fBnull\fR or empty \fBproduct_category_code\fR removes the category. Once a rate card of the product is applied to a plan or a contract, a new \fBcode\fR or \fBproduct_category_code\fR returns 422. Lago sends the \fBproduct.updated\fR webhook.
+
+.PP
+Requires the product catalog to be enabled and \fBproduct\fR write permission on the API key.
 
 
 .SH OPTIONS
 \fB--code\fP=""
-	Unique code within the organization.
+	New unique code of the product in the organization. Letters, digits, '_', '-' and '.' are allowed. It cannot change once a rate card of the product is applied to a plan or a contract.
 
 .PP
 \fB--description\fP=""
-	Internal description.
+	Free-text description of the product. Send 'null' to remove it.
 
 .PP
 \fB-h\fP, \fB--help\fP[=false]
@@ -33,15 +34,15 @@ Requires the product catalog to be enabled and product write permission on the A
 
 .PP
 \fB--invoice-display-name\fP=""
-	Name used on invoices. Defaults to the name when blank.
+	Name of the product on invoices. Lago uses 'name' when it is blank or 'null'.
 
 .PP
 \fB--name\fP=""
-	Name shown in the catalog.
+	Name of the product, shown in the Lago app. Invoices use it when 'invoice_display_name' is blank.
 
 .PP
 \fB--product-category-code\fP=""
-	Category code. Null or an empty string removes the category.
+	Code of the category to move the product to. 'null' or an empty string removes the category. An unknown code returns 404. It cannot change once a rate card of the product is applied to a plan or a contract.
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS

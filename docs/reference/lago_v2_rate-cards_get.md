@@ -4,8 +4,9 @@ Retrieve rate card
 
 ### Synopsis
 
-Returns the record without nested relationships unless a supported expansion is requested.
-Requires the product catalog to be enabled and rate_card read permission on the API key.
+Retrieves a rate card by its code. A deleted rate card returns 404. Request `expands[]` to include its rates, taxes, product or product filter.
+
+Requires the product catalog to be enabled and `rate_card` read permission on the API key.
 
 ```
 lago v2 rate-cards get <code> [flags]
@@ -20,7 +21,7 @@ lago v2 rate-cards get <code> [flags]
 ### Options
 
 ```
-      --expands string            Relationships to include in this response. Only one expansion level is supported.
+      --expands string            Related records to include in the response. 'active_rate' adds the rate in effect, 'rates' all the rates, 'taxes' the applied taxes, 'product' the product and 'product_filter' the product filter. Repeat the parameter to request several. Any other name returns 400.
   -h, --help                      help for get
       --watch                     Poll and re-render when the response changes
       --watch-interval duration   Polling interval used with --watch (default 2s)

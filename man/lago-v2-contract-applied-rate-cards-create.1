@@ -10,13 +10,29 @@ lago-v2-contract-applied-rate-cards-create - Create applied rate card
 
 
 .SH DESCRIPTION
-Attaches a rate card in the same currency. Only one rate card may price each product/filter combination. Only pending contracts can be edited.
-Requires the product catalog to be enabled and contract_rate_card write permission on the API key.
+Applies a rate card to a \fBdraft\fR or \fBpending\fR contract, so that the contract bills the product of the rate card at its rates. Other contracts return 422 \fBcontract_locked\fR\&.
+
+.PP
+The rate card must be in the currency of the contract, the currency of its plan or, without a plan, the currency of its customer. Otherwise the request returns 422 \fBcurrency_does_not_match\fR\&. A contract prices a product, or a product filter, with one rate card only: a second one returns 422 \fBproduct_already_priced\fR or \fBproduct_filter_already_priced\fR\&.
+
+.PP
+The applied rate card starts on the contract start date and aligns its billing cycles to the contract billing anchor unless \fBbilling_anchor_date\fR is sent. Without \fBrate_phases\fR, it gets one indefinite phase with code \fBdefault\fR\&. Lago sends \fBcontract_rate_card.created\fR\&.
+
+.PP
+Requires the product catalog to be enabled and \fBcontract_rate_card\fR write permission on the API key.
 
 
 .SH OPTIONS
 \fB--billing-anchor-date\fP=""
-	Billing anchor for this applied card. Defaults to the contract anchor.
+	Date that the billing cycles of the rate card align to. Omitted or 'null', the rate card uses the 'effective_billing_anchor_date' of the contract and follows its changes.
+
+.PP
+\fB--billing-scope\fP=""
+	How Lago bills a billing cycle during which the rate of the rate card changes: 'cycle' bills the whole cycle at once, 'segment' bills each part between two rate changes on its own date. Each part is priced at its own rate in both cases. Defaults to 'cycle'.; one of: cycle, segment
+
+.PP
+\fB--contract-code\fP=""
+	Code of the contract to use when several contracts share the external ID, counting contracts of every status. Required in that case, and optional otherwise. Without it, an ambiguous external ID returns a 422 'value_is_mandatory' error on 'contract_code'. A blank value returns a 422 'value_is_invalid' error.
 
 .PP
 \fB-h\fP, \fB--help\fP[=false]
@@ -28,15 +44,15 @@ Requires the product catalog to be enabled and contract_rate_card write permissi
 
 .PP
 \fB--rate-card-code\fP=""
-	Code of the rate card to attach.
+	Code of the rate card to apply. It must be in the currency of the contract, and no other applied rate card can price the same product and product filter.
 
 .PP
 \fB--rate-phases\fP=""
-	Complete phase sequence with positions exactly 1 through the number of phases. Omitted or null creates one default indefinite phase. An explicit empty list is rejected.
+	Rate phases of the applied rate card, all at once, with positions from 1 to the number of phases. Only the last phase is indefinite, without 'billing_interval_cycle_count'. Omitted or 'null', the rate card gets one indefinite phase with code 'default'. An empty list returns 422 'value_is_mandatory'.
 
 .PP
 \fB--units\fP=""
-	Quantity for fixed pricing. Null uses the default quantity. Sent as a decimal string.
+	Quantity to bill for a fixed product, sent as a decimal string, 0 or more. Omitted or 'null', no quantity is set and the rate card bills 0 units. Metered products bill their usage instead.
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS

@@ -4,8 +4,13 @@ Void an invoice
 
 ### Synopsis
 
-Voids an eligible invoice. Optional credit note creation requires a premium license.
-Requires the product catalog to be enabled and invoice write permission on the API key.
+Voids a finalized catalog invoice. Lago sets `voided_at`, clears `payment_overdue`, and sets the amount due to zero. If a provider payment is pending or processing, Lago requests cancellation in the background. Lago sends the `invoice.voided` webhook and requests a tax reversal when applicable.
+
+With `generate_credit_note`, Lago issues a credit note for `credit_amount` plus `refund_amount`, and a voided credit note for the rest of the creditable amount. This requires a premium license, otherwise Lago returns 403. Amounts above what the invoice allows return 422 `total_amount_exceeds_invoice_amount`.
+
+A visible catalog invoice in another state, including one already voided, returns 422 with `not_voidable`. A missing, deleted, or generating invoice returns 404.
+
+Requires the product catalog to be enabled and `invoice` write permission on the API key.
 
 ```
 lago v2 invoices void <lago_id> [flags]
@@ -21,11 +26,11 @@ lago v2 invoices void <lago_id> [flags]
 ### Options
 
 ```
-      --credit-amount string          Requested credit amount, in cents.
-      --generate-credit-note string   Whether to generate credit notes. Requires a premium license.
+      --credit-amount string          Part of the credit note to issue as credit for the customer's next invoices, in cents. Used only when 'generate_credit_note' is 'true'. With 'refund_amount', it cannot exceed the creditable amount of the invoice. Defaults to '0'.
+      --generate-credit-note string   Whether to issue a credit note for the voided invoice. Requires a premium license. Lago issues a credit note for 'credit_amount' plus 'refund_amount', then a voided credit note for what remains creditable. Defaults to 'false'.
   -h, --help                          help for void
       --input string                  Complete JSON request body or @file.json
-      --refund-amount string          Requested refund amount, in cents.
+      --refund-amount string          Part of the credit note to refund to the customer, in cents. Used only when 'generate_credit_note' is 'true'. It cannot exceed the refundable amount of the invoice. Defaults to '0'.
 ```
 
 ### Options inherited from parent commands

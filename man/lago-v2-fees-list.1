@@ -10,14 +10,18 @@ lago-v2-fees-list - List fees
 
 
 .SH DESCRIPTION
-Returns a cursor-paginated list ordered by creation time, newest first. Use after or before to navigate. The page and per_page parameters are rejected.
-Only product fees are returned. Fees can be listed before they have an invoice. Legacy fees are excluded.
-Requires the product catalog to be enabled and fee read permission on the API key.
+Lists the product fees of the organization, newest first by creation time. Use \fBafter\fR or \fBbefore\fR to page through results. The endpoint rejects \fBpage\fR and \fBper_page\fR\&.
+
+.PP
+The list includes fees not on an invoice yet, such as fees billed in advance that their rate card keeps off invoices. It leaves out deleted fees, credit purchase fees, and fees not priced from the product catalog, which the v1 API serves. Filters combine with AND. Lists do not accept \fBexpands[]\fR\&.
+
+.PP
+Requires the product catalog to be enabled and \fBfee\fR read permission on the API key.
 
 
 .SH OPTIONS
 \fB--after\fP=""
-	Opaque next_cursor from a previous response. Returns the next page. Cannot be combined with before or include_total_count=true. Keep the same filters when paging.
+	Cursor from 'meta.next_cursor' of the previous response. Returns the page after it. Send the same filters as the previous request. Cannot be combined with 'before' or with 'include_total_count=true'.
 
 .PP
 \fB--all\fP[=false]
@@ -25,39 +29,39 @@ Requires the product catalog to be enabled and fee read permission on the API ke
 
 .PP
 \fB--before\fP=""
-	Opaque prev_cursor from a previous response. Returns the previous page in the same list order. Cannot be combined with after or include_total_count=true. Keep the same filters when paging.
+	Cursor from 'meta.prev_cursor' of the previous response. Returns the page before it, in the same order. Send the same filters as the previous request. Cannot be combined with 'after' or with 'include_total_count=true'.
 
 .PP
 \fB--created-at-from\fP=""
-	Inclusive lower bound on the creation time, as an ISO 8601 date or timestamp. A date starts at midnight UTC. Invalid values return 422.
+	Return records created at or after this ISO 8601 date or timestamp. A date alone means midnight UTC. An invalid value returns 422 with 'invalid_date' in the error detail for this parameter.
 
 .PP
 \fB--created-at-to\fP=""
-	Inclusive upper bound on the creation time, as an ISO 8601 date or timestamp. A date includes that whole UTC day. Invalid values return 422.
+	Return records created at or before this ISO 8601 date or timestamp. A date alone includes that whole UTC day. An invalid value returns 422 with 'invalid_date' in the error detail for this parameter.
 
 .PP
 \fB--currency\fP=""
-	Currency as an ISO 4217 code.
+	Return fees in this currency, as a three-letter ISO 4217 code. The match ignores case.
 
 .PP
 \fB--event-transaction-id\fP=""
-	Event transaction id.
+	Return the fees created by the event with this 'transaction_id', for metered fees billed in advance on each event.
 
 .PP
 \fB--external-contract-id\fP=""
-	External contract id.
+	Return fees billed by the contract with this 'external_id'. The match is exact.
 
 .PP
 \fB--external-customer-id\fP=""
-	External customer id.
+	Return fees of the customer with this 'external_id', including a deleted customer. The match is exact.
 
 .PP
 \fB--failed-at-from\fP=""
-	Inclusive lower bound on failed at. A date starts at midnight UTC.
+	Return fees with a 'failed_at' at or after this time, as an ISO 8601 date or timestamp. A date starts at midnight UTC. An invalid value returns 422.
 
 .PP
 \fB--failed-at-to\fP=""
-	Inclusive upper bound on failed at. A date-only upper bound includes the whole UTC day.
+	Return fees with a 'failed_at' at or before this time, as an ISO 8601 date or timestamp. A date includes that whole UTC day. An invalid value returns 422.
 
 .PP
 \fB-h\fP, \fB--help\fP[=false]
@@ -65,43 +69,43 @@ Requires the product catalog to be enabled and fee read permission on the API ke
 
 .PP
 \fB--include-total-count\fP=""
-	Requests the total number of matching records. Supported only on the first page, without after or before. The count can be estimated; total_count_estimated is then present and true.
+	Set to 'true' on the first page to include 'meta.total_count' for the current filters. Omit both cursors. Above 10,000 matches or if counting times out, Lago sets 'meta.total_count_estimated' to 'true'. For activity logs, API logs, and security logs, Lago stops counting at 10,001 matches. For example, if 15,000 records match, 'meta.total_count' is '10001'.
 
 .PP
 \fB--lago-invoice-id\fP=""
-	Lago invoice id.
+	Return the fees of the invoice with this Lago ID. A value that is not a UUID returns 422.
 
 .PP
 \fB--limit\fP=""
-	Maximum number of records per page. Values outside the supported range return 400.
+	Maximum number of records to return on one page. Supply an integer from 1 to 100. If omitted, Lago returns up to 20 records. A value outside this range returns 400 with 'invalid_pagination_limit'.
 
 .PP
 \fB--payment-status\fP=""
-	Payment status.; one of: pending, succeeded, failed, refunded
+	Return fees with this payment status. Another value returns 422.; one of: pending, succeeded, failed, refunded
 
 .PP
 \fB--product-code\fP=""
-	Product code.
+	Return fees billing the product with this code, including a deleted product. The match is exact.
 
 .PP
 \fB--rate-card-code\fP=""
-	Rate card code.
+	Return fees priced by the rate card with this code, including a deleted rate card. The match is exact.
 
 .PP
 \fB--refunded-at-from\fP=""
-	Inclusive lower bound on refunded at. A date starts at midnight UTC.
+	Return fees with a 'refunded_at' at or after this time, as an ISO 8601 date or timestamp. A date starts at midnight UTC. An invalid value returns 422.
 
 .PP
 \fB--refunded-at-to\fP=""
-	Inclusive upper bound on refunded at. A date-only upper bound includes the whole UTC day.
+	Return fees with a 'refunded_at' at or before this time, as an ISO 8601 date or timestamp. A date includes that whole UTC day. An invalid value returns 422.
 
 .PP
 \fB--succeeded-at-from\fP=""
-	Inclusive lower bound on succeeded at. A date starts at midnight UTC.
+	Return fees with a 'succeeded_at' at or after this time, as an ISO 8601 date or timestamp. A date starts at midnight UTC. An invalid value returns 422.
 
 .PP
 \fB--succeeded-at-to\fP=""
-	Inclusive upper bound on succeeded at. A date-only upper bound includes the whole UTC day.
+	Return fees with a 'succeeded_at' at or before this time, as an ISO 8601 date or timestamp. A date includes that whole UTC day. An invalid value returns 422.
 
 .PP
 \fB--watch\fP[=false]

@@ -4,10 +4,11 @@ List credit notes
 
 ### Synopsis
 
-Returns a cursor-paginated list ordered by creation time, newest first. Use after or before to navigate. The page and per_page parameters are rejected.
-Lists finalized credit notes of the organization, including credit notes for legacy invoices. This list does not support created_at_from or created_at_to.
-Requires the product catalog to be enabled and credit_note read permission on the API key.
-Unknown values for credit_status, refund_status, reason and types[] are ignored rather than rejected. If no supported values remain for a filter, that filter is not applied.
+Lists the finalized credit notes of the organization, newest first by creation time, including credit notes of subscription invoices. Draft credit notes, which belong to draft invoices, are left out. Use `after` or `before` to page through results. The endpoint rejects `page` and `per_page`.
+
+Filters combine with AND. Unknown values of `credit_status`, `refund_status`, `reason` and `types[]` are ignored: when no known value is left, the filter does not apply. The list does not filter on `created_at_from` or `created_at_to`, and does not accept `expands[]`.
+
+Requires the product catalog to be enabled and `credit_note` read permission on the API key.
 
 ```
 lago v2 credit-notes list [flags]
@@ -22,27 +23,27 @@ lago v2 credit-notes list [flags]
 ### Options
 
 ```
-      --after string                   Opaque next_cursor from a previous response. Returns the next page. Cannot be combined with before or include_total_count=true. Keep the same filters when paging.
+      --after string                   Cursor from 'meta.next_cursor' of the previous response. Returns the page after it. Send the same filters as the previous request. Cannot be combined with 'before' or with 'include_total_count=true'.
       --all                            Fetch every page by following next_cursor
-      --amount-from string             Amount from.
-      --amount-to string               Amount to.
-      --before string                  Opaque prev_cursor from a previous response. Returns the previous page in the same list order. Cannot be combined with after or include_total_count=true. Keep the same filters when paging.
-      --billing-entity-codes string    Billing entity codes[].
-      --credit-status string           Credit status.; one of: available, consumed, voided
-      --currency string                Currency as an ISO 4217 code.
-      --external-customer-id string    External customer id.
+      --amount-from string             Return credit notes with a 'total_amount_cents' greater than or equal to this amount, in cents.
+      --amount-to string               Return credit notes with a 'total_amount_cents' lower than or equal to this amount, in cents.
+      --before string                  Cursor from 'meta.prev_cursor' of the previous response. Returns the page before it, in the same order. Send the same filters as the previous request. Cannot be combined with 'after' or with 'include_total_count=true'.
+      --billing-entity-codes string    Return credit notes of invoices issued by the billing entities with these codes. An unknown or archived code returns 404.
+      --credit-status string           Return credit notes with this credit status. An unknown value is ignored.; one of: available, consumed, voided
+      --currency string                Return credit notes in this currency, as an uppercase three-letter ISO 4217 code. The match is exact.
+      --external-customer-id string    Return credit notes of the customer with this 'external_id'. The match is exact.
   -h, --help                           help for list
-      --include-total-count string     Requests the total number of matching records. Supported only on the first page, without after or before. The count can be estimated; total_count_estimated is then present and true.
-      --invoice-number string          Invoice number.
-      --issuing-date-from string       Issuing date from.
-      --issuing-date-to string         Issuing date to.
-      --limit string                   Maximum number of records per page. Values outside the supported range return 400.
-      --purchase-order-number string   Purchase order number.
-      --reason string                  Reason.; one of: duplicated_charge, product_unsatisfactory, order_change, order_cancellation, fraudulent_charge, other
-      --refund-status string           Refund status.; one of: pending, succeeded, failed
-      --search-term string             Search term.
-      --self-billed string             Self billed.
-      --types string                   Types[].
+      --include-total-count string     Set to 'true' on the first page to include 'meta.total_count' for the current filters. Omit both cursors. Above 10,000 matches or if counting times out, Lago sets 'meta.total_count_estimated' to 'true'. For activity logs, API logs, and security logs, Lago stops counting at 10,001 matches. For example, if 15,000 records match, 'meta.total_count' is '10001'.
+      --invoice-number string          Return the credit notes of the invoice with this number. The match is exact.
+      --issuing-date-from string       Return credit notes issued on or after this date, as 'YYYY-MM-DD'. An invalid date returns 422.
+      --issuing-date-to string         Return credit notes issued on or before this date, as 'YYYY-MM-DD'. An invalid date returns 422.
+      --limit string                   Maximum number of records to return on one page. Supply an integer from 1 to 100. If omitted, Lago returns up to 20 records. A value outside this range returns 400 with 'invalid_pagination_limit'.
+      --purchase-order-number string   Return credit notes of invoices with this purchase order number. The match is exact and ignores case.
+      --reason string                  Return credit notes issued for this reason. An unknown value is ignored.; one of: duplicated_charge, product_unsatisfactory, order_change, order_cancellation, fraudulent_charge, other
+      --refund-status string           Return credit notes with this refund status. An unknown value is ignored.; one of: pending, succeeded, failed
+      --search-term string             Text to search for. Returns credit notes whose number or Lago ID contains it, or whose customer's name, first name, last name, external ID or email contains it. The match ignores case.
+      --self-billed string             'true' returns credit notes of self-billed invoices, issued for customers with the 'partner' account type. 'false' returns the others.
+      --types string                   Return credit notes with a positive amount of at least one of these kinds: 'credit' for 'credit_amount_cents', 'refund' for 'refund_amount_cents', 'offset' for 'offset_amount_cents'. Unknown values are ignored.
       --watch                          Poll and re-render when the response changes
       --watch-interval duration        Polling interval used with --watch (default 2s)
 ```

@@ -4,7 +4,7 @@ Create wallet alert(s)
 
 ### Synopsis
 
-This endpoint allows you to create new alerts for a wallet. Send a single alert object wrapped in `alert` key to create one alert, or an array of alert objects wrapped in `alerts` key to create multiple alerts atomically.
+This endpoint allows you to create new alerts for a wallet. Send a single alert object wrapped in `alert` key to create one alert, or an array of alert objects wrapped in `alerts` key to create multiple alerts atomically. A wallet accepts one alert per alert type, and a second one returns a `422` error with `alert_already_exists` on `base`. The code of the alert must be unique among the alerts of the wallet, and a code already taken returns a `422` error with `value_already_exist` on `code`.
 
 ```
 lago wallets create-customer-wallet-alert <external_customer_id> <wallet_code> [flags]

@@ -41,10 +41,10 @@ lago billing-entities update <code> [flags]
       --finalize-zero-amount-invoice string                                         Whether to finalize invoices with zero amount for this billing entity
   -h, --help                                                                        help for update
       --input string                                                                Complete JSON request body or @file.json
-      --invoice-custom-section-codes string                                         The codes of the invoice custom section that should be associated with this billing entity
+      --invoice-custom-section-codes string                                         The codes of the invoice custom sections to apply to this billing entity. The list replaces the current selection, so a section missing from it is removed and an empty array removes them all. A code that matches no invoice custom section of the organization is ignored, without an error.
       --legal-name string                                                           The legal name of the billing entity
       --legal-number string                                                         The legal registration number of the billing entity
-      --logo string                                                                 The base64 encoded logo image for the billing entity. Accepted formats are PNG, JPG and JPEG, up to 800 kB. Sending "null" removes the current logo.
+      --logo string                                                                 The base64 encoded logo image for the billing entity. Accepted formats are PNG, JPG and JPEG, up to 800 kB. Sending 'null' removes the current logo.
       --name string                                                                 The name of the billing entity
       --net-payment-term string                                                     **Deprecated.** Use 'payment_term' instead. The net payment term (in days) for this billing entity. When 'payment_term' is sent in the same request, even as 'null', 'payment_term' wins and this field is ignored; see 'payment_term' for the full rules. It must be between 0 and 365 days. Send 'null' to remove the billing entity's term.
       --payment-term string                                                         The structured payment term of the billing entity. It applies to every customer and subscription of the billing entity that has no term of its own. Send 'null' to remove it.
