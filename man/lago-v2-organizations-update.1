@@ -10,13 +10,15 @@ lago-v2-organizations-update - Update the organization
 
 
 .SH DESCRIPTION
-Updates email and slug. Omitted fields are unchanged. Name and events_store are read-only.
-Requires the product catalog to be enabled and organization write permission on the API key.
+Updates the \fBemail\fR and \fBslug\fR of the organization that owns the API key. Omitted fields keep their value. \fBname\fR and \fBevents_store\fR cannot change through the API. Changing \fBemail\fR also changes the email of the default billing entity.
+
+.PP
+Requires the product catalog to be enabled and \fBorganization\fR write permission on the API key.
 
 
 .SH OPTIONS
 \fB--email\fP=""
-	Organization email.
+	Contact email address of the organization. Lago also sets it as the email of the default billing entity. 'null' clears both. An invalid address returns a 422 error.
 
 .PP
 \fB-h\fP, \fB--help\fP[=false]
@@ -28,7 +30,7 @@ Requires the product catalog to be enabled and organization write permission on 
 
 .PP
 \fB--slug\fP=""
-	Organization slug.
+	Identifier of the organization in Lago URLs, such as the dashboard links of its invoices. Lago trims it and stores it in lowercase. It has 3 to 40 lowercase letters, digits and hyphens, starts and ends with a letter or a digit, and is unique across Lago. Some words, such as 'api' or 'settings', are reserved. An invalid, reserved or taken slug returns a 422 error.
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS

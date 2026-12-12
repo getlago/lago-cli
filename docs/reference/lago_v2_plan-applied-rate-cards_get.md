@@ -4,8 +4,9 @@ Retrieve applied rate card
 
 ### Synopsis
 
-Returns the record without nested relationships unless a supported expansion is requested.
-Requires the product catalog to be enabled and plan_rate_card read permission on the API key.
+Retrieves a rate card attached to a catalog plan, by the code of the rate card.
+
+Requires the product catalog to be enabled and `plan_rate_card` read permission on the API key.
 
 ```
 lago v2 plan-applied-rate-cards get <plan_code> <code> [flags]

@@ -4,8 +4,9 @@ Retrieve product category
 
 ### Synopsis
 
-Returns the record without nested relationships unless a supported expansion is requested.
-Requires the product catalog to be enabled and product_category read permission on the API key.
+Retrieves a product category by its code. A deleted category returns 404.
+
+Requires the product catalog to be enabled and `product_category` read permission on the API key.
 
 ```
 lago v2 product-categories get <code> [flags]

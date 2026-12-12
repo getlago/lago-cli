@@ -4,8 +4,9 @@ Update the organization
 
 ### Synopsis
 
-Updates email and slug. Omitted fields are unchanged. Name and events_store are read-only.
-Requires the product catalog to be enabled and organization write permission on the API key.
+Updates the `email` and `slug` of the organization that owns the API key. Omitted fields keep their value. `name` and `events_store` cannot change through the API. Changing `email` also changes the email of the default billing entity.
+
+Requires the product catalog to be enabled and `organization` write permission on the API key.
 
 ```
 lago v2 organizations update [flags]
@@ -21,10 +22,10 @@ lago v2 organizations update [flags]
 ### Options
 
 ```
-      --email string   Organization email.
+      --email string   Contact email address of the organization. Lago also sets it as the email of the default billing entity. 'null' clears both. An invalid address returns a 422 error.
   -h, --help           help for update
       --input string   Complete JSON request body or @file.json
-      --slug string    Organization slug.
+      --slug string    Identifier of the organization in Lago URLs, such as the dashboard links of its invoices. Lago trims it and stores it in lowercase. It has 3 to 40 lowercase letters, digits and hyphens, starts and ends with a letter or a digit, and is unique across Lago. Some words, such as 'api' or 'settings', are reserved. An invalid, reserved or taken slug returns a 422 error.
 ```
 
 ### Options inherited from parent commands

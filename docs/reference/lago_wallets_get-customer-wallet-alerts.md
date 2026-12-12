@@ -4,7 +4,7 @@ List wallet alerts
 
 ### Synopsis
 
-This endpoint enables the retrieval of all alerts for a wallet.
+This endpoint enables the retrieval of all alerts for a wallet. Alerts are returned from the most recent to the oldest. The endpoint takes no sort parameter.
 
 ```
 lago wallets get-customer-wallet-alerts <external_customer_id> <wallet_code> [flags]

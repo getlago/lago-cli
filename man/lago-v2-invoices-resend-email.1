@@ -10,17 +10,22 @@ lago-v2-invoices-resend-email - Resend an invoice email
 
 
 .SH DESCRIPTION
-Queues an email for a finalized invoice. Requires a premium license, valid recipients and billing entity email configuration.
-Requires the product catalog to be enabled and invoice write permission on the API key.
+Sends the invoice email again, to the customer or to the recipients in the body. Lago sends it in the background and answers 200 with an empty body.
+
+.PP
+Requires a premium license, otherwise Lago returns 403 \fBpremium_license_required\fR\&. The invoice must be finalized, otherwise Lago returns 422 \fBinvoice_not_finalized\fR\&. Lago also returns 422 when the billing entity has no email or sender address, when the invoice has a zero fees amount, when no recipient is left, or when an address is not valid.
+
+.PP
+Requires the product catalog to be enabled and \fBinvoice\fR write permission on the API key.
 
 
 .SH OPTIONS
 \fB--bcc\fP=""
-	Additional recipients.
+	Email addresses to copy on the email without showing them to the other recipients.
 
 .PP
 \fB--cc\fP=""
-	Additional recipients.
+	Email addresses to copy on the email. Every recipient can see them.
 
 .PP
 \fB-h\fP, \fB--help\fP[=false]
@@ -32,7 +37,7 @@ Requires the product catalog to be enabled and invoice write permission on the A
 
 .PP
 \fB--to\fP=""
-	Recipients. When omitted or empty, the customer email is used.
+	Email addresses to send the document to. When omitted or empty, Lago sends it to the customer's email address.
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS

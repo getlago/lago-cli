@@ -10,9 +10,10 @@ lago-v2-rate-card-rates-list - List rate card rates
 
 
 .SH DESCRIPTION
-Returns the complete list without cursor metadata.
-Rates are ordered by effective_from, newest first. Offset pagination parameters are rejected.
-Requires the product catalog to be enabled and rate_card read permission on the API key.
+Lists all the rates of the card in one response, latest \fBeffective_from\fR first. Deleted rates are not listed. The list has no pagination: the \fBlimit\fR, \fBafter\fR, \fBbefore\fR, \fBinclude_total_count\fR, \fBpage\fR and \fBper_page\fR parameters are rejected with 400.
+
+.PP
+Requires the product catalog to be enabled and \fBrate_card\fR read permission on the API key.
 
 
 .SH OPTIONS

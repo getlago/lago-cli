@@ -4,8 +4,9 @@ Delete filter
 
 ### Synopsis
 
-Soft-deletes the filter, its values, its scoped rate cards and their rates. Deletion is rejected while the product is used by a plan or contract.
-Requires the product catalog to be enabled and product write permission on the API key.
+Deletes the filter with its values, the rate cards scoped to it and their rates, and the contract alerts on the filter. While a rate card of the product is applied to a plan or a contract, deletion returns 422. Lago sends the `product_filter.deleted` webhook.
+
+Requires the product catalog to be enabled and `product` write permission on the API key.
 
 ```
 lago v2 product-filters delete <product_code> <code> [flags]

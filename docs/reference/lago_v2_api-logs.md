@@ -29,5 +29,5 @@ Manage Lago api logs
 ### SEE ALSO
 
 * [lago v2](lago_v2)	 - Lago API v2 (beta): product catalog, contracts and v2 resources
-* [lago v2 api-logs get](lago_v2_api-logs_get)	 - Retrieve api log
-* [lago v2 api-logs list](lago_v2_api-logs_list)	 - List api logs
+* [lago v2 api-logs get](lago_v2_api-logs_get)	 - Retrieve API log
+* [lago v2 api-logs list](lago_v2_api-logs_list)	 - List API logs

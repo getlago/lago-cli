@@ -4,8 +4,11 @@ Void a credit note
 
 ### Synopsis
 
-Voids an eligible credit note.
-Requires the product catalog to be enabled and credit_note write permission on the API key.
+Voids the remaining credit of a credit note: `balance_amount_cents` drops to `0` and `credit_status` becomes `voided`, so the credit no longer reduces invoices. Refunds and offsets already made are not changed.
+
+A credit note without remaining credit, or already voided, returns 422 `no_voidable_amount`. A draft credit note returns 404.
+
+Requires the product catalog to be enabled and `credit_note` write permission on the API key.
 
 ```
 lago v2 credit-notes void <lago_id> [flags]

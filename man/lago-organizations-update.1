@@ -31,7 +31,7 @@ This endpoint is used to update your own organization's settings. The same paylo
 
 .PP
 \fB--billing-configuration-invoice-grace-period\fP=""
-	The grace period, expressed in days, for finalizing the invoice. This period refers to the additional time granted to your customers beyond the invoice due date to adjust usage and line items. Can be overwritten by the customer's grace period. This is a premium feature, the value is ignored without a premium license.
+	The grace period, expressed in days, for finalizing the invoice. This period refers to the additional time granted to your customers beyond the invoice due date to adjust usage and line items. It cannot be negative. Can be overwritten by the customer's grace period. This is a premium feature, the value is ignored without a premium license.
 
 .PP
 \fB--city\fP=""

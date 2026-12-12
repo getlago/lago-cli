@@ -5,6 +5,7 @@ List all customer's credit notes
 ### Synopsis
 
 This endpoint lists all existing credit notes for a customer.
+Credit notes are returned from the most recent to the oldest. The endpoint takes no sort parameter.
 
 ```
 lago customers credit-notes <external_customer_id> [flags]

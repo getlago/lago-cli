@@ -4,10 +4,13 @@ Publish contract
 
 ### Synopsis
 
-Publishes a draft contract so billing can start; it is the only way out of draft. A draft whose start is ahead becomes pending and starts on its start date. A draft whose start has passed becomes active now: the first period that is due is billed at once, and each further period elapsed since the start is billed on a following hourly run. Usage billed in advance and received while the contract was a draft is not billed.
-Publishing a pending or active contract again publishes nothing; a pending contract whose start has passed is activated. Sends the contract.published webhook, then contract.started when the contract becomes active.
-Errors (422): cannot_publish on contract for a terminated or canceled contract; already_ended on ended_at; customer_deleted on customer; active_contract_exists or value_already_exists on external_id when another active or pending contract uses the external id; value_is_mandatory on contract_code when several contracts share the external id and none is given, or value_is_invalid when it is blank; concurrency_conflict on base when another operation holds the customer's billing schedule, which a retry resolves.
-Requires Lago v1.58.0 or later, the product catalog to be enabled and contract write permission on the API key.
+Publishes a draft contract so that it can bill. A draft whose start is in the future becomes `pending`, and Lago activates it when the start arrives. A draft whose start has passed becomes `active` at once, and Lago bills the periods elapsed since the start, which can produce several invoices. Rate cards that bill usage in advance do not bill the usage events received while the contract was a draft.
+
+Lago sends `contract.published`, then `contract.started` when the contract becomes active. Publishing a `pending` or `active` contract again changes nothing and sends nothing, except that a pending contract whose start has passed is activated. A retry is therefore safe.
+
+The request returns 422 when the contract is canceled or terminated (`cannot_publish`), has no `started_at` (`value_is_mandatory`), has an `ended_at` in the past (`already_ended`), belongs to a deleted customer (`customer_deleted`), or shares its `external_id` with a pending or active contract (`active_contract_exists` or `value_already_exists`). A `concurrency_conflict` error means that another operation holds the contract: retry once it ends.
+
+Requires Lago v1.58.0 or later, the product catalog to be enabled and `contract` write permission on the API key.
 
 ```
 lago v2 contracts publish <external_id> [flags]
@@ -23,8 +26,8 @@ lago v2 contracts publish <external_id> [flags]
 ### Options
 
 ```
-      --contract-code string   Code of the contract to publish. Required when several contracts, canceled and terminated ones included, share the external id, as when a canceled draft is replaced by a new one.
-      --expands string         Relationships to include in this response. Only one expansion level is supported.
+      --contract-code string   Code of the contract to use when several contracts share the external ID, counting contracts of every status. Required in that case, and optional otherwise. Without it, an ambiguous external ID returns a 422 'value_is_mandatory' error on 'contract_code'. A blank value returns a 422 'value_is_invalid' error.
+      --expands string         Related records to include in the response. Repeat 'expands[]' to request several. Only the listed names are supported, one level deep. Any other name returns a 400 error.
   -h, --help                   help for publish
 ```
 

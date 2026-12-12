@@ -4,8 +4,11 @@ Retrieve invoice
 
 ### Synopsis
 
-Returns a product-catalog invoice. Legacy-only invoices return 404. Expanding more than 1000 fees returns 400 expansion_too_large.
-Requires the product catalog to be enabled and invoice read permission on the API key.
+Retrieves an invoice of the product catalog by its Lago ID. Use `expands[]` to include its fees, taxes, customer, contracts, custom sections or errors.
+
+`expands[]=fees` on an invoice with more than 1,000 fees returns 400 `expansion_too_large`. Page through its fees with `GET /fees?lago_invoice_id={lago_id}` instead.
+
+Requires the product catalog to be enabled and `invoice` read permission on the API key.
 
 ```
 lago v2 invoices get <lago_id> [flags]
@@ -20,7 +23,7 @@ lago v2 invoices get <lago_id> [flags]
 ### Options
 
 ```
-      --expands string            Relationships to include in this response. Only one expansion level is supported.
+      --expands string            Related records to include in the invoice, one level deep. Repeat the parameter for each one, as in 'expands[]=fees&expands[]=customer'. Another name returns 400 'invalid_expand'.
   -h, --help                      help for get
       --watch                     Poll and re-render when the response changes
       --watch-interval duration   Polling interval used with --watch (default 2s)

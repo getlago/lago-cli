@@ -4,7 +4,9 @@ Create a billing entity
 
 ### Synopsis
 
-This endpoint is used to create a new billing entity
+This endpoint is used to create a new billing entity.
+
+The number of active billing entities an organization may hold is capped. Without the multi-entity add-on the cap is one, so an organization that already has a billing entity gets a `403` answer here. The add-on raises the cap to two, and its enterprise version removes it.
 
 ```
 lago billing-entities create [flags]

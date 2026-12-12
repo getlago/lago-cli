@@ -4,9 +4,11 @@ List security logs
 
 ### Synopsis
 
-Returns a cursor-paginated list ordered by log time, newest first. Use after or before to navigate. The page and per_page parameters are rejected.
-Requires a premium license and available log storage. Security logs must also be enabled for the organization. Results are ordered by logged_at and log_id, both descending, within the fixed 90-day retention period.
-Requires the product catalog to be enabled and security_log read permission on the API key.
+Lists security events of the organization, such as API key changes, member changes and logins from new devices, newest first by `logged_at`, then by `log_id`. Use `after` or `before` to navigate. The `page` and `per_page` parameters are rejected. Only entries from the last 90 days are returned.
+
+Without a premium license, Lago returns 403 `feature_unavailable`. With a premium license, Lago returns 403 `forbidden` if security logs are disabled for the organization, or 403 `feature_unavailable` if they are enabled but unavailable on the instance.
+
+Requires the product catalog to be enabled and `security_log` read permission on the API key.
 
 ```
 lago v2 security-logs list [flags]
@@ -21,18 +23,18 @@ lago v2 security-logs list [flags]
 ### Options
 
 ```
-      --after string                 Opaque next_cursor from a previous response. Returns the next page. Cannot be combined with before or include_total_count=true. Keep the same filters when paging.
+      --after string                 Cursor from 'meta.next_cursor' of the previous response. Returns the page after it. Send the same filters as the previous request. Cannot be combined with 'before' or with 'include_total_count=true'.
       --all                          Fetch every page by following next_cursor
-      --api-key-ids string           Api key ids[].
-      --before string                Opaque prev_cursor from a previous response. Returns the previous page in the same list order. Cannot be combined with after or include_total_count=true. Keep the same filters when paging.
-      --from-date string             Inclusive lower bound as an ISO 8601 date or timestamp. A date is interpreted as midnight UTC.
+      --api-key-ids string           Return entries about actions made with any of these API keys.
+      --before string                Cursor from 'meta.prev_cursor' of the previous response. Returns the page before it, in the same order. Send the same filters as the previous request. Cannot be combined with 'after' or with 'include_total_count=true'.
+      --from-date string             Return entries logged at or after this ISO 8601 date or timestamp. A date alone means midnight UTC.
   -h, --help                         help for list
-      --include-total-count string   Requests the total number of matching records. Supported only on the first page, without after or before. The count can be estimated; total_count_estimated is then present and true.
-      --limit string                 Maximum number of records per page. Values outside the supported range return 400.
-      --log-events string            Log events[].
-      --log-types string             Log types[].
-      --to-date string               Inclusive upper bound as an ISO 8601 date or timestamp. A date is interpreted as midnight UTC. Required; a request without it returns 422.
-      --user-ids string              User ids[].
+      --include-total-count string   Set to 'true' on the first page to include 'meta.total_count' for the current filters. Omit both cursors. Above 10,000 matches or if counting times out, Lago sets 'meta.total_count_estimated' to 'true'. For activity logs, API logs, and security logs, Lago stops counting at 10,001 matches. For example, if 15,000 records match, 'meta.total_count' is '10001'.
+      --limit string                 Maximum number of records to return on one page. Supply an integer from 1 to 100. If omitted, Lago returns up to 20 records. A value outside this range returns 400 with 'invalid_pagination_limit'.
+      --log-events string            Return entries whose 'log_event' matches any of these values.
+      --log-types string             Return entries whose 'log_type' matches any of these values.
+      --to-date string               Return entries logged at or before this ISO 8601 date or timestamp. A date alone means midnight UTC at the start of that day, so later entries of that day are excluded. A request without it returns 422.
+      --user-ids string              Return entries about actions of the organization members with any of these user IDs.
       --watch                        Poll and re-render when the response changes
       --watch-interval duration      Polling interval used with --watch (default 2s)
 ```

@@ -4,8 +4,11 @@ Delete applied rate card
 
 ### Synopsis
 
-Removes the rate card from an editable plan.
-Requires the product catalog to be enabled and plan_rate_card write permission on the API key.
+Removes a rate card from a catalog plan, with its phases and their rate overrides. The rate card itself stays in the catalog. Lago sends a `plan_rate_card.deleted` webhook and returns the removed card with its `deleted_at`.
+
+Returns a 422 `plan_locked` error while the plan has a contract that is not canceled.
+
+Requires the product catalog to be enabled and `plan_rate_card` write permission on the API key.
 
 ```
 lago v2 plan-applied-rate-cards delete <plan_code> <code> [flags]

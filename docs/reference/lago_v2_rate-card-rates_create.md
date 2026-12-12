@@ -4,8 +4,9 @@ Create rate
 
 ### Synopsis
 
-Adds a rate after the currently active rate, with a unique effective timestamp. Amount and range fields must match rate_model.
-Requires the product catalog to be enabled and rate_card write permission on the API key.
+Adds a rate to the card. Only the first rate can start in the past, and only if no non-canceled contract uses the card directly or through its plan. For this first rate, omitting `effective_from` sets it to January 1, 1970 UTC. Otherwise supply a unique start date of today or later, after any active rate. You can insert a rate before a scheduled rate. Lago updates billing schedules in the background and sends the `rate_card_rate.created` webhook.
+
+Requires the product catalog to be enabled and `rate_card` write permission on the API key.
 
 ```
 lago v2 rate-card-rates create <rate_card_code> [flags]
@@ -21,16 +22,16 @@ lago v2 rate-card-rates create <rate_card_code> [flags]
 ### Options
 
 ```
-      --applied-pricing-unit-conversion-rate string   Conversion rate for the applied pricing unit. Required when the card uses a pricing unit. Sent as a decimal string.
-      --billing-interval-count string                 Number of billing interval units. Defaults to 1 on creation.
-      --billing-interval-unit string                  Unit of the billing interval.; one of: day, week, month, year
-      --code string                                   Code unique within the rate card.
-      --effective-from string                         Effective timestamp. It cannot be before today in the organization timezone, must be unique on the card, and must be after the active rate. Arrears rates start at the beginning of the day.
+      --applied-pricing-unit-conversion-rate string   Value in the card currency of one pricing unit, sent as a decimal string. Required when the card has an 'applied_pricing_unit_code'.
+      --billing-interval-count string                 Number of 'billing_interval_unit' units in one billing period of the rate, at least 1. For example, 3 with 'month' bills every quarter. Defaults to 1 on creation.
+      --billing-interval-unit string                  Unit of the billing period of the rate. Combine it with 'billing_interval_count'. Required on creation.; one of: day, week, month, year
+      --code string                                   Unique code of the rate within its rate card. The rate endpoints refer to the rate by this code. Letters, digits, '_', '-' and '.' are allowed. Required on creation. On update, it cannot change once the card is applied to a plan or a contract.
+      --effective-from string                         Date or timestamp when the rate starts. For the first rate, if no non-canceled contract uses the card directly or through its plan, the earliest start is January 1, 1970 UTC. Omitting the value or sending null or an empty string sets it to that date. Otherwise, supply a start of today or later in the organization’s timezone, after any active rate. Each start must be unique on the card. For arrears billing, Lago uses the start of the day.
   -h, --help                                          help for create
       --input string                                  Complete JSON request body or @file.json
-      --min-amount-cents string                       Minimum charge in cents. Allowed only for arrears billing. Defaults to 0 on creation.
-      --rate-model string                             Pricing model. Fixed products support standard, graduated and volume. Volume cannot be billed in advance; dynamic requires a sum metric. Proration and aggregation can impose further restrictions.; one of: standard, graduated, package, percentage, volume, graduated_percentage, custom, dynamic
-      --rate-properties string                        Pricing configuration for the selected rate model. Standard requires amount; package also requires package_size. Graduated, volume and graduated_percentage models use their matching ranges array. Custom properties remain model-specific.
+      --min-amount-cents string                       Minimum amount, in cents, that the rate bills per billing period. When the fees fall short, Lago bills the difference. A positive value requires 'arrears' billing. Defaults to 0 on creation.
+      --rate-model string                             Pricing model of the rate, configured by 'rate_properties'. 'standard' prices each unit, 'package' prices groups of units, 'graduated' prices each tier of units at its own price, 'volume' prices all units at the price of the tier the total falls in, 'percentage' and 'graduated_percentage' bill a percentage of the amount, 'custom' bills the result of a custom aggregation, and 'dynamic' bills the amount sent on each event. A 'fixed' product accepts 'standard', 'graduated' and 'volume' only. 'volume' is refused with 'advance' billing, and 'dynamic' needs a 'sum_agg' metric. With proration, only 'standard' is allowed in 'advance', and 'standard', 'graduated' or 'volume' in 'arrears'.; one of: standard, graduated, package, percentage, volume, graduated_percentage, custom, dynamic
+      --rate-properties string                        Price settings of the rate, read according to 'rate_model'. 'standard' needs 'amount'. 'package' needs 'amount', 'package_size' and 'free_units'. 'percentage' needs 'rate' and accepts the other percentage fields. 'graduated', 'volume' and 'graduated_percentage' need their matching list of tiers. 'custom' and 'dynamic' need no field. Each tier list gives upper bounds only, and Lago derives the lower bounds. Sending 'pricing_group_keys' on a rate returns 422 with 'not_allowed_on_rate' on that field.
 ```
 
 ### Options inherited from parent commands

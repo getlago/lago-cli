@@ -4,8 +4,9 @@ Create product
 
 ### Synopsis
 
-Creates a fixed or metered product. Metered products require billable_metric_code; fixed products reject it.
-Requires the product catalog to be enabled and product write permission on the API key.
+Creates a product. A `metered` product needs `billable_metric_code`, and a `fixed` product must not send one. An unknown `billable_metric_code` or `product_category_code` returns 404. Lago sends the `product.created` webhook.
+
+Requires the product catalog to be enabled and `product` write permission on the API key.
 
 ```
 lago v2 products create [flags]
@@ -21,15 +22,15 @@ lago v2 products create [flags]
 ### Options
 
 ```
-      --billable-metric-code string    Billable metric code. Required for metered products and not allowed for fixed products.
-      --code string                    Unique code within the organization.
-      --description string             Internal description.
+      --billable-metric-code string    Code of the billable metric that measures the usage of the product. Required when 'product_type' is 'metered' and rejected when it is 'fixed'. An unknown code returns 404. It cannot change after creation.
+      --code string                    Unique code of the product in the organization. Rate cards and the product endpoints refer to the product by this code. Letters, digits, '_', '-' and '.' are allowed.
+      --description string             Free-text description of the product.
   -h, --help                           help for create
       --input string                   Complete JSON request body or @file.json
-      --invoice-display-name string    Name used on invoices. Defaults to the name when blank.
-      --name string                    Name shown in the catalog.
-      --product-category-code string   Category code. Omit or clear it to leave the product uncategorized.
-      --product-type string            Type of product. Metered products require a billable metric; fixed products must not reference one.; one of: metered, fixed
+      --invoice-display-name string    Name of the product on invoices. Lago uses 'name' when it is blank or 'null'.
+      --name string                    Name of the product, shown in the Lago app. Invoices use it when 'invoice_display_name' is blank.
+      --product-category-code string   Code of the category the product belongs to. Omit it, or send 'null' or an empty string, to leave the product uncategorized. An unknown code returns 404.
+      --product-type string            How the product is billed. A 'metered' product prices the usage that its billable metric measures. A 'fixed' product has no billable metric and bills one fee per billing period. It cannot change after creation.; one of: metered, fixed
 ```
 
 ### Options inherited from parent commands

@@ -10,13 +10,15 @@ lago-v2-webhook-endpoints-get - Retrieve webhook endpoint
 
 
 .SH DESCRIPTION
-Returns the record without nested relationships unless a supported expansion is requested.
-Requires the product catalog to be enabled and webhook_endpoint read permission on the API key. Requesting expands[]=signing_keys also requires webhook_endpoint write permission and returns 403 without it.
+Retrieves the webhook endpoint with its URL, event subscriptions and signature algorithm. Request \fBexpands[]=signing_keys\fR to include the keys that verify its deliveries.
+
+.PP
+Requires the product catalog to be enabled and \fBwebhook_endpoint\fR read permission on the API key. Requesting \fBexpands[]=signing_keys\fR also requires \fBwebhook_endpoint\fR write permission and returns 403 without it.
 
 
 .SH OPTIONS
 \fB--expands\fP=""
-	Relationships to include in this response. Only one expansion level is supported.
+	Related records to include in the response. 'signing_keys' adds the secrets that verify the endpoint's deliveries.
 
 .PP
 \fB-h\fP, \fB--help\fP[=false]

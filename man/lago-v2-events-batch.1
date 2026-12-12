@@ -10,13 +10,21 @@ lago-v2-events-batch - Ingest a batch of events
 
 
 .SH DESCRIPTION
-Accepts product-catalog events. external_subscription_id is not supported and returns 422. For ClickHouse organizations, the product event pipeline must be configured, and success acknowledges ingestion rather than completed enrichment. Newly accepted events may not appear in the list immediately.
-Requires the product catalog to be enabled and event write permission on the API key.
+Sends several usage events in one request, 100 at most by default. Lago checks every event first. When one is invalid, the request returns 422, with the errors of each failing event under its position in the list. Give each event a unique \fBtransaction_id\fR so that Lago can detect duplicates. The \fBexternal_subscription_id\fR field is not supported and returns 422.
+
+.PP
+Lago processes events asynchronously. A 200 response means Lago accepted the batch. Usage totals can update after the response. A matching billable metric and contract pricing determine whether an event contributes to a charge.
+
+.PP
+If Lago returns 403 \fBendpoint_not_available\fR on a self-hosted instance, check \fBorganization.events_store\fR in \fBGET /organizations\fR\&. When the value is \fBclickhouse\fR, configure Kafka for product events.
+
+.PP
+Requires the product catalog to be enabled and \fBevent\fR write permission on the API key.
 
 
 .SH OPTIONS
 \fB--events\fP=""
-	Events to ingest. The default maximum is 100; deployments can configure a different maximum.
+	Events to send, at least one. The maximum is 100 by default. Self-hosted instances can set a different maximum. A longer list returns 422 'too_many_events'.
 
 .PP
 \fB-h\fP, \fB--help\fP[=false]

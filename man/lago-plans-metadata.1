@@ -12,6 +12,7 @@ lago-plans-metadata - Replace plan metadata
 .SH DESCRIPTION
 This endpoint replaces all existing metadata on a plan with the provided key-value pairs.
 Any existing metadata keys not included in the request will be removed.
+Leaving \fBmetadata\fR out of the body changes nothing, use the delete endpoint to remove every key.
 
 
 .SH OPTIONS

@@ -4,9 +4,9 @@ Update product
 
 ### Synopsis
 
-PUT and PATCH both accept partial updates. Omitted fields are unchanged.
-Product type and billable metric cannot be changed through this endpoint. A blank product_category_code detaches the category.
-Requires the product catalog to be enabled and product write permission on the API key.
+Updates the fields sent and keeps the others. `product_type` and `billable_metric_code` cannot change. A `null` or empty `product_category_code` removes the category. Once a rate card of the product is applied to a plan or a contract, a new `code` or `product_category_code` returns 422. Lago sends the `product.updated` webhook.
+
+Requires the product catalog to be enabled and `product` write permission on the API key.
 
 ```
 lago v2 products patch <code> [flags]
@@ -22,13 +22,13 @@ lago v2 products patch <code> [flags]
 ### Options
 
 ```
-      --code string                    Unique code within the organization.
-      --description string             Internal description.
+      --code string                    New unique code of the product in the organization. Letters, digits, '_', '-' and '.' are allowed. It cannot change once a rate card of the product is applied to a plan or a contract.
+      --description string             Free-text description of the product. Send 'null' to remove it.
   -h, --help                           help for patch
       --input string                   Complete JSON request body or @file.json
-      --invoice-display-name string    Name used on invoices. Defaults to the name when blank.
-      --name string                    Name shown in the catalog.
-      --product-category-code string   Category code. Null or an empty string removes the category.
+      --invoice-display-name string    Name of the product on invoices. Lago uses 'name' when it is blank or 'null'.
+      --name string                    Name of the product, shown in the Lago app. Invoices use it when 'invoice_display_name' is blank.
+      --product-category-code string   Code of the category to move the product to. 'null' or an empty string removes the category. An unknown code returns 404. It cannot change once a rate card of the product is applied to a plan or a contract.
 ```
 
 ### Options inherited from parent commands

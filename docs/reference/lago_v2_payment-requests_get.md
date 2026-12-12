@@ -4,8 +4,9 @@ Retrieve payment request
 
 ### Synopsis
 
-Returns the record without nested relationships unless a supported expansion is requested.
-Requires the product catalog to be enabled and payment_request read permission on the API key.
+Retrieves a payment request by its Lago ID, with its collection status and the invoices it covers. No expansions are supported.
+
+Requires the product catalog to be enabled and `payment_request` read permission on the API key.
 
 ```
 lago v2 payment-requests get <lago_id> [flags]

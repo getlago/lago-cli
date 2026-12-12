@@ -4,9 +4,11 @@ Update billing entity
 
 ### Synopsis
 
-PUT and PATCH both accept partial updates. Omitted fields are unchanged.
-The code cannot be changed. Billing configuration fields are top-level fields. Empty tax_codes or invoice_custom_section_codes arrays remove the corresponding assignments.
-Requires the product catalog to be enabled and billing_entity write permission on the API key.
+Updates the billing entity. Send only the fields to change: omitted fields keep their value. Lago ignores `code`, which cannot change. `tax_codes` and `invoice_custom_section_codes` replace the assigned list when sent, and an empty array removes every assignment. An unknown tax or invoice custom section code returns a 404 error.
+
+Changing `invoice_grace_period` or the periodic invoice issuing date settings also moves the dates of the draft invoices of this billing entity, in a background job. Without a premium license, Lago ignores `timezone`, `email_settings` and `invoice_grace_period`. Expansions are not supported on this operation.
+
+Requires the product catalog to be enabled and `billing_entity` write permission on the API key.
 
 ```
 lago v2 billing-entities patch <code> [flags]
@@ -22,37 +24,37 @@ lago v2 billing-entities patch <code> [flags]
 ### Options
 
 ```
-      --address-line1 string                              Address line1.
-      --address-line2 string                              Address line2.
-      --city string                                       City.
-      --code string                                       Unique code among active billing entities.
-      --country string                                    Country.
-      --default-currency string                           Default currency.
-      --document-locale string                            Document locale.
-      --document-number-prefix string                     Document number prefix.
-      --document-numbering string                         Document numbering scope.; one of: per_customer, per_billing_entity
-      --einvoicing string                                 Einvoicing.
-      --email string                                      Email.
-      --email-settings string                             Enabled email notification types.
-      --eu-tax-management string                          Eu tax management.
-      --finalize-zero-amount-invoice string               Finalize zero amount invoice.
+      --address-line1 string                              First line of the billing entity's address, shown on its invoices.
+      --address-line2 string                              Second line of the billing entity's address, shown on its invoices.
+      --city string                                       City of the billing entity's address, shown on its invoices.
+      --code string                                       Code of the billing entity, unique among active billing entities. Required on creation. Lago ignores it on update, as the code cannot change.
+      --country string                                    Country of the billing entity's address, as a two-letter ISO 3166-1 code. Lago stores it in uppercase. An unknown code returns a 422 error.
+      --default-currency string                           Default currency of the billing entity, as a three-letter ISO 4217 code. Defaults to 'USD'. An unsupported code returns a 422 error.
+      --document-locale string                            Language of the billing documents and emails, for customers without a language of their own: 'en', 'fr', 'de', 'es', 'it', 'nb', 'sv', 'pt-BR' or 'zh-TW'. Defaults to 'en'. Another value returns a 422 error.
+      --document-number-prefix string                     Prefix of the document numbers of the billing entity, 1 to 10 characters. Lago stores it in uppercase. When it is not sent on creation, Lago builds it from the first letters of the name and the end of the Lago ID.
+      --document-numbering string                         How Lago numbers invoices: 'per_customer' for one sequence per customer, or 'per_billing_entity' for one sequence for the billing entity, with the year and month. Defaults to 'per_customer'.; one of: per_customer, per_billing_entity
+      --einvoicing string                                 Set to 'true' to issue electronic invoices in XML along with the PDF. Needs 'country' set to 'FR' or 'DE', and is refused in a sandbox organization, with a 422 error. Defaults to 'false'.
+      --email string                                      Email address of the billing entity, shown on its invoices and used as the reply-to address of its billing emails. Lago sends no billing email to customers without it. An invalid address returns a 422 error.
+      --email-settings string                             Billing events for which Lago emails the document to the customer. The list replaces the current one. An unsupported value returns a 422 error. Requires a premium license: Lago ignores it without one.
+      --eu-tax-management string                          Set to 'true' to let Lago assign EU VAT taxes to the billing entity's customers, based on their country and tax identification number. Enabling it creates the EU VAT taxes in the organization. A billing entity outside the EU returns a 422 'billing_entity_must_be_in_eu' error.
+      --finalize-zero-amount-invoice string               Whether Lago finalizes an invoice whose fees total zero, for customers whose own setting is 'inherit'. When 'false', Lago closes the invoice without finalizing it. Defaults to 'true'.
   -h, --help                                              help for patch
       --input string                                      Complete JSON request body or @file.json
-      --invoice-custom-section-codes string               Invoice custom section codes to assign. An empty array removes the assignments.
-      --invoice-footer string                             Invoice footer.
-      --invoice-grace-period string                       Invoice grace period.
-      --legal-name string                                 Legal name.
-      --legal-number string                               Legal number.
-      --logo string                                       PNG or JPEG logo encoded as a base64 data URL.
-      --name string                                       Name.
-      --periodic-invoice-issuing-date-adjustment string   Adjustment applied to periodic invoice issuing dates.; one of: keep_anchor, align_with_finalization_date
-      --periodic-invoice-issuing-date-anchor string       Date used to issue periodic invoices.; one of: current_period_end, next_period_start
-      --phone string                                      Phone.
-      --state string                                      State.
-      --tax-codes string                                  Tax codes to assign. An empty array removes the assignments.
-      --tax-identification-number string                  Tax identification number.
-      --timezone string                                   Timezone.
-      --zipcode string                                    Zipcode.
+      --invoice-custom-section-codes string               Codes of the invoice custom sections shown on the invoices of the billing entity's customers that have no selection of their own. The list replaces the current selection, and an empty array removes it. An unknown code returns a 404 error.
+      --invoice-footer string                             Text shown at the bottom of the billing entity's invoices. At most 600 characters.
+      --invoice-grace-period string                       Number of days invoices stay in draft before Lago finalizes them, 0 or more, for customers without a grace period of their own. Defaults to 0. On update, Lago also moves the dates of the billing entity's draft invoices. Requires a premium license: Lago ignores it without one.
+      --legal-name string                                 Registered legal name of the billing entity. Invoices show it in place of 'name'.
+      --legal-number string                               Company registration number of the billing entity, shown on its invoices.
+      --logo string                                       Logo shown on the billing entity's invoices, as a base64 data URL of a PNG or JPEG image of at most 800 KB. On update, 'null' or an empty string removes the logo.
+      --name string                                       Name of the billing entity. Required on creation. Billing emails are sent under this name, and invoices show it when 'legal_name' is not set.
+      --periodic-invoice-issuing-date-adjustment string   For customers without a setting of their own. 'keep_anchor' keeps the anchor date as the issue date. 'align_with_finalization_date' moves the issue date to the end of the grace period, when Lago finalizes the invoice. Defaults to 'align_with_finalization_date'. On creation, requires a premium license: Lago ignores it without one.; one of: keep_anchor, align_with_finalization_date
+      --periodic-invoice-issuing-date-anchor string       Date a periodic invoice is issued on, before any adjustment, for customers without a setting of their own: 'current_period_end' for the last day of the billing period, or 'next_period_start' for the first day of the next one. Defaults to 'next_period_start'. On creation, requires a premium license: Lago ignores it without one.; one of: current_period_end, next_period_start
+      --phone string                                      Phone number of the billing entity, with its country calling code.
+      --state string                                      State, province or region of the billing entity's address, shown on its invoices.
+      --tax-codes string                                  Codes of the taxes of the billing entity, matched regardless of case. The list replaces the taxes already assigned, and an empty array removes them. Lago applies them to fees of the billing entity's customers that get no taxes from their rate card, plan, wallet or customer. An unknown code returns a 404 error.
+      --tax-identification-number string                  Tax identification number of the billing entity, such as its EU VAT number, shown on its invoices.
+      --timezone string                                   Timezone of the billing entity, as an IANA name such as 'Europe/Paris'. Customers without a timezone of their own use it for their billing periods and invoice dates. Defaults to 'UTC'. An unknown timezone returns a 422 error. Requires a premium license: Lago ignores it without one.
+      --zipcode string                                    Postal or ZIP code of the billing entity's address, shown on its invoices.
 ```
 
 ### Options inherited from parent commands

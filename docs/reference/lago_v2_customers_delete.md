@@ -4,8 +4,11 @@ Delete customer
 
 ### Synopsis
 
-Soft-deletes the customer and queues the related termination work. The response includes deleted_at.
-Requires the product catalog to be enabled and customer write permission on the API key.
+Deletes the customer and returns it with `deleted_at` set. The customer no longer appears in lists and lookups. In a background job, Lago also terminates the customer's active subscriptions, cancels its pending subscriptions, finalizes its draft invoices, and terminates its active coupons and wallets.
+
+A new customer can then reuse the same `external_id`.
+
+Requires the product catalog to be enabled and `customer` write permission on the API key.
 
 ```
 lago v2 customers delete <external_id> [flags]

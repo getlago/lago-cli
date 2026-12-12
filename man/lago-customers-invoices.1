@@ -10,7 +10,7 @@ lago-customers-invoices - List all customer's invoices
 
 
 .SH DESCRIPTION
-This endpoint is used for retrieving all invoices of a customer.
+This endpoint is used for retrieving all invoices of a customer. Invoices are ordered by issuing date, from the most recent to the oldest.
 
 
 .SH OPTIONS
@@ -27,7 +27,7 @@ This endpoint is used for retrieving all invoices of a customer.
 
 .PP
 \fB--billing-entity-codes\fP=""
-	Filter invoices by billing entity codes. Possible values are the billing entity codes you have created.
+	Filter invoices by billing entity codes. Possible values are the billing entity codes you have created. A code that does not match a billing entity of the organization returns a '404' error.
 
 .PP
 \fB--currency\fP=""

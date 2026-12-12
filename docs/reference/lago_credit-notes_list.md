@@ -5,6 +5,7 @@ List all credit notes
 ### Synopsis
 
 This endpoint lists all existing credit notes.
+Credit notes are returned from the most recent to the oldest. The endpoint takes no sort parameter.
 
 ```
 lago credit-notes list [flags]

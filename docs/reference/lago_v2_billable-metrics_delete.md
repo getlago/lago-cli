@@ -4,8 +4,9 @@ Delete billable metric
 
 ### Synopsis
 
-Soft-deletes the metric and all its charges and alerts. Draft invoices containing those charges are marked for refresh. The deleted charges stop billing that usage. A metric referenced by a product filter cannot be deleted.
-Requires the product catalog to be enabled and billable_metric write permission on the API key.
+Deletes the billable metric, with its filters, charges and alerts. Products that use it keep a reference to the deleted metric. Lago refreshes the draft invoices of plans that use it, and sends the `billable_metric.deleted` webhook. A metric whose filters a product filter uses cannot be deleted and returns 422.
+
+Requires the product catalog to be enabled and `billable_metric` write permission on the API key.
 
 ```
 lago v2 billable-metrics delete <code> [flags]

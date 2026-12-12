@@ -4,8 +4,9 @@ Download a credit note PDF
 
 ### Synopsis
 
-For finalized credit notes only. Returns 200 with the credit note if its PDF already exists. Otherwise, queues PDF generation and returns 202 with an empty body.
-Requires the product catalog to be enabled and credit_note write permission on the API key.
+Returns the credit note with its `file_url` when the PDF already exists. Otherwise, Lago generates the PDF in the background and answers 202 with an empty body. Lago sends the `credit_note.generated` webhook once the PDF is ready: retrieve the credit note then to read `file_url`.
+
+Requires the product catalog to be enabled and `credit_note` write permission on the API key.
 
 ```
 lago v2 credit-notes download-pdf <lago_id> [flags]

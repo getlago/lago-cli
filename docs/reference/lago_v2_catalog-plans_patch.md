@@ -4,9 +4,11 @@ Update plan
 
 ### Synopsis
 
-PUT and PATCH both accept partial updates. Omitted fields are unchanged.
-Tax codes can be changed after a plan is in use. Other fields are subject to plan locking rules.
-Requires the product catalog to be enabled and plan write permission on the API key.
+Updates a catalog plan. Send only the fields to change. Lago sends a `plan.updated` webhook.
+
+The name, description, invoice display name, taxes and metadata can change at any time. The code and currency cannot change while the plan has a contract that is not canceled. The currency also cannot change while the plan has rate cards or wallets attached.
+
+Requires the product catalog to be enabled and `plan` write permission on the API key.
 
 ```
 lago v2 catalog-plans patch <code> [flags]
@@ -22,14 +24,15 @@ lago v2 catalog-plans patch <code> [flags]
 ### Options
 
 ```
-      --code string                   Unique code within the organization.
-      --currency string               ISO 4217 billing currency.
-      --description string            Internal description.
+      --code string                   Code of the plan, unique among the plans of the organization. It identifies the plan in API paths. Letters, digits, '_', '-' and '.' are allowed, and a code made only of dots is refused. It cannot change while the plan has a contract that is not canceled.
+      --currency string               Currency of the plan, as a three-letter ISO 4217 code. The rate cards and wallets attached to the plan must use this currency. It cannot change while the plan has rate cards, wallets or a contract that is not canceled.
+      --description string            Free-text description of the plan.
   -h, --help                          help for patch
       --input string                  Complete JSON request body or @file.json
-      --invoice-display-name string   Name used on invoices. Defaults to the name when blank.
-      --name string                   Name shown in the catalog.
-      --tax-codes string              Tax codes to assign. An empty array clears the assignments.
+      --invoice-display-name string   Name of the plan on invoices of contracts that have no name of their own. When empty, invoices show 'name'.
+      --metadata string               Metadata of the plan. An object replaces all current keys, and an empty object keeps an empty set of keys. 'null' removes the metadata. Omit it on update to keep the current keys.
+      --name string                   Name of the plan. Invoices show it when neither the contract name nor 'invoice_display_name' is set.
+      --tax-codes string              Codes of the taxes that apply to the plan. The list replaces the current taxes, and an empty list removes them all. Omit it to keep the current taxes. An unknown code returns a 404 error.
 ```
 
 ### Options inherited from parent commands

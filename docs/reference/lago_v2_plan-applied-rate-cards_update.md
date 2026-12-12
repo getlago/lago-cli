@@ -4,9 +4,11 @@ Update applied rate card
 
 ### Synopsis
 
-PUT and PATCH both accept partial updates. Omitted fields are unchanged.
-Plans attached to contracts are locked.
-Requires the product catalog to be enabled and plan_rate_card write permission on the API key.
+Updates the `units` of a rate card attached to a catalog plan. Use the rate phase endpoints to change its phases. Lago sends a `plan_rate_card.updated` webhook.
+
+Returns a 422 `plan_locked` error while the plan has a contract that is not canceled.
+
+Requires the product catalog to be enabled and `plan_rate_card` write permission on the API key.
 
 ```
 lago v2 plan-applied-rate-cards update <plan_code> <code> [flags]
@@ -24,7 +26,7 @@ lago v2 plan-applied-rate-cards update <plan_code> <code> [flags]
 ```
   -h, --help           help for update
       --input string   Complete JSON request body or @file.json
-      --units string   Quantity for fixed pricing. Null uses the default quantity. Sent as a decimal string.
+      --units string   Number of units of a fixed product that contracts on the plan bill, sent as a decimal string. Must be 0 or more. 'null' removes the quantity, and a fixed product without a quantity bills 0 units. Metered products ignore it.
 ```
 
 ### Options inherited from parent commands

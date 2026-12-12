@@ -4,7 +4,7 @@ List all plans
 
 ### Synopsis
 
-This endpoint retrieves all existing plans.
+This endpoint retrieves all existing plans. Plans are ordered by name, in ascending alphabetical order. Deleted plans are not listed.
 
 ```
 lago plans list [flags]

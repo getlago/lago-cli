@@ -4,7 +4,7 @@ List all activity logs
 
 ### Synopsis
 
-This endpoint retrieves all existing activity logs that represent actions performed on application resources. Logs are returned from the most recent to the oldest.
+This endpoint retrieves all existing activity logs that represent actions performed on application resources. Logs are returned from the most recent to the oldest. Logs older than the retention period of your organization are left out. The retention period is 30 days unless another one was set for your organization. This is a premium feature.
 
 ```
 lago activity-logs list [flags]

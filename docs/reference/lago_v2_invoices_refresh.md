@@ -4,8 +4,11 @@ Refresh a draft invoice
 
 ### Synopsis
 
-Refreshes a draft invoice and recalculates fees, taxes and totals. Eligible non-draft invoices return 200 unchanged. Only subscription and contract invoices support refresh; other invoice types return 403.
-Requires the product catalog to be enabled and invoice write permission on the API key.
+Recalculates the fees, taxes and totals of a draft invoice from the latest usage and prices, and applies the current invoice custom sections. The invoice stays a draft.
+
+Only a visible catalog invoice of type `contract` can be refreshed. If it is already past draft, Lago returns it unchanged. Another visible catalog invoice type returns 403. A missing, deleted, or generating invoice returns 404.
+
+Requires the product catalog to be enabled and `invoice` write permission on the API key.
 
 ```
 lago v2 invoices refresh <lago_id> [flags]
