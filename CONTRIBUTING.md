@@ -6,7 +6,8 @@ Thank you for improving Lago CLI. This is a public-source project even while rep
 2. Update `spec/openapi.yaml` only from the public Lago OpenAPI source. Run `make generate` and commit every generated result.
 3. Add a regression test for every behavior change.
 4. Run `make test coverage lint security generate-check`.
-5. Open a pull request using the template. Maintainers review generated command and JSON-contract changes as breaking-surface changes.
+5. Add a user-facing change to `CHANGELOG.md` under `## Unreleased`, ending with a link to its pull request: `([#52](https://github.com/getlago/lago-cli/pull/52))`. Releases are listed newest first. Each one gets a `## X.Y.Z (YYYY-MM-DD)` heading, with the GitHub release date in UTC. At release time, the `Unreleased` entries move under that heading. An entry stays under the release whose tag first contains its commit (`git tag --contains <sha>`).
+6. Open a pull request using the template. Maintainers review generated command and JSON-contract changes as breaking-surface changes.
 
 Use obviously fake credentials such as `lago_test_FAKE000000000000000000000000`. Nightly staging credentials exist only in the protected GitHub environment and are unavailable to fork pull requests.
 
