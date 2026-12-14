@@ -1,0 +1,92 @@
+.nh
+.TH "LAGO" "1" "Sep 2026" "Lago CLI" "Lago CLI Manual"
+
+.SH NAME
+lago-v2-contract-wallets-delete - Delete a wallet
+
+
+.SH SYNOPSIS
+\fBlago v2 contract-wallets delete   [flags]\fP
+
+
+.SH DESCRIPTION
+Deletes a wallet of a contract, with its alerts. Returns the deleted wallet with its \fBdeleted_at\fR\&.
+
+.PP
+The contract must be in \fBdraft\fR, \fBpending\fR or \fBactive\fR status, or the request returns a 403 \fBcontract_not_live\fR error. A wallet with a positive balance, or with an inbound transaction that is not settled, returns a 403 \fBwallet_holds_credit\fR error. A wallet with credit allocations returns a 403 \fBwallet_has_credit_allocations\fR error.
+
+.PP
+Requires the product catalog and catalog wallets to be enabled for the organization, and \fBcontract_wallet\fR write permission on the API key.
+
+
+.SH OPTIONS
+\fB--contract-code\fP=""
+	Code of the contract to use when several contracts share the external ID, counting contracts of every status. Required in that case, and optional otherwise. Without it, an ambiguous external ID returns a 422 'value_is_mandatory' error on 'contract_code'. A blank value returns a 422 'value_is_invalid' error.
+
+.PP
+\fB-h\fP, \fB--help\fP[=false]
+	help for delete
+
+
+.SH OPTIONS INHERITED FROM PARENT COMMANDS
+\fB--api-key\fP=""
+	Override the Lago API key
+
+.PP
+\fB--api-url\fP=""
+	Override the Lago API URL
+
+.PP
+\fB--confirm\fP=""
+	Confirm a dangerous operation with its resource identifier
+
+.PP
+\fB--dry-run\fP[=false]
+	Print mutating requests without sending them
+
+.PP
+\fB--insecure\fP[=false]
+	Allow insecure HTTP or TLS for self-hosted Lago
+
+.PP
+\fB--mode\fP=""
+	Environment mode: live or test
+
+.PP
+\fB--no-retry\fP[=false]
+	Disable automatic retries
+
+.PP
+\fB-o\fP, \fB--output\fP="table"
+	Output format: table, json, or yaml
+
+.PP
+\fB--profile\fP=""
+	Named profile to use
+
+.PP
+\fB--query\fP=""
+	JMESPath expression applied to the response
+
+.PP
+\fB--timeout\fP=30s
+	Total request timeout
+
+.PP
+\fB--timing\fP[=false]
+	Print request latency breakdown
+
+.PP
+\fB--verbose\fP[=false]
+	Print redacted request and response details
+
+
+.SH EXAMPLE
+.EX
+  lago v2 contract-wallets delete <contract_external_id> <code>
+  lago v2 contract-wallets delete <contract_external_id> <code> --output json  # full resource
+.EE
+
+
+.SH SEE ALSO
+\fBlago-v2-contract-wallets(1)\fP

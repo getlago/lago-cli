@@ -10,13 +10,15 @@ lago-v2-products-get - Retrieve product
 
 
 .SH DESCRIPTION
-Returns the record without nested relationships unless a supported expansion is requested.
-Requires the product catalog to be enabled and product read permission on the API key.
+Retrieves a product by its code. A deleted product returns 404. Request \fBexpands[]=product_category\fR or \fBexpands[]=billable_metric\fR to include the related records.
+
+.PP
+Requires the product catalog to be enabled and \fBproduct\fR read permission on the API key.
 
 
 .SH OPTIONS
 \fB--expands\fP=""
-	Relationships to include in this response. Only one expansion level is supported.
+	Related records to include in the response. 'product_category' adds the category and 'billable_metric' adds the billable metric. Repeat the parameter to request both. Any other name returns 400.
 
 .PP
 \fB-h\fP, \fB--help\fP[=false]

@@ -4,8 +4,11 @@ Resend a credit note email
 
 ### Synopsis
 
-Queues an email for a finalized credit note. Requires a premium license and valid billing entity email settings.
-Requires the product catalog to be enabled and credit_note write permission on the API key.
+Sends the credit note email again, to the customer or to the recipients in the body. Lago sends it in the background and answers 200 with an empty body.
+
+Requires a premium license, otherwise Lago returns 403 `premium_license_required`. Lago returns 422 when the billing entity of the credited invoice has no email or sender address, when no recipient is left, or when an address is not valid.
+
+Requires the product catalog to be enabled and `credit_note` write permission on the API key.
 
 ```
 lago v2 credit-notes resend-email <lago_id> [flags]
@@ -21,11 +24,11 @@ lago v2 credit-notes resend-email <lago_id> [flags]
 ### Options
 
 ```
-      --bcc string     Additional recipients.
-      --cc string      Additional recipients.
+      --bcc string     Email addresses to copy on the email without showing them to the other recipients.
+      --cc string      Email addresses to copy on the email. Every recipient can see them.
   -h, --help           help for resend-email
       --input string   Complete JSON request body or @file.json
-      --to string      Recipients. When omitted or empty, the customer email is used.
+      --to string      Email addresses to send the document to. When omitted or empty, Lago sends it to the customer's email address.
 ```
 
 ### Options inherited from parent commands

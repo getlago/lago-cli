@@ -4,8 +4,9 @@ Retrieve webhook endpoint
 
 ### Synopsis
 
-Returns the record without nested relationships unless a supported expansion is requested.
-Requires the product catalog to be enabled and webhook_endpoint read permission on the API key. Requesting expands[]=signing_keys also requires webhook_endpoint write permission and returns 403 without it.
+Retrieves the webhook endpoint with its URL, event subscriptions and signature algorithm. Request `expands[]=signing_keys` to include the keys that verify its deliveries.
+
+Requires the product catalog to be enabled and `webhook_endpoint` read permission on the API key. Requesting `expands[]=signing_keys` also requires `webhook_endpoint` write permission and returns 403 without it.
 
 ```
 lago v2 webhook-endpoints get <lago_id> [flags]
@@ -20,7 +21,7 @@ lago v2 webhook-endpoints get <lago_id> [flags]
 ### Options
 
 ```
-      --expands string            Relationships to include in this response. Only one expansion level is supported.
+      --expands string            Related records to include in the response. 'signing_keys' adds the secrets that verify the endpoint's deliveries.
   -h, --help                      help for get
       --watch                     Poll and re-render when the response changes
       --watch-interval duration   Polling interval used with --watch (default 2s)

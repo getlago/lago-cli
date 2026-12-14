@@ -4,9 +4,9 @@ List rate card rates
 
 ### Synopsis
 
-Returns the complete list without cursor metadata.
-Rates are ordered by effective_from, newest first. Offset pagination parameters are rejected.
-Requires the product catalog to be enabled and rate_card read permission on the API key.
+Lists all the rates of the card in one response, latest `effective_from` first. Deleted rates are not listed. The list has no pagination: the `limit`, `after`, `before`, `include_total_count`, `page` and `per_page` parameters are rejected with 400.
+
+Requires the product catalog to be enabled and `rate_card` read permission on the API key.
 
 ```
 lago v2 rate-card-rates list <rate_card_code> [flags]

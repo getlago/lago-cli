@@ -27,7 +27,7 @@ lago webhook-endpoints create [flags]
       --signature-algo string   The algorithm used to sign the webhook payload. Defaults to 'jwt' when no value is passed.
                                 'standard_webhooks' is available to every organization. An unknown value returns a '422' error with 'value_is_invalid' on 'signature_algo'.
                                 Creating a 'standard_webhooks' endpoint creates its signing key, returned in 'signing_keys'.; one of: jwt, hmac, standard_webhooks,
-      --webhook-url string      The URL of the webhook endpoint. It must be an HTTP or HTTPS URL with a host, and it must be unique within the organization.
+      --webhook-url string      The URL of the webhook endpoint. It must be an HTTP or HTTPS URL with a host, and it must be unique within the organization. A URL whose host resolves to a private network address is refused.
 ```
 
 ### Options inherited from parent commands

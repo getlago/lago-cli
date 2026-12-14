@@ -4,8 +4,9 @@ Retrieve rate
 
 ### Synopsis
 
-Returns the record without nested relationships unless a supported expansion is requested.
-Requires the product catalog to be enabled and rate_card read permission on the API key.
+Retrieves a rate of the card by its code. A deleted rate returns 404.
+
+Requires the product catalog to be enabled and `rate_card` read permission on the API key.
 
 ```
 lago v2 rate-card-rates get <rate_card_code> <code> [flags]

@@ -4,7 +4,7 @@ Retrieve an activity log
 
 ### Synopsis
 
-This endpoint retrieves an existing activity log that represents an action performed on some resource. The activity log is identified by its unique activity_id.
+This endpoint retrieves an existing activity log that represents an action performed on some resource. The activity log is identified by its unique activity_id. This is a premium feature.
 
 ```
 lago activity-logs get <activity_id> [flags]

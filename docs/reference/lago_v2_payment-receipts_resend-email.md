@@ -4,8 +4,11 @@ Resend a payment receipt email
 
 ### Synopsis
 
-Queues an email for a receipt. Requires a premium license, valid recipients and billing entity email configuration. Returns an empty success body. Authorization uses invoice write permission.
-Requires the product catalog to be enabled and invoice write permission on the API key.
+Sends the payment receipt by email again, in a background job, and returns an empty body. Without `to`, Lago sends it to the customer's `email`. Lago sends it even when the billing entity's `email_settings` leave out `payment_receipt.created`.
+
+The organization needs a premium license: otherwise the request returns a 403 `premium_license_required` error. A billing entity without an email address or sender address, a request without any recipient, or an invalid address returns a 422 error. A receipt whose invoice or payment request no longer exists returns a 422 `payable_not_found` error.
+
+Requires the product catalog to be enabled and `invoice` write permission on the API key.
 
 ```
 lago v2 payment-receipts resend-email <lago_id> [flags]
@@ -21,11 +24,11 @@ lago v2 payment-receipts resend-email <lago_id> [flags]
 ### Options
 
 ```
-      --bcc string     Additional recipients.
-      --cc string      Additional recipients.
+      --bcc string     Email addresses to copy on the email without showing them to the other recipients.
+      --cc string      Email addresses to copy on the email. Every recipient can see them.
   -h, --help           help for resend-email
       --input string   Complete JSON request body or @file.json
-      --to string      Recipients. When omitted or empty, the customer email is used.
+      --to string      Email addresses to send the document to. When omitted or empty, Lago sends it to the customer's email address.
 ```
 
 ### Options inherited from parent commands

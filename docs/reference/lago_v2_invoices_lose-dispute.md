@@ -4,8 +4,11 @@ Mark an invoice dispute as lost
 
 ### Synopsis
 
-Marks the payment dispute as lost.
-Requires the product catalog to be enabled and invoice write permission on the API key.
+Records that you lost a payment dispute on the invoice, such as a card chargeback. Lago sets `payment_dispute_lost_at` to the current time, sets `payment_overdue` to `false`, and sends the `invoice.payment_dispute_lost` webhook. A second call keeps the first `payment_dispute_lost_at`.
+
+The invoice must be finalized or voided. A visible catalog invoice in another state returns 422 with `not_disputable`. A missing, deleted, or generating invoice returns 404.
+
+Requires the product catalog to be enabled and `invoice` write permission on the API key.
 
 ```
 lago v2 invoices lose-dispute <lago_id> [flags]

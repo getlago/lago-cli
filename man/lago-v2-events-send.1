@@ -10,13 +10,21 @@ lago-v2-events-send - Ingest an event
 
 
 .SH DESCRIPTION
-Accepts product-catalog events. external_subscription_id is not supported and returns 422. For ClickHouse organizations, the product event pipeline must be configured, and success acknowledges ingestion rather than completed enrichment. Newly accepted events may not appear in the list immediately.
-Requires the product catalog to be enabled and event write permission on the API key.
+Sends one usage event to Lago. Use \fBexternal_contract_id\fR to identify the contract and \fBcode\fR to identify the billable metric. Give each event a unique \fBtransaction_id\fR so that Lago can detect duplicates. The \fBexternal_subscription_id\fR field is not supported and returns 422.
+
+.PP
+Lago processes events asynchronously. A 200 response means Lago accepted the event. Usage totals can update after the response. A matching billable metric and contract pricing determine whether an event contributes to a charge.
+
+.PP
+If Lago returns 403 \fBendpoint_not_available\fR on a self-hosted instance, check \fBorganization.events_store\fR in \fBGET /organizations\fR\&. When the value is \fBclickhouse\fR, configure Kafka for product events.
+
+.PP
+Requires the product catalog to be enabled and \fBevent\fR write permission on the API key.
 
 
 .SH OPTIONS
 \fB--code\fP=""
-	Event code.
+	Code of the billable metric that measures the event. An accepted event contributes to billing only if it matches a metric and the contract prices that usage.
 
 .PP
 \fB--concurrency\fP=4
@@ -24,7 +32,7 @@ Requires the product catalog to be enabled and event write permission on the API
 
 .PP
 \fB--external-contract-id\fP=""
-	External contract identifier.
+	ID you assigned to the contract whose usage you want to record. Use the same 'external_id' you supplied when creating the contract.
 
 .PP
 \fB--file\fP=""
@@ -40,19 +48,19 @@ Requires the product catalog to be enabled and event write permission on the API
 
 .PP
 \fB--precise-total-amount-cents\fP=""
-	Finite amount in cents, as a number or decimal string.
+	Price of this event in cents, for metrics billed with dynamic pricing. Send a number or a decimal string. Fractions of a cent are kept.
 
 .PP
 \fB--properties\fP=""
-	Event properties. Defaults to an empty object.
+	Values that describe the usage, such as a quantity or a region. Include the property that the billable metric aggregates ('field_name') and the properties its filters match. Defaults to an empty object.
 
 .PP
 \fB--timestamp\fP=""
-	Unix timestamp in seconds. Defaults to the request time. Must be on or after 1970-01-01 and before 2300-01-01; deployment-specific time limits may also apply.
+	Time the usage happened, as a Unix timestamp in seconds, with an optional fraction. Defaults to the time Lago receives the request. It must be on or after January 1, 1970 and before January 1, 2300. Self-hosted instances can also refuse events too far in the past or the future. An invalid value returns 422.
 
 .PP
 \fB--transaction-id\fP=""
-	Transaction identifier supplied by the sender.
+	ID you assign to this usage event, up to 1,000 characters. Use a distinct ID for each event on a contract. Reuse that ID if you retry the same event.
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS

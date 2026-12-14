@@ -1,0 +1,51 @@
+## lago v2 plan-wallet-alerts patch
+
+Update a wallet alert
+
+### Synopsis
+
+Updates the name or the thresholds of an alert template. Send only the fields to change. `thresholds` replaces the whole list. Sending `code` or `alert_type` returns a 422 `value_cannot_be_changed` error. Alerts already copied to contract wallets do not change.
+
+Requires the product catalog and catalog wallets to be enabled for the organization, and `alert` write permission on the API key.
+
+```
+lago v2 plan-wallet-alerts patch <plan_code> <wallet_code> <code> [flags]
+```
+
+### Examples
+
+```
+  lago v2 plan-wallet-alerts patch <plan_code> <wallet_code> <code> --input @payload.json
+  lago v2 plan-wallet-alerts patch <plan_code> <wallet_code> <code> --input @payload.json --output json  # full resource
+```
+
+### Options
+
+```
+  -h, --help                help for patch
+      --input string        Complete JSON request body or @file.json
+      --name string         Name of the alert.
+      --thresholds string   Complete list of thresholds, from 1 to 20, which replaces the current list. Values are in whole cents of the wallet currency. A 'balance' alert cannot have a threshold below 0, including the first step of a recurring threshold. An 'ongoing_balance' alert accepts negative values.
+```
+
+### Options inherited from parent commands
+
+```
+      --api-key string     Override the Lago API key
+      --api-url string     Override the Lago API URL
+      --confirm string     Confirm a dangerous operation with its resource identifier
+      --dry-run            Print mutating requests without sending them
+      --insecure           Allow insecure HTTP or TLS for self-hosted Lago
+      --mode string        Environment mode: live or test
+      --no-retry           Disable automatic retries
+  -o, --output string      Output format: table, json, or yaml (default "table")
+      --profile string     Named profile to use
+      --query string       JMESPath expression applied to the response
+      --timeout duration   Total request timeout (default 30s)
+      --timing             Print request latency breakdown
+      --verbose            Print redacted request and response details
+```
+
+### SEE ALSO
+
+* [lago v2 plan-wallet-alerts](lago_v2_plan-wallet-alerts)	 - Manage Lago plan wallet alerts

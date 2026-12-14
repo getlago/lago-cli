@@ -4,8 +4,9 @@ Retrieve fee
 
 ### Synopsis
 
-Legacy fees return 404. Related products, filters and rates can identify deleted catalog records for historical fees.
-Requires the product catalog to be enabled and fee read permission on the API key.
+Retrieves a product fee by its Lago ID. Use `expands[]` to include its taxes, invoice, customer, contract, or the catalog records that priced it. A fee keeps naming the product, rate card and rate that priced it after they are deleted.
+
+Requires the product catalog to be enabled and `fee` read permission on the API key.
 
 ```
 lago v2 fees get <lago_id> [flags]
@@ -20,7 +21,7 @@ lago v2 fees get <lago_id> [flags]
 ### Options
 
 ```
-      --expands string            Relationships to include in this response. Only one expansion level is supported.
+      --expands string            Related records to include in the fee, one level deep. Repeat the parameter for each one, as in 'expands[]=invoice&expands[]=product'. Another name returns 400 'invalid_expand'.
   -h, --help                      help for get
       --watch                     Poll and re-render when the response changes
       --watch-interval duration   Polling interval used with --watch (default 2s)

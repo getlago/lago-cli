@@ -4,8 +4,11 @@ Estimate a credit note
 
 ### Synopsis
 
-Computes the amounts and taxes without creating a credit note. Items and applied taxes are always included; no expands[] parameter is needed.
-Requires the product catalog to be enabled and credit_note write permission on the API key.
+Computes the amounts and taxes that a credit note would have for the given fees, and the most you can credit or refund, without creating anything. Use the result to fill the amounts of the create request. The response always includes the items and applied taxes, and does not accept `expands[]`.
+
+Requires a premium license, otherwise Lago returns 403. An unknown invoice or fee returns 404. An invoice that cannot be credited returns 422 `invalid_type_or_status`, and an amount above what a fee allows returns 422.
+
+Requires the product catalog to be enabled and `credit_note` write permission on the API key.
 
 ```
 lago v2 credit-notes estimate [flags]
@@ -22,8 +25,8 @@ lago v2 credit-notes estimate [flags]
 ```
   -h, --help                help for estimate
       --input string        Complete JSON request body or @file.json
-      --invoice-id string   Invoice identifier.
-      --items string        Fees to credit.
+      --invoice-id string   Lago ID of the invoice to credit. An invoice that is 'pending' or 'failed', or a 'credit_purchase' invoice, returns 422 'invalid_type_or_status'.
+      --items string        Fees of the invoice to credit, with the amount to credit on each.
 ```
 
 ### Options inherited from parent commands

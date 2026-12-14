@@ -4,9 +4,11 @@ Update fee
 
 ### Synopsis
 
-PUT and PATCH both accept partial updates. Omitted fields are unchanged.
-Updates only payment_status. An invoiced fee cannot be updated and returns 422 with invoiced_fee.
-Requires the product catalog to be enabled and fee write permission on the API key.
+Records the payment status of a fee not on an invoice, such as a fee billed in advance that its rate card keeps off invoices. Lago sets `succeeded_at`, `failed_at` or `refunded_at` to match. PUT and PATCH take the same body.
+
+A fee on an invoice follows the payment status of its invoice and returns 422 `invoiced_fee`. An unknown status returns 422 `value_is_invalid`.
+
+Requires the product catalog to be enabled and `fee` write permission on the API key.
 
 ```
 lago v2 fees update <lago_id> [flags]
@@ -24,7 +26,7 @@ lago v2 fees update <lago_id> [flags]
 ```
   -h, --help                    help for update
       --input string            Complete JSON request body or @file.json
-      --payment-status string   Payment status of the fee.; one of: pending, succeeded, failed, refunded
+      --payment-status string   Payment status to record for a fee not on an invoice, such as a fee billed in advance that its rate card keeps off invoices. Lago sets 'succeeded_at', 'failed_at' or 'refunded_at' to the current time to match, and clears the other two. A fee on an invoice follows its invoice and returns 422 'invoiced_fee'.; one of: pending, succeeded, failed, refunded
 ```
 
 ### Options inherited from parent commands

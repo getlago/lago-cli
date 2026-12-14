@@ -4,8 +4,9 @@ Retrieve the organization
 
 ### Synopsis
 
-Returns the organization associated with the API key. No expansions are supported.
-Requires the product catalog to be enabled and organization read permission on the API key.
+Retrieves the organization that owns the API key. No expansions are supported.
+
+Requires the product catalog to be enabled and `organization` read permission on the API key.
 
 ```
 lago v2 organizations get [flags]

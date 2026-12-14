@@ -4,8 +4,11 @@ Download an invoice PDF
 
 ### Synopsis
 
-For finalized invoices only. Returns 200 with the invoice if its PDF already exists. Otherwise, queues PDF generation and returns 202 with an empty body.
-Requires the product catalog to be enabled and invoice write permission on the API key.
+Returns the invoice with its `pdf_url` when the PDF already exists. Otherwise, Lago generates the PDF in the background and answers 202 with an empty body. Lago sends the `invoice.generated` webhook once the PDF is ready: retrieve the invoice then to read `pdf_url`.
+
+Only finalized invoices have a PDF. Another status returns 404.
+
+Requires the product catalog to be enabled and `invoice` write permission on the API key.
 
 ```
 lago v2 invoices download-pdf <lago_id> [flags]

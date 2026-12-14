@@ -10,18 +10,19 @@ lago-v2-product-filters-update - Update filter
 
 
 .SH DESCRIPTION
-PUT and PATCH both accept partial updates. Omitted fields are unchanged. The code cannot change while the product is used by a plan or contract. Values cannot change while a contract has a rate card scoped to this filter.
-Supplying values replaces the existing value set. Omitting values preserves it.
-Requires the product catalog to be enabled and product write permission on the API key.
+Updates the fields sent and keeps the others. Sending \fBvalues\fR replaces all the values of the filter. Once a rate card of the product is applied to a plan or a contract, a new \fBcode\fR returns 422. While a contract that is not canceled has a rate card scoped to the filter, new \fBvalues\fR return 422. Lago sends the \fBproduct_filter.updated\fR webhook.
+
+.PP
+Requires the product catalog to be enabled and \fBproduct\fR write permission on the API key.
 
 
 .SH OPTIONS
 \fB--code\fP=""
-	Unique code within the organization.
+	Unique code of the filter within its product. Rate cards and the filter endpoints refer to the filter by this code. Letters, digits, '_', '-' and '.' are allowed. On update, it cannot change once a rate card of the product is applied to a plan or a contract.
 
 .PP
 \fB--description\fP=""
-	Internal description.
+	Free-text description of the product filter. Send 'null' to remove it.
 
 .PP
 \fB-h\fP, \fB--help\fP[=false]
@@ -33,15 +34,15 @@ Requires the product catalog to be enabled and product write permission on the A
 
 .PP
 \fB--invoice-display-name\fP=""
-	Name used on invoices. Defaults to the name when blank.
+	Name of the filter on invoices, where it labels the fees of the matching usage under the product. Lago uses 'name' when it is blank or 'null'.
 
 .PP
 \fB--name\fP=""
-	Name shown in the catalog.
+	Name of the product filter, shown in the Lago app. Invoices use it when 'invoice_display_name' is blank.
 
 .PP
 \fB--values\fP=""
-	Matches against keys of the product billable metric. Cannot be empty.
+	Values of the billable metric filters that select the usage. An event matches when it has one of the listed values for each key. Two filters of a product cannot have the same values. On update, the list replaces the current values, and it cannot change while a contract that is not canceled has a rate card scoped to the filter.
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS

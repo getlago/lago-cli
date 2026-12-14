@@ -4,7 +4,7 @@ List all subscriptions
 
 ### Synopsis
 
-This endpoint retrieves all active subscriptions.
+This endpoint retrieves all active subscriptions. Subscriptions are ordered by subscription date, from the most recent to the oldest.
 
 ```
 lago subscriptions list [flags]

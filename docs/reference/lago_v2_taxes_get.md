@@ -4,10 +4,9 @@ Retrieve a tax
 
 ### Synopsis
 
-Retrieves a non-deleted tax by its code.
-Requires the product catalog to be enabled and tax read permission on the API key.
-Unknown taxes and taxes belonging to another organization return 404.
-Assignments and relationship counts are not returned. Taxes have no supported expansions; a nonempty expands[] returns 400.
+Retrieves a tax by its code. A deleted tax returns 404.
+
+Requires the product catalog to be enabled and `tax` read permission on the API key.
 
 ```
 lago v2 taxes get <code> [flags]

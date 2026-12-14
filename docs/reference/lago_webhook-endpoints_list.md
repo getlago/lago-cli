@@ -4,7 +4,7 @@ List all webhook endpoints
 
 ### Synopsis
 
-This endpoint is used to list all webhook endpoints. The listed endpoints do not include their `signing_keys`.
+This endpoint is used to list all webhook endpoints. Webhook endpoints are ordered by URL, in ascending alphabetical order. The listed endpoints do not include their `signing_keys`.
 
 ```
 lago webhook-endpoints list [flags]

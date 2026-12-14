@@ -4,8 +4,11 @@ Download a credit note XML
 
 ### Synopsis
 
-For finalized credit notes only. Returns 200 with the credit note if its XML already exists. Otherwise, queues XML generation and returns 202 with an empty body.
-Requires the product catalog to be enabled and credit_note write permission on the API key.
+Returns the credit note with its `xml_url` when the electronic XML file already exists. Otherwise, Lago generates it in the background and answers 202 with an empty body. Retrieve the credit note later to read `xml_url`.
+
+Lago generates the XML only when e-invoicing is enabled on the billing entity of the credited invoice. Otherwise the 202 response is returned and `xml_url` stays `null`.
+
+Requires the product catalog to be enabled and `credit_note` write permission on the API key.
 
 ```
 lago v2 credit-notes download-xml <lago_id> [flags]

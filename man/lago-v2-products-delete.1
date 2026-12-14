@@ -10,8 +10,10 @@ lago-v2-products-delete - Delete product
 
 
 .SH DESCRIPTION
-Deletes the product, its filters, rate cards and rates. Products attached to a plan or subscription cannot be deleted.
-Requires the product catalog to be enabled and product write permission on the API key.
+Deletes the product with its filters, its rate cards and their rates, and the contract alerts on the product. A product with a rate card applied to a plan or a contract cannot be deleted and returns 422. Lago sends the \fBproduct.deleted\fR webhook.
+
+.PP
+Requires the product catalog to be enabled and \fBproduct\fR write permission on the API key.
 
 
 .SH OPTIONS

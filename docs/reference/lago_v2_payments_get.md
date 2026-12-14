@@ -4,8 +4,9 @@ Retrieve payment
 
 ### Synopsis
 
-Returns the payment without nested relationships. No expansions are supported.
-Requires the product catalog to be enabled and payment read permission on the API key.
+Retrieves a payment by its Lago ID. A payment of an invoice in the `generating`, `open`, `closed` or `deleted` status returns a 404 error. No expansions are supported.
+
+Requires the product catalog to be enabled and `payment` read permission on the API key.
 
 ```
 lago v2 payments get <lago_id> [flags]

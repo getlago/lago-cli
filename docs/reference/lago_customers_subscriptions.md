@@ -4,7 +4,7 @@ List all customer's subscriptions
 
 ### Synopsis
 
-This endpoint retrieves all active subscriptions for a customer.
+This endpoint retrieves all active subscriptions for a customer. Subscriptions are ordered by subscription date, from the most recent to the oldest.
 
 ```
 lago customers subscriptions <external_customer_id> [flags]

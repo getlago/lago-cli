@@ -4,8 +4,9 @@ Retrieve product
 
 ### Synopsis
 
-Returns the record without nested relationships unless a supported expansion is requested.
-Requires the product catalog to be enabled and product read permission on the API key.
+Retrieves a product by its code. A deleted product returns 404. Request `expands[]=product_category` or `expands[]=billable_metric` to include the related records.
+
+Requires the product catalog to be enabled and `product` read permission on the API key.
 
 ```
 lago v2 products get <code> [flags]
@@ -20,7 +21,7 @@ lago v2 products get <code> [flags]
 ### Options
 
 ```
-      --expands string            Relationships to include in this response. Only one expansion level is supported.
+      --expands string            Related records to include in the response. 'product_category' adds the category and 'billable_metric' adds the billable metric. Repeat the parameter to request both. Any other name returns 400.
   -h, --help                      help for get
       --watch                     Poll and re-render when the response changes
       --watch-interval duration   Polling interval used with --watch (default 2s)

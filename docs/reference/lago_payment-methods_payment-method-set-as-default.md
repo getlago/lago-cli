@@ -5,6 +5,7 @@ Set the payment method as default
 ### Synopsis
 
 This endpoint sets a payment method as the customer's default one. It is the payment method Lago uses when a payment is triggered without an explicit one. Any other default payment method of the customer is unset.
+The payment methods of a customer are updated under a lock. When another request holds that lock, the endpoint returns a `422` error with the `lock_acquisition_failed` code and nothing is changed. The request can be retried.
 
 ```
 lago payment-methods payment-method-set-as-default <lago_id> <external_customer_id> [flags]

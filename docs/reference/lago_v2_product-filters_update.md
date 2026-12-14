@@ -4,9 +4,9 @@ Update filter
 
 ### Synopsis
 
-PUT and PATCH both accept partial updates. Omitted fields are unchanged. The code cannot change while the product is used by a plan or contract. Values cannot change while a contract has a rate card scoped to this filter.
-Supplying values replaces the existing value set. Omitting values preserves it.
-Requires the product catalog to be enabled and product write permission on the API key.
+Updates the fields sent and keeps the others. Sending `values` replaces all the values of the filter. Once a rate card of the product is applied to a plan or a contract, a new `code` returns 422. While a contract that is not canceled has a rate card scoped to the filter, new `values` return 422. Lago sends the `product_filter.updated` webhook.
+
+Requires the product catalog to be enabled and `product` write permission on the API key.
 
 ```
 lago v2 product-filters update <product_code> <code> [flags]
@@ -22,13 +22,13 @@ lago v2 product-filters update <product_code> <code> [flags]
 ### Options
 
 ```
-      --code string                   Unique code within the organization.
-      --description string            Internal description.
+      --code string                   Unique code of the filter within its product. Rate cards and the filter endpoints refer to the filter by this code. Letters, digits, '_', '-' and '.' are allowed. On update, it cannot change once a rate card of the product is applied to a plan or a contract.
+      --description string            Free-text description of the product filter. Send 'null' to remove it.
   -h, --help                          help for update
       --input string                  Complete JSON request body or @file.json
-      --invoice-display-name string   Name used on invoices. Defaults to the name when blank.
-      --name string                   Name shown in the catalog.
-      --values string                 Matches against keys of the product billable metric. Cannot be empty.
+      --invoice-display-name string   Name of the filter on invoices, where it labels the fees of the matching usage under the product. Lago uses 'name' when it is blank or 'null'.
+      --name string                   Name of the product filter, shown in the Lago app. Invoices use it when 'invoice_display_name' is blank.
+      --values string                 Values of the billable metric filters that select the usage. An event matches when it has one of the listed values for each key. Two filters of a product cannot have the same values. On update, the list replaces the current values, and it cannot change while a contract that is not canceled has a rate card scoped to the filter.
 ```
 
 ### Options inherited from parent commands

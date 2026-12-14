@@ -4,8 +4,9 @@ Delete applied rate card
 
 ### Synopsis
 
-Removes the rate card from a pending contract.
-Requires the product catalog to be enabled and contract_rate_card write permission on the API key.
+Removes the rate card from a `draft` or `pending` contract, with its rate phases and their rate overrides. The response returns the removed applied rate card, with `deleted_at` set. Other contracts return 422 `contract_locked`. Lago sends `contract_rate_card.deleted`.
+
+Requires the product catalog to be enabled and `contract_rate_card` write permission on the API key.
 
 ```
 lago v2 contract-applied-rate-cards delete <contract_external_id> <code> [flags]
@@ -21,7 +22,8 @@ lago v2 contract-applied-rate-cards delete <contract_external_id> <code> [flags]
 ### Options
 
 ```
-  -h, --help   help for delete
+      --contract-code string   Code of the contract to use when several contracts share the external ID, counting contracts of every status. Required in that case, and optional otherwise. Without it, an ambiguous external ID returns a 422 'value_is_mandatory' error on 'contract_code'. A blank value returns a 422 'value_is_invalid' error.
+  -h, --help                   help for delete
 ```
 
 ### Options inherited from parent commands

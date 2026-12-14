@@ -10,15 +10,18 @@ lago-v2-contracts-list - List contracts
 
 
 .SH DESCRIPTION
-Returns a cursor-paginated list ordered by creation time, newest first. Use after or before to navigate. The page and per_page parameters are rejected.
+Returns the contracts of the organization, newest first by creation time. The list uses cursor pagination: send \fBmeta.next_cursor\fR as \fBafter\fR, or \fBmeta.prev_cursor\fR as \fBbefore\fR, to get the next or previous page. The \fBpage\fR and \fBper_page\fR parameters return a 400 error.
 
 .PP
-Requires the product catalog to be enabled and contract read permission on the API key.
+Without \fBstatus[]\fR, contracts of every status are returned. When several filters are sent, a contract must match all of them.
+
+.PP
+Requires the product catalog to be enabled and \fBcontract\fR read permission on the API key.
 
 
 .SH OPTIONS
 \fB--after\fP=""
-	Opaque next_cursor from a previous response. Returns the next page. Cannot be combined with before or include_total_count=true. Keep the same filters when paging.
+	Cursor from 'meta.next_cursor' of the previous response. Returns the page after it. Send the same filters as the previous request. Cannot be combined with 'before' or with 'include_total_count=true'.
 
 .PP
 \fB--all\fP[=false]
@@ -26,31 +29,31 @@ Requires the product catalog to be enabled and contract read permission on the A
 
 .PP
 \fB--before\fP=""
-	Opaque prev_cursor from a previous response. Returns the previous page in the same list order. Cannot be combined with after or include_total_count=true. Keep the same filters when paging.
+	Cursor from 'meta.prev_cursor' of the previous response. Returns the page before it, in the same order. Send the same filters as the previous request. Cannot be combined with 'after' or with 'include_total_count=true'.
 
 .PP
 \fB--billing-entity-ids\fP=""
-	Billing entity ids[].
+	Returns the contracts billed by any of these billing entities, given by Lago ID. A contract without a billing entity of its own is billed by the billing entity of its customer.
 
 .PP
 \fB--created-at-from\fP=""
-	Inclusive lower bound on the creation time, as an ISO 8601 date or timestamp. A date starts at midnight UTC. Invalid values return 422.
+	Return records created at or after this ISO 8601 date or timestamp. A date alone means midnight UTC. An invalid value returns 422 with 'invalid_date' in the error detail for this parameter.
 
 .PP
 \fB--created-at-to\fP=""
-	Inclusive upper bound on the creation time, as an ISO 8601 date or timestamp. A date includes that whole UTC day. Invalid values return 422.
+	Return records created at or before this ISO 8601 date or timestamp. A date alone includes that whole UTC day. An invalid value returns 422 with 'invalid_date' in the error detail for this parameter.
 
 .PP
 \fB--external-customer-id\fP=""
-	External customer id.
+	Returns the contracts of the customer with this 'external_id'. Exact match.
 
 .PP
 \fB--external-id\fP=""
-	External id.
+	Returns the contracts with this 'external_id', including canceled and terminated ones. Exact match.
 
 .PP
 \fB--has-rate-overrides\fP=""
-	Has rate overrides.
+	When 'true', returns the contracts where a rate phase of an applied rate card has a rate override, including an override copied from the plan. When 'false', returns the other contracts.
 
 .PP
 \fB-h\fP, \fB--help\fP[=false]
@@ -58,23 +61,23 @@ Requires the product catalog to be enabled and contract read permission on the A
 
 .PP
 \fB--include-total-count\fP=""
-	Requests the total number of matching records. Supported only on the first page, without after or before. The count can be estimated; total_count_estimated is then present and true.
+	Set to 'true' on the first page to include 'meta.total_count' for the current filters. Omit both cursors. Above 10,000 matches or if counting times out, Lago sets 'meta.total_count_estimated' to 'true'. For activity logs, API logs, and security logs, Lago stops counting at 10,001 matches. For example, if 15,000 records match, 'meta.total_count' is '10001'.
 
 .PP
 \fB--limit\fP=""
-	Maximum number of records per page. Values outside the supported range return 400.
+	Maximum number of records to return on one page. Supply an integer from 1 to 100. If omitted, Lago returns up to 20 records. A value outside this range returns 400 with 'invalid_pagination_limit'.
 
 .PP
 \fB--plan-code\fP=""
-	Plan code.
+	Returns the contracts created from the plan with this code. Exact match.
 
 .PP
 \fB--search-term\fP=""
-	Searches contract name, external ID and Lago ID; plan name and code; and customer name, email and external ID. Ignored when external_id is provided. Customer fields are not searched when external_customer_id is provided.
+	Returns contracts that contain this text, ignoring case, in their name or 'external_id', in the name or code of their plan, or in the name, first name, last name, email or 'external_id' of their customer. A full Lago ID also matches the contract with that ID. Ignored when 'external_id' is sent. Customer fields are not searched when 'external_customer_id' is sent.
 
 .PP
 \fB--status\fP=""
-	Statuses to include. Also accepts scalar status. Defaults to every status since Lago v1.58.0; earlier servers default to active.
+	Statuses of the contracts to return. Repeat 'status[]' to send several, or send a single 'status'. Unknown values are ignored, and a filter left with no known value returns no contract. Without it, every status is returned since Lago v1.58.0. Earlier versions return only 'active' contracts.
 
 .PP
 \fB--watch\fP[=false]

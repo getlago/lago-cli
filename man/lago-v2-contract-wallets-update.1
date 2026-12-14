@@ -1,0 +1,137 @@
+.nh
+.TH "LAGO" "1" "Sep 2026" "Lago CLI" "Lago CLI Manual"
+
+.SH NAME
+lago-v2-contract-wallets-update - Update a wallet
+
+
+.SH SYNOPSIS
+\fBlago v2 contract-wallets update   [flags]\fP
+
+
+.SH DESCRIPTION
+Updates a wallet of a contract. Send only the fields to change. \fBtax_codes\fR, \fBapplies_to\fR and \fBmetadata\fR replace their current values. The code, currency and tax application cannot change. The contract must be in \fBdraft\fR, \fBpending\fR or \fBactive\fR status, or the request returns a 403 \fBcontract_not_live\fR error.
+
+.PP
+Requires the product catalog and catalog wallets to be enabled for the organization, and \fBcontract_wallet\fR write permission on the API key.
+
+
+.SH OPTIONS
+\fB--applies-to\fP=""
+	Complete set of selectors. It replaces the current selectors, and an empty object or empty 'include' list removes them all. When 'null' or omitted, the selectors stay.
+
+.PP
+\fB--code\fP=""
+	Code of the wallet. It cannot change: a value other than the current one returns a 422 'value_cannot_be_changed' error.
+
+.PP
+\fB--contract-code\fP=""
+	Code of the contract to use when several contracts share the external ID, counting contracts of every status. Required in that case, and optional otherwise. Without it, an ambiguous external ID returns a 422 'value_is_mandatory' error on 'contract_code'. A blank value returns a 422 'value_is_invalid' error.
+
+.PP
+\fB--currency\fP=""
+	Currency of the wallet. It cannot change: a value other than the current one returns a 422 'value_cannot_be_changed' error.
+
+.PP
+\fB-h\fP, \fB--help\fP[=false]
+	help for update
+
+.PP
+\fB--input\fP=""
+	Complete JSON request body or @file.json
+
+.PP
+\fB--invoice-display-name\fP=""
+	Name of the wallet on credit purchase invoices. When empty, invoices show 'name'.
+
+.PP
+\fB--metadata\fP=""
+	Metadata of the wallet, as key and value pairs. Up to 50 keys of at most 100 characters each. An object replaces all current keys, and 'null' removes the metadata. Omit it to keep the current keys.
+
+.PP
+\fB--name\fP=""
+	Name of the wallet. Credit purchase invoices show it when 'invoice_display_name' is empty.
+
+.PP
+\fB--priority\fP=""
+	Spending priority of the wallet, from 1 (highest) to 50 (lowest).
+
+.PP
+\fB--tax-application\fP=""
+	When credit purchases are taxed. It cannot change: a value other than the current one returns a 422 'value_cannot_be_changed' error.; one of: tax_on_consumption, tax_on_purchase
+
+.PP
+\fB--tax-codes\fP=""
+	Complete list of tax codes for credit purchases of a 'tax_on_purchase' wallet. It replaces the current taxes, and an empty list removes them, so purchases use the taxes of the contract plan, then of the customer, then of the billing entity. When 'null' or omitted, the taxes stay. An unknown code returns a 404 error.
+
+.PP
+\fB--top-up-max-amount-cents\fP=""
+	Maximum amount of a paid top-up, in cents of the wallet currency, or 'null' for no maximum. Must be at least 'top_up_min_amount_cents' when both are set.
+
+.PP
+\fB--top-up-min-amount-cents\fP=""
+	Minimum amount of a paid top-up, in cents of the wallet currency, or 'null' for no minimum.
+
+
+.SH OPTIONS INHERITED FROM PARENT COMMANDS
+\fB--api-key\fP=""
+	Override the Lago API key
+
+.PP
+\fB--api-url\fP=""
+	Override the Lago API URL
+
+.PP
+\fB--confirm\fP=""
+	Confirm a dangerous operation with its resource identifier
+
+.PP
+\fB--dry-run\fP[=false]
+	Print mutating requests without sending them
+
+.PP
+\fB--insecure\fP[=false]
+	Allow insecure HTTP or TLS for self-hosted Lago
+
+.PP
+\fB--mode\fP=""
+	Environment mode: live or test
+
+.PP
+\fB--no-retry\fP[=false]
+	Disable automatic retries
+
+.PP
+\fB-o\fP, \fB--output\fP="table"
+	Output format: table, json, or yaml
+
+.PP
+\fB--profile\fP=""
+	Named profile to use
+
+.PP
+\fB--query\fP=""
+	JMESPath expression applied to the response
+
+.PP
+\fB--timeout\fP=30s
+	Total request timeout
+
+.PP
+\fB--timing\fP[=false]
+	Print request latency breakdown
+
+.PP
+\fB--verbose\fP[=false]
+	Print redacted request and response details
+
+
+.SH EXAMPLE
+.EX
+  lago v2 contract-wallets update <contract_external_id> <code> --input @payload.json
+  lago v2 contract-wallets update <contract_external_id> <code> --input @payload.json --output json  # full resource
+.EE
+
+
+.SH SEE ALSO
+\fBlago-v2-contract-wallets(1)\fP

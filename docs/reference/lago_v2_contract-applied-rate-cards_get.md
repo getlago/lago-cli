@@ -4,8 +4,9 @@ Retrieve applied rate card
 
 ### Synopsis
 
-Returns the record without nested relationships unless a supported expansion is requested.
-Requires the product catalog to be enabled and contract_rate_card read permission on the API key.
+Returns the rate card applied to the contract, identified by its rate card code. Send `expands[]=rate_phases` to include its rate phases and their rate overrides.
+
+Requires the product catalog to be enabled and `contract_rate_card` read permission on the API key.
 
 ```
 lago v2 contract-applied-rate-cards get <contract_external_id> <code> [flags]
@@ -20,6 +21,8 @@ lago v2 contract-applied-rate-cards get <contract_external_id> <code> [flags]
 ### Options
 
 ```
+      --contract-code string      Code of the contract to use when several contracts share the external ID, counting contracts of every status. Required in that case, and optional otherwise. Without it, an ambiguous external ID returns a 422 'value_is_mandatory' error on 'contract_code'. A blank value returns a 422 'value_is_invalid' error.
+      --expands string            Related records to include in the response. Only 'rate_phases' is supported, one level deep. Any other name returns a 400 error.
   -h, --help                      help for get
       --watch                     Poll and re-render when the response changes
       --watch-interval duration   Polling interval used with --watch (default 2s)

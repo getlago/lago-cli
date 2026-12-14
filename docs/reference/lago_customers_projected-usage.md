@@ -27,6 +27,7 @@ lago customers projected-usage <external_customer_id> [flags]
       --filter-by-presentation string     Filter 'presentation_breakdowns' by a JSON-encoded array of presentation group key values. Only breakdowns matching the provided values will be returned. Pass an empty array to disable 'presentation_breakdowns' entirely.
       --group stringArray                 Filter usage by pricing group. Pass key/value pairs as query parameters, e.g. 'group[cloud]=aws'. Pass a JSON object, such as --group '{"cloud":"aws"}', or key=value pairs, such as --group cloud=aws; repeat the flag for more pairs.
   -h, --help                              help for projected-usage
+      --skip-grouping string              When 'true', the usage of a charge is not split by the pricing group keys of its billable metric, so 'grouped_usage' comes back empty and the units and amounts of the charge are returned as a single total.
       --watch                             Poll and re-render when the response changes
       --watch-interval duration           Polling interval used with --watch (default 2s)
 ```

@@ -31,7 +31,8 @@ lago credit-notes create [flags]
       --metadata string              Metadata to set as key-value pairs. Keys are strings (max 100 characters), values can be strings (max 255 characters) or null.
       --offset-amount-cents string   The total amount to be immediately deducted from the invoice balance. For a total or partial refund, credit or offset, the amount in cents must include both the item amount and the applicable tax. The refunded, credited and offsetted amounts should always balance. The total, including taxes, cannot exceed the invoice's total fees.
       --reason string                The reason of the credit note creation.
-                                     Possible values are 'duplicated_charge', 'product_unsatisfactory', 'order_change', 'order_cancellation', 'fraudulent_charge' or 'other'.; one of: duplicated_charge, product_unsatisfactory, order_change, order_cancellation, fraudulent_charge, other,
+                                     Possible values are 'duplicated_charge', 'product_unsatisfactory', 'order_change', 'order_cancellation', 'fraudulent_charge' or 'other'.
+                                     When the field is omitted or set to 'null', the credit note is created with the reason 'other'.; one of: duplicated_charge, product_unsatisfactory, order_change, order_cancellation, fraudulent_charge, other,
       --refund-amount-cents string   The total amount to be refunded immediately to the payment method used by the customer. For a total or partial refund, credit or offset, the amount in cents must include both the item amount and the applicable tax. The refunded, credited and offsetted amounts should always balance. The total, including taxes, cannot exceed the invoice's total fees.
 ```
 

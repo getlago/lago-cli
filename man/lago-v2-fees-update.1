@@ -10,9 +10,13 @@ lago-v2-fees-update - Update fee
 
 
 .SH DESCRIPTION
-PUT and PATCH both accept partial updates. Omitted fields are unchanged.
-Updates only payment_status. An invoiced fee cannot be updated and returns 422 with invoiced_fee.
-Requires the product catalog to be enabled and fee write permission on the API key.
+Records the payment status of a fee not on an invoice, such as a fee billed in advance that its rate card keeps off invoices. Lago sets \fBsucceeded_at\fR, \fBfailed_at\fR or \fBrefunded_at\fR to match. PUT and PATCH take the same body.
+
+.PP
+A fee on an invoice follows the payment status of its invoice and returns 422 \fBinvoiced_fee\fR\&. An unknown status returns 422 \fBvalue_is_invalid\fR\&.
+
+.PP
+Requires the product catalog to be enabled and \fBfee\fR write permission on the API key.
 
 
 .SH OPTIONS
@@ -25,7 +29,7 @@ Requires the product catalog to be enabled and fee write permission on the API k
 
 .PP
 \fB--payment-status\fP=""
-	Payment status of the fee.; one of: pending, succeeded, failed, refunded
+	Payment status to record for a fee not on an invoice, such as a fee billed in advance that its rate card keeps off invoices. Lago sets 'succeeded_at', 'failed_at' or 'refunded_at' to the current time to match, and clears the other two. A fee on an invoice follows its invoice and returns 422 'invoiced_fee'.; one of: pending, succeeded, failed, refunded
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS

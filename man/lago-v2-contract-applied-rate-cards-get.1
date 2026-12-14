@@ -10,11 +10,21 @@ lago-v2-contract-applied-rate-cards-get - Retrieve applied rate card
 
 
 .SH DESCRIPTION
-Returns the record without nested relationships unless a supported expansion is requested.
-Requires the product catalog to be enabled and contract_rate_card read permission on the API key.
+Returns the rate card applied to the contract, identified by its rate card code. Send \fBexpands[]=rate_phases\fR to include its rate phases and their rate overrides.
+
+.PP
+Requires the product catalog to be enabled and \fBcontract_rate_card\fR read permission on the API key.
 
 
 .SH OPTIONS
+\fB--contract-code\fP=""
+	Code of the contract to use when several contracts share the external ID, counting contracts of every status. Required in that case, and optional otherwise. Without it, an ambiguous external ID returns a 422 'value_is_mandatory' error on 'contract_code'. A blank value returns a 422 'value_is_invalid' error.
+
+.PP
+\fB--expands\fP=""
+	Related records to include in the response. Only 'rate_phases' is supported, one level deep. Any other name returns a 400 error.
+
+.PP
 \fB-h\fP, \fB--help\fP[=false]
 	help for get
 

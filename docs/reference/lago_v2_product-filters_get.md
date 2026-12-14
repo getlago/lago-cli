@@ -4,8 +4,9 @@ Retrieve filter
 
 ### Synopsis
 
-Returns the record without nested relationships unless a supported expansion is requested.
-Requires the product catalog to be enabled and product read permission on the API key.
+Retrieves a filter of the product by its code. A deleted filter returns 404.
+
+Requires the product catalog to be enabled and `product` read permission on the API key.
 
 ```
 lago v2 product-filters get <product_code> <code> [flags]

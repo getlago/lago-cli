@@ -5,6 +5,7 @@ List all customer payment methods
 ### Synopsis
 
 This endpoint retrieves all payment methods of a customer.
+Payment methods are returned from the most recent to the oldest. The endpoint takes no sort parameter.
 
 ```
 lago payment-methods list-customers-payment-methods <external_customer_id> [flags]

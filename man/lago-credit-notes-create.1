@@ -50,7 +50,8 @@ A credit note cannot be issued on an invoice in a \fBpending\fR or \fBfailed\fR 
 .PP
 \fB--reason\fP=""
 	The reason of the credit note creation.
-Possible values are 'duplicated_charge', 'product_unsatisfactory', 'order_change', 'order_cancellation', 'fraudulent_charge' or 'other'.; one of: duplicated_charge, product_unsatisfactory, order_change, order_cancellation, fraudulent_charge, other,
+Possible values are 'duplicated_charge', 'product_unsatisfactory', 'order_change', 'order_cancellation', 'fraudulent_charge' or 'other'.
+When the field is omitted or set to 'null', the credit note is created with the reason 'other'.; one of: duplicated_charge, product_unsatisfactory, order_change, order_cancellation, fraudulent_charge, other,
 
 .PP
 \fB--refund-amount-cents\fP=""

@@ -10,17 +10,22 @@ lago-v2-payment-requests-create - Create payment request
 
 
 .SH DESCRIPTION
-Requires a premium license. Selected customer invoices must be overdue, ready for payment processing, and share the same currency and billing entity. Payment collection and email delivery are asynchronous.
-Requires the product catalog to be enabled and payment_request write permission on the API key.
+Creates a payment request for the outstanding balances of the customer’s matching invoices and sends the \fBpayment_request.created\fR webhook. Lago attempts collection in the background when a payment provider is available. If it cannot start collection, it queues a payment request email. A successful response means the request was created.
+
+.PP
+Lago ignores invoice IDs that do not match one of this customer’s non-deleted invoices. If none match, or the customer is unknown, the request returns 404. The matched invoices must be overdue, ready for payment, and share a currency and billing entity. A premium license is required.
+
+.PP
+Requires the product catalog to be enabled and \fBpayment_request\fR write permission on the API key.
 
 
 .SH OPTIONS
 \fB--email\fP=""
-	Recipient email. Defaults to the customer email.
+	Email address to send the payment request to. Defaults to the customer's 'email'.
 
 .PP
 \fB--external-customer-id\fP=""
-	External customer identifier.
+	ID in your system of the customer to ask for payment, its 'external_id'. An unknown customer returns a 404 error.
 
 .PP
 \fB-h\fP, \fB--help\fP[=false]
@@ -32,15 +37,15 @@ Requires the product catalog to be enabled and payment_request write permission 
 
 .PP
 \fB--lago-invoice-ids\fP=""
-	Customer invoices to include.
+	Lago IDs of the customer's overdue invoices to collect together. Lago ignores IDs that do not match one of this customer’s non-deleted invoices, and returns a 404 error when none match. The invoices must be ready for payment processing and share one currency and one billing entity, otherwise the request returns a 422 error.
 
 .PP
 \fB--payment-method-payment-method-id\fP=""
-	Identifier of a payment method belonging to the customer.
+	Lago ID of a saved payment method of the billed customer. When omitted with the 'provider' type, Lago charges the customer's default payment method.
 
 .PP
 \fB--payment-method-payment-method-type\fP=""
-	How the payment is collected.; one of: provider, manual
+	How to collect the payment. 'provider' charges a payment method through the customer's payment provider. 'manual' skips the automatic charge, for a payment you record yourself. Set it to 'provider' when you send 'payment_method_id'.; one of: provider, manual
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS

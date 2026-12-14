@@ -4,7 +4,9 @@ Create product category
 
 ### Synopsis
 
-Requires the product catalog to be enabled and product_category write permission on the API key.
+Creates a product category. Products join it through their `product_category_code`. Lago sends the `product_category.created` webhook.
+
+Requires the product catalog to be enabled and `product_category` write permission on the API key.
 
 ```
 lago v2 product-categories create [flags]
@@ -20,12 +22,12 @@ lago v2 product-categories create [flags]
 ### Options
 
 ```
-      --code string                   Unique code within the organization.
-      --description string            Internal description.
+      --code string                   Unique code of the product category in the organization. Products and the category endpoints refer to the category by this code. Letters, digits, '_', '-' and '.' are allowed. On update, it cannot change once a rate card of one of its products is applied to a plan or a contract.
+      --description string            Free-text description of the product category. Send 'null' to remove it.
   -h, --help                          help for create
       --input string                  Complete JSON request body or @file.json
-      --invoice-display-name string   Name used on invoices. Defaults to the name when blank.
-      --name string                   Name shown in the catalog.
+      --invoice-display-name string   Name of the category on invoices, where it groups the fees of its products. Lago uses 'name' when it is blank or 'null'.
+      --name string                   Name of the product category, shown in the Lago app. Invoices use it when 'invoice_display_name' is blank.
 ```
 
 ### Options inherited from parent commands

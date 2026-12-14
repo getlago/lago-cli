@@ -4,7 +4,7 @@ Create subscription alert(s)
 
 ### Synopsis
 
-This endpoint allows you to create alerts for a subscription. Send a single alert object wrapped in `alert` key to create one alert, or an array of alert objects wrapped in `alerts` key to create multiple alerts atomically.
+This endpoint allows you to create alerts for a subscription. Send a single alert object wrapped in `alert` key to create one alert, or an array of alert objects wrapped in `alerts` key to create multiple alerts atomically. A subscription accepts one alert per alert type, and one alert per pair of alert type and billable metric for the types based on a billable metric. A second one returns a `422` error with `alert_already_exists` on `base`. The code of the alert must be unique among the alerts of the subscription, and a code already taken returns a `422` error with `value_already_exist` on `code`.
 
 ```
 lago subscriptions create-subscription-alert <external_id> [flags]

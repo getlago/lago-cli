@@ -2,7 +2,7 @@
 .TH "LAGO" "1" "Sep 2026" "Lago CLI" "Lago CLI Manual"
 
 .SH NAME
-lago-v2-api-logs-get - Retrieve api log
+lago-v2-api-logs-get - Retrieve API log
 
 
 .SH SYNOPSIS
@@ -10,8 +10,13 @@ lago-v2-api-logs-get - Retrieve api log
 
 
 .SH DESCRIPTION
-Requires a premium license and available log storage. No expansions are supported.
-Requires the product catalog to be enabled and api_log read permission on the API key.
+Retrieves one logged API request with its body and the response Lago returned. No expansions are supported.
+
+.PP
+Lago returns 403 \fBfeature_unavailable\fR if the instance lacks a premium license or API logging is unavailable.
+
+.PP
+Requires the product catalog to be enabled and \fBapi_log\fR read permission on the API key.
 
 
 .SH OPTIONS

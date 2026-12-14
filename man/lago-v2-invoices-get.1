@@ -10,13 +10,18 @@ lago-v2-invoices-get - Retrieve invoice
 
 
 .SH DESCRIPTION
-Returns a product-catalog invoice. Legacy-only invoices return 404. Expanding more than 1000 fees returns 400 expansion_too_large.
-Requires the product catalog to be enabled and invoice read permission on the API key.
+Retrieves an invoice of the product catalog by its Lago ID. Use \fBexpands[]\fR to include its fees, taxes, customer, contracts, custom sections or errors.
+
+.PP
+\fBexpands[]=fees\fR on an invoice with more than 1,000 fees returns 400 \fBexpansion_too_large\fR\&. Page through its fees with \fBGET /fees?lago_invoice_id={lago_id}\fR instead.
+
+.PP
+Requires the product catalog to be enabled and \fBinvoice\fR read permission on the API key.
 
 
 .SH OPTIONS
 \fB--expands\fP=""
-	Relationships to include in this response. Only one expansion level is supported.
+	Related records to include in the invoice, one level deep. Repeat the parameter for each one, as in 'expands[]=fees&expands[]=customer'. Another name returns 400 'invalid_expand'.
 
 .PP
 \fB-h\fP, \fB--help\fP[=false]

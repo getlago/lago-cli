@@ -4,8 +4,9 @@ Delete rate card
 
 ### Synopsis
 
-Deletes an unused rate card and its rates. Cards attached to plans or subscriptions cannot be deleted.
-Requires the product catalog to be enabled and rate_card write permission on the API key.
+Deletes the rate card and its rates. A card applied to a plan or a contract cannot be deleted and returns 422. Lago sends the `rate_card.deleted` webhook.
+
+Requires the product catalog to be enabled and `rate_card` write permission on the API key.
 
 ```
 lago v2 rate-cards delete <code> [flags]

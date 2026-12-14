@@ -4,10 +4,9 @@ Delete a tax
 
 ### Synopsis
 
-Deletes a tax identified by its code and returns it with a non-null deleted_at timestamp.
-Requires the product catalog to be enabled and tax write permission on the API key.
-Deleted taxes are no longer returned by listing or retrieval. An unknown or already deleted tax returns 404.
-Taxes have no supported expansions; a nonempty expands[] returns 400 before deletion.
+Deletes the tax and removes it from every billing entity, customer, plan, rate card and wallet that applied it. Lago removes it from draft invoices and refreshes them. Finalized invoices keep it. The response returns the tax with its `deleted_at`. A deleted tax returns 404, and its code can be used again.
+
+Requires the product catalog to be enabled and `tax` write permission on the API key.
 
 ```
 lago v2 taxes delete <code> [flags]

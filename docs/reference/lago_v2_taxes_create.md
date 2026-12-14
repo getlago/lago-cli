@@ -4,11 +4,9 @@ Create a tax
 
 ### Synopsis
 
-Creates a tax rate for the organization.
-Requires the product catalog to be enabled and tax write permission on the API key.
-Name, code and rate are required. A code already used by another tax of the organization, including a deleted one, returns 422.
-The applied_to_organization parameter is ignored and is not returned. Creating a tax does not assign it to any resource.
-Taxes have no supported expansions; a nonempty expands[] returns 400 before creation.
+Creates a tax. It applies to nothing until a billing entity, customer, plan or rate card lists its code in `tax_codes`. A `code` already used by another tax that is not deleted returns 422. The `applied_to_organization` field of API v1 is ignored.
+
+Requires the product catalog to be enabled and `tax` write permission on the API key.
 
 ```
 lago v2 taxes create [flags]
@@ -24,12 +22,12 @@ lago v2 taxes create [flags]
 ### Options
 
 ```
-      --code string          Unique code of the tax within the organization, including deleted taxes. It cannot be blank.
-      --description string   Internal description of the tax. Set to null to clear it.
+      --code string          Unique code of the tax among the organization's taxes that are not deleted. Billing entities, customers, plans and rate cards apply the tax by listing this code in 'tax_codes'. Required on creation and cannot be blank.
+      --description string   Free-text description of the tax. Send 'null' to remove it.
   -h, --help                 help for create
       --input string         Complete JSON request body or @file.json
-      --name string          Name of the tax. It cannot be blank.
-      --rate string          Percentage rate of the tax. Accepts a number or a decimal string.
+      --name string          Name of the tax, shown on invoices next to the taxed amounts. Required on creation and cannot be blank.
+      --rate string          Tax rate in percent, such as '20' for 20%. Accepts a number or a decimal string. Required on creation.
 ```
 
 ### Options inherited from parent commands

@@ -10,8 +10,13 @@ lago-v2-invoices-lose-dispute - Mark an invoice dispute as lost
 
 
 .SH DESCRIPTION
-Marks the payment dispute as lost.
-Requires the product catalog to be enabled and invoice write permission on the API key.
+Records that you lost a payment dispute on the invoice, such as a card chargeback. Lago sets \fBpayment_dispute_lost_at\fR to the current time, sets \fBpayment_overdue\fR to \fBfalse\fR, and sends the \fBinvoice.payment_dispute_lost\fR webhook. A second call keeps the first \fBpayment_dispute_lost_at\fR\&.
+
+.PP
+The invoice must be finalized or voided. A visible catalog invoice in another state returns 422 with \fBnot_disputable\fR\&. A missing, deleted, or generating invoice returns 404.
+
+.PP
+Requires the product catalog to be enabled and \fBinvoice\fR write permission on the API key.
 
 
 .SH OPTIONS

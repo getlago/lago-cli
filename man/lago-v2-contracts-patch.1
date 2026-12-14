@@ -10,26 +10,36 @@ lago-v2-contracts-patch - Update contract
 
 
 .SH DESCRIPTION
-PUT and PATCH both accept partial updates. Omitted fields are unchanged.
-Identifiers and customer are immutable. Lifecycle status determines which other fields can change: a draft is edited like a pending contract.
-Requires the product catalog to be enabled and contract write permission on the API key.
+Updates the supplied contract fields. PUT and PATCH accept the same partial update.
+.IP \(bu 2
+For a draft or pending contract, you can change the name, plan, billing dates, and invoice settings. Changing \fBplan_code\fR replaces its rate cards and wallets, including those attached directly. Changing the start or billing anchor updates the schedule for rate cards that follow it. A pending contract activates if its new start time has arrived. A draft stays a draft until published.
+.IP \(bu 2
+For an active contract, you can change \fBname\fR, \fBended_at\fR, \fBpurchase_order_number\fR, \fBconsolidate_invoice\fR, and \fBinvoice_custom_section\fR\&. Changing the plan, start time, or billing anchor returns 422 with \fBcontract_locked\fR\&.
+.IP \(bu 2
+A terminated or canceled contract returns 422 with \fBcontract_locked\fR\&.
+
+.PP
+The external ID, contract code, and customer are fixed. If you send \fBstatus\fR, use the current value. Lago sends the \fBcontract.updated\fR webhook after a successful update.
+
+.PP
+Requires the product catalog to be enabled and \fBcontract\fR write permission on the API key.
 
 
 .SH OPTIONS
 \fB--billing-anchor-date\fP=""
-	Optional billing anchor.
-
-.PP
-\fB--billing-time\fP=""
-	Whether billing aligns to the calendar or contract anniversary.; one of: calendar, anniversary
+	New billing anchor of the contract. 'null' removes it, so the rate cards align to the start date. Rate cards that follow the contract anchor move with it, and those with an anchor of their own keep it. Only for a draft or pending contract.
 
 .PP
 \fB--consolidate-invoice\fP=""
-	Whether invoices can consolidate compatible contracts.
+	When 'true', the rate cards of the contract billed on the same day can share one invoice with other rate cards of the customer that have the same currency, billing entity, payment method and purchase order number. When 'false', each billing of a rate card of the contract has its own invoice. Can change on an active contract.
+
+.PP
+\fB--contract-code\fP=""
+	Code of the contract to use when several contracts share the external ID, counting contracts of every status. Required in that case, and optional otherwise. Without it, an ambiguous external ID returns a 422 'value_is_mandatory' error on 'contract_code'. A blank value returns a 422 'value_is_invalid' error.
 
 .PP
 \fB--ended-at\fP=""
-	Optional end timestamp. Must be after the start and not already in the past.
+	New planned end, read like 'started_at', or 'null' to remove it. A new end must be in the future (422 'already_ended') and not before 'started_at'. Sending the current end again is accepted, even once it has passed. Can change on an active contract.
 
 .PP
 \fB-h\fP, \fB--help\fP[=false]
@@ -41,31 +51,31 @@ Requires the product catalog to be enabled and contract write permission on the 
 
 .PP
 \fB--invoice-custom-section-invoice-custom-section-codes\fP=""
-	Invoice custom section codes.
+	Codes of the invoice custom sections to show on the invoices of the contract. The list replaces the current selection, and unknown codes are ignored. Ignored while 'skip_invoice_custom_sections' is 'true'. Without a selection, the invoices use the sections of the customer.
 
 .PP
 \fB--invoice-custom-section-skip-invoice-custom-sections\fP=""
-	Whether to skip invoice custom sections.
+	When 'true', removes the selected sections, and the contract adds no invoice custom section to its invoices. When 'false', the invoices show the selected sections, or those of the customer when none is selected.
 
 .PP
 \fB--name\fP=""
-	Contract name.
+	Display name of the contract. 'null' removes it. Can change on an active contract.
 
 .PP
 \fB--plan-code\fP=""
-	Optional plan code. Plan-less contracts use directly attached rate cards.
+	Code of the new plan of the contract. A new plan, or 'null' to remove it, replaces all the applied rate cards and wallets of the contract with those of the new plan, if any. Only for a draft or pending contract.
 
 .PP
 \fB--purchase-order-number\fP=""
-	Purchase order reference.
+	Purchase order number of the customer, copied to the invoices of the contract. Up to 255 characters. 'null' removes it. Can change on an active contract.
 
 .PP
 \fB--started-at\fP=""
-	Start timestamp. Editable on a draft or pending contract. On a pending contract, a start of today or earlier activates it; a draft stays a draft until it is published. An active contract accepts only its stored value.
+	New start of the contract, as an ISO 8601 date and time. A value without a UTC offset is read in the timezone of the customer. 'null' keeps the current start. A pending contract whose new start is now or earlier becomes active at once. A draft stays a draft until it is published. Only for a draft or pending contract: an active contract accepts only its current value.
 
 .PP
 \fB--status\fP=""
-	Accepted only when it equals the contract's current status, as when sending back a contract read from the API. Any other value answers 422 value_is_invalid, and so does null. A status changes only by publishing or deleting the contract. Since Lago v1.58.0; earlier servers ignore it.; one of: draft, pending, active
+	Omit this field or send the current status. Sending a different status or null returns 422 with 'value_is_invalid' on 'status'. Publish a draft to start billing it. Lago activates a pending contract when its start time arrives. Versions before v1.58.0 ignore this field.; one of: draft, pending, active
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS

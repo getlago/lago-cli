@@ -4,8 +4,9 @@ Retrieve plan
 
 ### Synopsis
 
-Returns the record without nested relationships unless a supported expansion is requested.
-Requires the product catalog to be enabled and plan read permission on the API key.
+Retrieves a catalog plan by its code. Request `expands[]=taxes` to include its taxes and `expands[]=metadata` to include its metadata.
+
+Requires the product catalog to be enabled and `plan` read permission on the API key.
 
 ```
 lago v2 catalog-plans get <code> [flags]
@@ -20,7 +21,7 @@ lago v2 catalog-plans get <code> [flags]
 ### Options
 
 ```
-      --expands string            Relationships to include in this response. Only one expansion level is supported.
+      --expands string            Related records to include in the response, one level deep. Repeat 'expands[]' to request several. Any other name returns a 400 error.
   -h, --help                      help for get
       --watch                     Poll and re-render when the response changes
       --watch-interval duration   Polling interval used with --watch (default 2s)
