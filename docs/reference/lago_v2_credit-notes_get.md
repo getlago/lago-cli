@@ -4,8 +4,9 @@ Retrieve credit note
 
 ### Synopsis
 
-Retrieves a finalized credit note. Draft or unknown credit notes return 404.
-Requires the product catalog to be enabled and credit_note read permission on the API key.
+Retrieves a finalized credit note by its Lago ID. Use `expands[]` to include its items, taxes, customer, errors or metadata. A draft credit note, on a draft invoice, returns 404.
+
+Requires the product catalog to be enabled and `credit_note` read permission on the API key.
 
 ```
 lago v2 credit-notes get <lago_id> [flags]
@@ -20,7 +21,7 @@ lago v2 credit-notes get <lago_id> [flags]
 ### Options
 
 ```
-      --expands string            Relationships to include in this response. Only one expansion level is supported.
+      --expands string            Related records to include in the credit note, one level deep. Repeat the parameter for each one, as in 'expands[]=items&expands[]=applied_taxes'. Another name returns 400 'invalid_expand'.
   -h, --help                      help for get
       --watch                     Poll and re-render when the response changes
       --watch-interval duration   Polling interval used with --watch (default 2s)

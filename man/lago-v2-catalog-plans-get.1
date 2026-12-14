@@ -10,13 +10,15 @@ lago-v2-catalog-plans-get - Retrieve plan
 
 
 .SH DESCRIPTION
-Returns the record without nested relationships unless a supported expansion is requested.
-Requires the product catalog to be enabled and plan read permission on the API key.
+Retrieves a catalog plan by its code. Request \fBexpands[]=taxes\fR to include its taxes and \fBexpands[]=metadata\fR to include its metadata.
+
+.PP
+Requires the product catalog to be enabled and \fBplan\fR read permission on the API key.
 
 
 .SH OPTIONS
 \fB--expands\fP=""
-	Relationships to include in this response. Only one expansion level is supported.
+	Related records to include in the response, one level deep. Repeat 'expands[]' to request several. Any other name returns a 400 error.
 
 .PP
 \fB-h\fP, \fB--help\fP[=false]

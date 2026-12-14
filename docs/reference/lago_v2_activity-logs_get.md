@@ -4,8 +4,11 @@ Retrieve activity log
 
 ### Synopsis
 
-Requires a premium license and available log storage. No expansions are supported.
-Requires the product catalog to be enabled and activity_log read permission on the API key.
+Retrieves one recorded action, with the user who made it, the affected resource and the recorded changes. No expansions are supported.
+
+Lago returns 403 `feature_unavailable` if the instance lacks a premium license or activity logging is unavailable.
+
+Requires the product catalog to be enabled and `activity_log` read permission on the API key.
 
 ```
 lago v2 activity-logs get <activity_id> [flags]

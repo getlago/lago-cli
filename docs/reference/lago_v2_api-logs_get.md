@@ -1,11 +1,14 @@
 ## lago v2 api-logs get
 
-Retrieve api log
+Retrieve API log
 
 ### Synopsis
 
-Requires a premium license and available log storage. No expansions are supported.
-Requires the product catalog to be enabled and api_log read permission on the API key.
+Retrieves one logged API request with its body and the response Lago returned. No expansions are supported.
+
+Lago returns 403 `feature_unavailable` if the instance lacks a premium license or API logging is unavailable.
+
+Requires the product catalog to be enabled and `api_log` read permission on the API key.
 
 ```
 lago v2 api-logs get <request_id> [flags]

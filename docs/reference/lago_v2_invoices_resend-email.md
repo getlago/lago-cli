@@ -4,8 +4,11 @@ Resend an invoice email
 
 ### Synopsis
 
-Queues an email for a finalized invoice. Requires a premium license, valid recipients and billing entity email configuration.
-Requires the product catalog to be enabled and invoice write permission on the API key.
+Sends the invoice email again, to the customer or to the recipients in the body. Lago sends it in the background and answers 200 with an empty body.
+
+Requires a premium license, otherwise Lago returns 403 `premium_license_required`. The invoice must be finalized, otherwise Lago returns 422 `invoice_not_finalized`. Lago also returns 422 when the billing entity has no email or sender address, when the invoice has a zero fees amount, when no recipient is left, or when an address is not valid.
+
+Requires the product catalog to be enabled and `invoice` write permission on the API key.
 
 ```
 lago v2 invoices resend-email <lago_id> [flags]
@@ -21,11 +24,11 @@ lago v2 invoices resend-email <lago_id> [flags]
 ### Options
 
 ```
-      --bcc string     Additional recipients.
-      --cc string      Additional recipients.
+      --bcc string     Email addresses to copy on the email without showing them to the other recipients.
+      --cc string      Email addresses to copy on the email. Every recipient can see them.
   -h, --help           help for resend-email
       --input string   Complete JSON request body or @file.json
-      --to string      Recipients. When omitted or empty, the customer email is used.
+      --to string      Email addresses to send the document to. When omitted or empty, Lago sends it to the customer's email address.
 ```
 
 ### Options inherited from parent commands

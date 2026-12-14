@@ -10,8 +10,13 @@ lago-v2-invoices-retry-payment - Retry invoice payment
 
 
 .SH DESCRIPTION
-Retries collection using the selected or default payment method.
-Requires the product catalog to be enabled and invoice write permission on the API key.
+Starts a new payment attempt for the invoice. Lago charges the payment method in the body, or else the payment method of the invoice's contract or the customer's default one. The charge runs in the background through the customer's payment provider, and Lago answers 200 with an empty body. Follow \fBpayment_status\fR or the payment webhooks for the outcome. When the customer has no payment provider, Lago sends the \fBinvoice.payment_failure\fR webhook with \fBcustomer_must_have_payment_provider\fR\&.
+
+.PP
+Draft, voided and paid invoices return 422 \fBinvalid_status\fR\&. An invoice whose payment is still being processed returns 422 \fBpayment_processor_is_currently_handling_payment\fR\&. A payment method that Lago cannot use, such as one of another customer or a Stripe shared payment token, returns 422 \fBinvalid_payment_method\fR\&.
+
+.PP
+Requires the product catalog to be enabled and \fBinvoice\fR write permission on the API key.
 
 
 .SH OPTIONS
@@ -24,11 +29,11 @@ Requires the product catalog to be enabled and invoice write permission on the A
 
 .PP
 \fB--payment-method-id\fP=""
-	Identifier of a payment method belonging to the customer.
+	Lago ID of a saved payment method of the billed customer. When omitted with the 'provider' type, Lago charges the customer's default payment method.
 
 .PP
 \fB--payment-method-type\fP=""
-	How the payment is collected.; one of: provider, manual
+	How to collect the payment. 'provider' charges a payment method through the customer's payment provider. 'manual' skips the automatic charge, for a payment you record yourself. Set it to 'provider' when you send 'payment_method_id'.; one of: provider, manual
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS

@@ -10,8 +10,10 @@ lago-v2-payments-get - Retrieve payment
 
 
 .SH DESCRIPTION
-Returns the payment without nested relationships. No expansions are supported.
-Requires the product catalog to be enabled and payment read permission on the API key.
+Retrieves a payment by its Lago ID. A payment of an invoice in the \fBgenerating\fR, \fBopen\fR, \fBclosed\fR or \fBdeleted\fR status returns a 404 error. No expansions are supported.
+
+.PP
+Requires the product catalog to be enabled and \fBpayment\fR read permission on the API key.
 
 
 .SH OPTIONS

@@ -10,8 +10,13 @@ lago-v2-invoices-payment-url - Create an invoice payment URL
 
 
 .SH DESCRIPTION
-Creates a payment URL for a catalog invoice. A payment provider rate limit returns 429.
-Requires the product catalog to be enabled and invoice write permission on the API key.
+Returns the URL of a payment page hosted by the customer's payment provider, where the customer can pay the invoice. Lago reuses the open payment page of the invoice until it expires.
+
+.PP
+The invoice must be finalized and not paid yet, otherwise Lago returns 422 \fBinvalid_invoice_status_or_payment_status\fR\&. The customer needs a payment provider and a customer account at that provider: without them, Lago returns 422 \fBno_linked_payment_provider\fR, \fBmissing_payment_provider\fR or \fBmissing_payment_provider_customer\fR\&. GoCardless returns 422 \fBinvalid_payment_provider\fR\&. A Stripe customer that pays only with shared payment tokens returns 422 \fBpayment_url_not_available_for_shared_payment_token\fR\&. When Stripe limits the request rate, Lago returns 429: retry later.
+
+.PP
+Requires the product catalog to be enabled and \fBinvoice\fR write permission on the API key.
 
 
 .SH OPTIONS

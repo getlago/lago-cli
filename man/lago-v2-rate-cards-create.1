@@ -10,32 +10,35 @@ lago-v2-rate-cards-create - Create rate card
 
 
 .SH DESCRIPTION
-Requires the product catalog to be enabled and rate_card write permission on the API key.
+Creates a rate card that prices a product, or the usage that one of its filters selects. Send \fBrates\fR to set its prices in the same request, or add them later with the rate endpoints. An unknown \fBproduct_code\fR, \fBproduct_filter_code\fR or tax code returns 404. Lago sends the \fBrate_card.created\fR webhook, without \fBrate_card_rate.created\fR webhooks for the rates sent here.
+
+.PP
+Requires the product catalog to be enabled and \fBrate_card\fR write permission on the API key.
 
 
 .SH OPTIONS
 \fB--applied-pricing-unit-code\fP=""
-	Pricing unit code, or null for currency pricing.
+	Code of the pricing unit that the rates of the card are expressed in. Each rate then needs 'applied_pricing_unit_conversion_rate'. 'null' prices directly in 'currency'. A code that is not a pricing unit of the organization returns 422.
 
 .PP
 \fB--billing-timing\fP=""
-	When fees are billed.; one of: arrears, advance
+	When Lago bills the fees of the card. 'arrears' bills at the end of each billing period. 'advance' bills a 'fixed' product at the start of the period, and a 'metered' product as its usage events arrive. Defaults to 'arrears'.; one of: arrears, advance
 
 .PP
 \fB--code\fP=""
-	Unique code within the organization.
+	Unique code of the rate card among the organization's rate cards that are not deleted. Plans, contracts and the rate card endpoints refer to the card by this code. Letters, digits, '_', '-' and '.' are allowed.
 
 .PP
 \fB--currency\fP=""
-	ISO 4217 billing currency.
+	Three-letter ISO 4217 code of the currency the card bills in. Plans and contracts can apply the card only in their own currency.
 
 .PP
 \fB--description\fP=""
-	Internal description.
+	Free-text description of the rate card.
 
 .PP
 \fB--display-on-invoice\fP=""
-	Whether generated fees are shown on invoices.
+	Whether the fees of the card appear on invoices. Defaults to 'true'. 'false' is allowed only for a 'metered' product billed in 'advance': Lago then creates each fee without an invoice.
 
 .PP
 \fB-h\fP, \fB--help\fP[=false]
@@ -47,31 +50,31 @@ Requires the product catalog to be enabled and rate_card write permission on the
 
 .PP
 \fB--name\fP=""
-	Name shown in the catalog.
+	Name of the rate card, shown in the Lago app.
 
 .PP
 \fB--product-code\fP=""
-	Code of the product being priced.
+	Code of the product the card prices. An unknown code returns 404. It cannot change after creation.
 
 .PP
 \fB--product-filter-code\fP=""
-	Filter code belonging to this product.
+	Code of a filter of the product, to price only the usage that the filter selects. Omit it or send 'null' to price the product without a filter. An unknown code returns 404. It cannot change after creation.
 
 .PP
 \fB--proration\fP=""
-	Whether charges are prorated.
+	Whether Lago prorates the fees of a partial billing period. For a 'metered' product, the billable metric must be 'recurring' and must not use 'weighted_sum_agg'. Defaults to 'false'.
 
 .PP
 \fB--rates\fP=""
-	Initial effective-dated rates. A failure rolls back the card and its rates.
+	Rates to create with the card, in array order. The first can start as early as January 1, 1970 UTC. Omitting its start date uses that date. Each additional rate needs a unique start of today or later, after any rate already in effect. Future rates can be supplied out of date order. If any rate fails, Lago rolls back the card and all its rates.
 
 .PP
 \fB--regroup-paid-fees\fP=""
-	Only for hidden advance fees. Null keeps paid fees standalone.; one of: invoice,
+	What Lago does with the paid fees of a card whose 'display_on_invoice' is 'false'. 'invoice' groups them into an invoice at the end of the billing period. 'null' leaves them without an invoice. 'invoice' is allowed only with 'billing_timing' 'advance' and 'display_on_invoice' 'false'.; one of: invoice,
 
 .PP
 \fB--tax-codes\fP=""
-	Tax codes to assign. An empty array clears the assignments.
+	Codes of the taxes applied to the fees of the card. An unknown code returns 404.
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS

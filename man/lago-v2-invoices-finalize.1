@@ -10,8 +10,16 @@ lago-v2-invoices-finalize - Finalize a draft invoice
 
 
 .SH DESCRIPTION
-Refreshes and finalizes a draft invoice. A non-draft invoice returns 404. Only subscription and contract invoices support finalization; other invoice types return 403. If provider taxes are already pending, the request returns 403 with cannot_finalize_with_pending_taxes. If this request starts fetching provider taxes, it returns 200 with the invoice in pending status; finalization completes after the taxes are applied.
-Requires the product catalog to be enabled and invoice write permission on the API key.
+Recalculates a draft invoice, then finalizes it. Lago assigns the final number, sets the issue and due dates, applies the customer's available credit notes, and finalizes the draft credit notes of the invoice. It then sends the \fBinvoice.created\fR webhook, generates the PDF, emails the invoice when the email settings of the billing entity include it, and starts the payment with the customer's payment provider.
+
+.PP
+When the customer's taxes come from a tax provider, Lago answers 200 with the invoice in \fBpending\fR status, and finalizes it once the taxes are applied. A draft already waiting for provider taxes returns 403 \fBcannot_finalize_with_pending_taxes\fR\&. A zero-amount draft becomes \fBclosed\fR instead of \fBfinalized\fR when the customer or billing entity does not finalize zero-amount invoices.
+
+.PP
+Only \fBcontract\fR invoices can be finalized. Other types return 403. An invoice that is not a draft returns 404.
+
+.PP
+Requires the product catalog to be enabled and \fBinvoice\fR write permission on the API key.
 
 
 .SH OPTIONS

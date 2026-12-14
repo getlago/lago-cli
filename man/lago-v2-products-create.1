@@ -10,21 +10,23 @@ lago-v2-products-create - Create product
 
 
 .SH DESCRIPTION
-Creates a fixed or metered product. Metered products require billable_metric_code; fixed products reject it.
-Requires the product catalog to be enabled and product write permission on the API key.
+Creates a product. A \fBmetered\fR product needs \fBbillable_metric_code\fR, and a \fBfixed\fR product must not send one. An unknown \fBbillable_metric_code\fR or \fBproduct_category_code\fR returns 404. Lago sends the \fBproduct.created\fR webhook.
+
+.PP
+Requires the product catalog to be enabled and \fBproduct\fR write permission on the API key.
 
 
 .SH OPTIONS
 \fB--billable-metric-code\fP=""
-	Billable metric code. Required for metered products and not allowed for fixed products.
+	Code of the billable metric that measures the usage of the product. Required when 'product_type' is 'metered' and rejected when it is 'fixed'. An unknown code returns 404. It cannot change after creation.
 
 .PP
 \fB--code\fP=""
-	Unique code within the organization.
+	Unique code of the product in the organization. Rate cards and the product endpoints refer to the product by this code. Letters, digits, '_', '-' and '.' are allowed.
 
 .PP
 \fB--description\fP=""
-	Internal description.
+	Free-text description of the product.
 
 .PP
 \fB-h\fP, \fB--help\fP[=false]
@@ -36,19 +38,19 @@ Requires the product catalog to be enabled and product write permission on the A
 
 .PP
 \fB--invoice-display-name\fP=""
-	Name used on invoices. Defaults to the name when blank.
+	Name of the product on invoices. Lago uses 'name' when it is blank or 'null'.
 
 .PP
 \fB--name\fP=""
-	Name shown in the catalog.
+	Name of the product, shown in the Lago app. Invoices use it when 'invoice_display_name' is blank.
 
 .PP
 \fB--product-category-code\fP=""
-	Category code. Omit or clear it to leave the product uncategorized.
+	Code of the category the product belongs to. Omit it, or send 'null' or an empty string, to leave the product uncategorized. An unknown code returns 404.
 
 .PP
 \fB--product-type\fP=""
-	Type of product. Metered products require a billable metric; fixed products must not reference one.; one of: metered, fixed
+	How the product is billed. A 'metered' product prices the usage that its billable metric measures. A 'fixed' product has no billable metric and bills one fee per billing period. It cannot change after creation.; one of: metered, fixed
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS

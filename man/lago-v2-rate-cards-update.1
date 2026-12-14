@@ -10,34 +10,35 @@ lago-v2-rate-cards-update - Update rate card
 
 
 .SH DESCRIPTION
-PUT and PATCH both accept partial updates. Omitted fields are unchanged.
-Product and product filter are fixed at creation. Once any rate exists, currency, applied_pricing_unit_code, billing_timing, proration, regroup_paid_fees and display_on_invoice cannot change. Code and currency also cannot change while the card is attached to a plan or contract. Tax assignments remain editable.
-Requires the product catalog to be enabled and rate_card write permission on the API key.
+Updates the fields sent and keeps the others. The product and the product filter cannot change. Once the card has a rate, a new \fBcurrency\fR, \fBapplied_pricing_unit_code\fR, \fBbilling_timing\fR, \fBproration\fR, \fBregroup_paid_fees\fR or \fBdisplay_on_invoice\fR returns 422. Once the card is applied to a plan or a contract, a new \fBcode\fR or \fBcurrency\fR returns 422. \fBtax_codes\fR stays editable. Lago sends the \fBrate_card.updated\fR webhook.
+
+.PP
+Requires the product catalog to be enabled and \fBrate_card\fR write permission on the API key.
 
 
 .SH OPTIONS
 \fB--applied-pricing-unit-code\fP=""
-	Pricing unit code, or null for currency pricing.
+	Code of the pricing unit that the rates of the card are expressed in. 'null' prices directly in 'currency'. It cannot change once the card has a rate.
 
 .PP
 \fB--billing-timing\fP=""
-	When fees are billed.; one of: arrears, advance
+	When Lago bills the fees of the card. 'arrears' bills at the end of each billing period. 'advance' bills a 'fixed' product at the start of the period, and a 'metered' product as its usage events arrive. It cannot change once the card has a rate.; one of: arrears, advance
 
 .PP
 \fB--code\fP=""
-	Unique code within the organization.
+	New unique code of the rate card among the organization's rate cards that are not deleted. Letters, digits, '_', '-' and '.' are allowed. It cannot change once the card is applied to a plan or a contract.
 
 .PP
 \fB--currency\fP=""
-	ISO 4217 billing currency.
+	Three-letter ISO 4217 code of the currency the card bills in. It cannot change once the card has a rate or is applied to a plan or a contract.
 
 .PP
 \fB--description\fP=""
-	Internal description.
+	Free-text description of the rate card. Send 'null' to remove it.
 
 .PP
 \fB--display-on-invoice\fP=""
-	Whether generated fees are shown on invoices.
+	Whether the fees of the card appear on invoices. 'false' is allowed only for a 'metered' product billed in 'advance'. It cannot change once the card has a rate.
 
 .PP
 \fB-h\fP, \fB--help\fP[=false]
@@ -49,19 +50,19 @@ Requires the product catalog to be enabled and rate_card write permission on the
 
 .PP
 \fB--name\fP=""
-	Name shown in the catalog.
+	Name of the rate card, shown in the Lago app.
 
 .PP
 \fB--proration\fP=""
-	Whether charges are prorated.
+	Whether Lago prorates the fees of a partial billing period. For a 'metered' product, the billable metric must be 'recurring' and must not use 'weighted_sum_agg'. It cannot change once the card has a rate.
 
 .PP
 \fB--regroup-paid-fees\fP=""
-	Only for hidden advance fees. Null keeps paid fees standalone.; one of: invoice,
+	What Lago does with the paid fees of a card whose 'display_on_invoice' is 'false'. 'invoice' groups them into an invoice at the end of the billing period, and 'null' leaves them without an invoice. It cannot change once the card has a rate.; one of: invoice,
 
 .PP
 \fB--tax-codes\fP=""
-	Tax codes to assign. An empty array clears the assignments.
+	Codes of the taxes applied to the fees of the card. The list replaces the current taxes, and an empty array removes them all. An unknown code returns 404. Lago refreshes the draft invoices that hold fees of the card.
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS

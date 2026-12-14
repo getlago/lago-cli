@@ -4,8 +4,9 @@ Retrieve payment receipt
 
 ### Synopsis
 
-Returns the record without nested relationships unless a supported expansion is requested.
-Requires the product catalog to be enabled and invoice read permission on the API key.
+Retrieves a payment receipt by its Lago ID, with links to its files. Use `expands[]=payment` to include the payment it acknowledges.
+
+Requires the product catalog to be enabled and `invoice` read permission on the API key.
 
 ```
 lago v2 payment-receipts get <lago_id> [flags]
@@ -20,7 +21,7 @@ lago v2 payment-receipts get <lago_id> [flags]
 ### Options
 
 ```
-      --expands string            Relationships to include in this response. Only one expansion level is supported.
+      --expands string            Related records to include in this response. An unsupported name returns a 400 'invalid_expand' error.
   -h, --help                      help for get
       --watch                     Poll and re-render when the response changes
       --watch-interval duration   Polling interval used with --watch (default 2s)

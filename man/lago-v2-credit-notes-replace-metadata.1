@@ -10,8 +10,13 @@ lago-v2-credit-notes-replace-metadata - Replace credit note metadata
 
 
 .SH DESCRIPTION
-The credit note must be finalized. POST replaces all metadata; PUT and PATCH merge keys; DELETE clears all metadata. The response contains only the metadata object or null.
-Requires the product catalog to be enabled and credit_note write permission on the API key.
+Replaces all the metadata of a credit note with the object in the body. Keys missing from the body are removed. An omitted \fBmetadata\fR sets an empty object. The response holds only the metadata.
+
+.PP
+A draft credit note returns 404. More than 50 keys, a key over 100 characters or a value over 255 characters returns 422.
+
+.PP
+Requires the product catalog to be enabled and \fBcredit_note\fR write permission on the API key.
 
 
 .SH OPTIONS

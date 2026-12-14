@@ -10,17 +10,22 @@ lago-v2-credit-notes-resend-email - Resend a credit note email
 
 
 .SH DESCRIPTION
-Queues an email for a finalized credit note. Requires a premium license and valid billing entity email settings.
-Requires the product catalog to be enabled and credit_note write permission on the API key.
+Sends the credit note email again, to the customer or to the recipients in the body. Lago sends it in the background and answers 200 with an empty body.
+
+.PP
+Requires a premium license, otherwise Lago returns 403 \fBpremium_license_required\fR\&. Lago returns 422 when the billing entity of the credited invoice has no email or sender address, when no recipient is left, or when an address is not valid.
+
+.PP
+Requires the product catalog to be enabled and \fBcredit_note\fR write permission on the API key.
 
 
 .SH OPTIONS
 \fB--bcc\fP=""
-	Additional recipients.
+	Email addresses to copy on the email without showing them to the other recipients.
 
 .PP
 \fB--cc\fP=""
-	Additional recipients.
+	Email addresses to copy on the email. Every recipient can see them.
 
 .PP
 \fB-h\fP, \fB--help\fP[=false]
@@ -32,7 +37,7 @@ Requires the product catalog to be enabled and credit_note write permission on t
 
 .PP
 \fB--to\fP=""
-	Recipients. When omitted or empty, the customer email is used.
+	Email addresses to send the document to. When omitted or empty, Lago sends it to the customer's email address.
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS

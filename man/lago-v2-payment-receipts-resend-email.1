@@ -10,17 +10,22 @@ lago-v2-payment-receipts-resend-email - Resend a payment receipt email
 
 
 .SH DESCRIPTION
-Queues an email for a receipt. Requires a premium license, valid recipients and billing entity email configuration. Returns an empty success body. Authorization uses invoice write permission.
-Requires the product catalog to be enabled and invoice write permission on the API key.
+Sends the payment receipt by email again, in a background job, and returns an empty body. Without \fBto\fR, Lago sends it to the customer's \fBemail\fR\&. Lago sends it even when the billing entity's \fBemail_settings\fR leave out \fBpayment_receipt.created\fR\&.
+
+.PP
+The organization needs a premium license: otherwise the request returns a 403 \fBpremium_license_required\fR error. A billing entity without an email address or sender address, a request without any recipient, or an invalid address returns a 422 error. A receipt whose invoice or payment request no longer exists returns a 422 \fBpayable_not_found\fR error.
+
+.PP
+Requires the product catalog to be enabled and \fBinvoice\fR write permission on the API key.
 
 
 .SH OPTIONS
 \fB--bcc\fP=""
-	Additional recipients.
+	Email addresses to copy on the email without showing them to the other recipients.
 
 .PP
 \fB--cc\fP=""
-	Additional recipients.
+	Email addresses to copy on the email. Every recipient can see them.
 
 .PP
 \fB-h\fP, \fB--help\fP[=false]
@@ -32,7 +37,7 @@ Requires the product catalog to be enabled and invoice write permission on the A
 
 .PP
 \fB--to\fP=""
-	Recipients. When omitted or empty, the customer email is used.
+	Email addresses to send the document to. When omitted or empty, Lago sends it to the customer's email address.
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS

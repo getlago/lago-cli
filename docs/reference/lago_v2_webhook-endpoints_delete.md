@@ -4,8 +4,9 @@ Delete webhook endpoint
 
 ### Synopsis
 
-Permanently deletes the endpoint and its delivery records. Returns the deleted endpoint configuration without a deleted_at field. Expansions are not supported; a nonempty expands[] returns 400 expand_not_supported.
-Requires the product catalog to be enabled and webhook_endpoint write permission on the API key.
+Permanently deletes the webhook endpoint, its signing keys and its delivery history. Lago stops sending webhooks to its URL. The response holds the deleted endpoint. It has no `deleted_at` field because the endpoint is not kept. Expansions are not supported, and a nonempty `expands[]` returns 400 `expand_not_supported`.
+
+Requires the product catalog to be enabled and `webhook_endpoint` write permission on the API key.
 
 ```
 lago v2 webhook-endpoints delete <lago_id> [flags]

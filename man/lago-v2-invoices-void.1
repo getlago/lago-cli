@@ -10,17 +10,25 @@ lago-v2-invoices-void - Void an invoice
 
 
 .SH DESCRIPTION
-Voids an eligible invoice. Optional credit note creation requires a premium license.
-Requires the product catalog to be enabled and invoice write permission on the API key.
+Voids a finalized catalog invoice. Lago sets \fBvoided_at\fR, clears \fBpayment_overdue\fR, and sets the amount due to zero. If a provider payment is pending or processing, Lago requests cancellation in the background. Lago sends the \fBinvoice.voided\fR webhook and requests a tax reversal when applicable.
+
+.PP
+With \fBgenerate_credit_note\fR, Lago issues a credit note for \fBcredit_amount\fR plus \fBrefund_amount\fR, and a voided credit note for the rest of the creditable amount. This requires a premium license, otherwise Lago returns 403. Amounts above what the invoice allows return 422 \fBtotal_amount_exceeds_invoice_amount\fR\&.
+
+.PP
+A visible catalog invoice in another state, including one already voided, returns 422 with \fBnot_voidable\fR\&. A missing, deleted, or generating invoice returns 404.
+
+.PP
+Requires the product catalog to be enabled and \fBinvoice\fR write permission on the API key.
 
 
 .SH OPTIONS
 \fB--credit-amount\fP=""
-	Requested credit amount, in cents.
+	Part of the credit note to issue as credit for the customer's next invoices, in cents. Used only when 'generate_credit_note' is 'true'. With 'refund_amount', it cannot exceed the creditable amount of the invoice. Defaults to '0'.
 
 .PP
 \fB--generate-credit-note\fP=""
-	Whether to generate credit notes. Requires a premium license.
+	Whether to issue a credit note for the voided invoice. Requires a premium license. Lago issues a credit note for 'credit_amount' plus 'refund_amount', then a voided credit note for what remains creditable. Defaults to 'false'.
 
 .PP
 \fB-h\fP, \fB--help\fP[=false]
@@ -32,7 +40,7 @@ Requires the product catalog to be enabled and invoice write permission on the A
 
 .PP
 \fB--refund-amount\fP=""
-	Requested refund amount, in cents.
+	Part of the credit note to refund to the customer, in cents. Used only when 'generate_credit_note' is 'true'. It cannot exceed the refundable amount of the invoice. Defaults to '0'.
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS

@@ -1,0 +1,109 @@
+.nh
+.TH "LAGO" "1" "Sep 2026" "Lago CLI" "Lago CLI Manual"
+
+.SH NAME
+lago-v2-features-create - Create a feature
+
+
+.SH SYNOPSIS
+\fBlago v2 features create [flags]\fP
+
+
+.SH DESCRIPTION
+Creates a feature, with up to 50 privileges. A \fBcode\fR already used by another feature that is not deleted returns a 422 \fBvalue_already_exist\fR error on \fBcode\fR\&. A \fBprivileges\fR value that is not a list returns a 422 \fBvalue_is_invalid\fR error on \fBprivileges\fR, and an item that is not an object a 422 \fBvalue_is_invalid\fR error on \fBprivileges[n]\fR\&. More than 50 privileges return a 422 \fBtoo_many_privileges\fR error on \fBprivileges\fR, with \fBmax_items\fR in \fBmeta\fR\&. A repeated privilege \fBcode\fR returns a 422 \fBvalue_already_exist\fR error on \fBprivileges[n].code\fR\&. An invalid privilege field returns a 422 error on \fBprivileges[n].<field>\fR: \fBvalue_is_mandatory\fR for a missing \fBcode\fR, \fBvalue_is_invalid\fR for an unknown \fBvalue_type\fR, and \fBinvalid_format\fR on \fBprivileges[n].select_options\fR for a \fBselect\fR privilege without options. Request \fBexpands[]=privileges\fR to include the created privileges in the response. Lago sends the \fBfeature.created\fR webhook.
+
+.PP
+Requires the product catalog to be enabled and \fBfeature\fR write permission on the API key.
+
+
+.SH OPTIONS
+\fB--code\fP=""
+	Unique code of the feature among the organization's features that are not deleted. Plans and contracts grant the feature by this code. Surrounding spaces are removed. It cannot change after creation.
+
+.PP
+\fB--description\fP=""
+	Free-text description of what the feature gives access to.
+
+.PP
+\fB--expands\fP=""
+	Related records to include in the response. 'privileges' adds the privileges of the feature. Any other name returns 400.
+
+.PP
+\fB-h\fP, \fB--help\fP[=false]
+	help for create
+
+.PP
+\fB--input\fP=""
+	Complete JSON request body or @file.json
+
+.PP
+\fB--name\fP=""
+	Name of the feature, shown in the Lago app.
+
+.PP
+\fB--privileges\fP=""
+	Privileges to create with the feature, at most 50. Each 'code' must be unique within the list. Omit it, or send 'null' or an empty array, to create the feature without privileges.
+
+
+.SH OPTIONS INHERITED FROM PARENT COMMANDS
+\fB--api-key\fP=""
+	Override the Lago API key
+
+.PP
+\fB--api-url\fP=""
+	Override the Lago API URL
+
+.PP
+\fB--confirm\fP=""
+	Confirm a dangerous operation with its resource identifier
+
+.PP
+\fB--dry-run\fP[=false]
+	Print mutating requests without sending them
+
+.PP
+\fB--insecure\fP[=false]
+	Allow insecure HTTP or TLS for self-hosted Lago
+
+.PP
+\fB--mode\fP=""
+	Environment mode: live or test
+
+.PP
+\fB--no-retry\fP[=false]
+	Disable automatic retries
+
+.PP
+\fB-o\fP, \fB--output\fP="table"
+	Output format: table, json, or yaml
+
+.PP
+\fB--profile\fP=""
+	Named profile to use
+
+.PP
+\fB--query\fP=""
+	JMESPath expression applied to the response
+
+.PP
+\fB--timeout\fP=30s
+	Total request timeout
+
+.PP
+\fB--timing\fP[=false]
+	Print request latency breakdown
+
+.PP
+\fB--verbose\fP[=false]
+	Print redacted request and response details
+
+
+.SH EXAMPLE
+.EX
+  lago v2 features create --input @payload.json
+  lago v2 features create --input @payload.json --output json  # full resource
+.EE
+
+
+.SH SEE ALSO
+\fBlago-v2-features(1)\fP

@@ -1,0 +1,107 @@
+.nh
+.TH "LAGO" "1" "Sep 2026" "Lago CLI" "Lago CLI Manual"
+
+.SH NAME
+lago-v2-contract-entitlements-create - Create a contract entitlement
+
+
+.SH SYNOPSIS
+\fBlago v2 contract-entitlements create  [flags]\fP
+
+
+.SH DESCRIPTION
+Grants one feature to the contract, with the values of its privileges, and returns the entitlement as it now applies to the contract. Use it to add a feature that the plan does not grant, or to restore a plan feature removed from the contract: a restored feature gets its plan values back. The values sent are pinned on the contract, even when they equal the plan value. Each call grants one feature: to grant several features, send one call per feature.
+
+.PP
+A feature that already applies to the contract, from the plan or from an earlier grant, returns a 422 \fBvalue_already_exist\fR error on \fBfeature_code\fR\&. A repeated \fBprivilege_code\fR returns a 422 \fBvalue_already_exist\fR error on \fBvalues[n].privilege_code\fR\&. An item without \fBprivilege_code\fR or with a \fBnull\fR value returns a 422 \fBvalue_is_mandatory\fR error on that field, and a value of the wrong type a 422 \fBvalue_is_invalid\fR error on \fBvalues[n].value\fR\&. An unknown feature or privilege code returns a 404 error. A contract has at most 200 entitlements, and a feature at most 50 values.
+
+.PP
+Only a \fBdraft\fR, \fBpending\fR or \fBactive\fR contract can change (422 \fBcontract_not_editable\fR on \fBbase\fR). A \fBcontract_code\fR that is not a non-empty string returns a 422 \fBvalue_is_invalid\fR error on \fBcontract_code\fR, and several contracts sharing the \fBexternal_id\fR without \fBcontract_code\fR a 422 \fBvalue_is_mandatory\fR error on \fBcontract_code\fR\&. Pagination and \fBexpands[]\fR parameters are rejected. Lago sends \fBcontract_entitlement.created\fR when entitlement events are enabled for the organization.
+
+.PP
+Requires the product catalog to be enabled and \fBcontract\fR write permission on the API key.
+
+
+.SH OPTIONS
+\fB--contract-code\fP=""
+	Code of the contract to use when several contracts share the external ID, counting contracts of every status. Required in that case, and optional otherwise. Without it, an ambiguous external ID returns a 422 'value_is_mandatory' error on 'contract_code'. A blank value returns a 422 'value_is_invalid' error.
+
+.PP
+\fB--feature-code\fP=""
+	Code of the feature to grant.
+
+.PP
+\fB-h\fP, \fB--help\fP[=false]
+	help for create
+
+.PP
+\fB--input\fP=""
+	Complete JSON request body or @file.json
+
+.PP
+\fB--values\fP=""
+	Values to set for the privileges of the feature, one item per privilege. Absent, 'null' or an empty list grants the feature without any value.
+
+
+.SH OPTIONS INHERITED FROM PARENT COMMANDS
+\fB--api-key\fP=""
+	Override the Lago API key
+
+.PP
+\fB--api-url\fP=""
+	Override the Lago API URL
+
+.PP
+\fB--confirm\fP=""
+	Confirm a dangerous operation with its resource identifier
+
+.PP
+\fB--dry-run\fP[=false]
+	Print mutating requests without sending them
+
+.PP
+\fB--insecure\fP[=false]
+	Allow insecure HTTP or TLS for self-hosted Lago
+
+.PP
+\fB--mode\fP=""
+	Environment mode: live or test
+
+.PP
+\fB--no-retry\fP[=false]
+	Disable automatic retries
+
+.PP
+\fB-o\fP, \fB--output\fP="table"
+	Output format: table, json, or yaml
+
+.PP
+\fB--profile\fP=""
+	Named profile to use
+
+.PP
+\fB--query\fP=""
+	JMESPath expression applied to the response
+
+.PP
+\fB--timeout\fP=30s
+	Total request timeout
+
+.PP
+\fB--timing\fP[=false]
+	Print request latency breakdown
+
+.PP
+\fB--verbose\fP[=false]
+	Print redacted request and response details
+
+
+.SH EXAMPLE
+.EX
+  lago v2 contract-entitlements create <contract_external_id> --input @payload.json
+  lago v2 contract-entitlements create <contract_external_id> --input @payload.json --output json  # full resource
+.EE
+
+
+.SH SEE ALSO
+\fBlago-v2-contract-entitlements(1)\fP

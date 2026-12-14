@@ -4,8 +4,9 @@ Delete product category
 
 ### Synopsis
 
-Deletes the category and its products, filters, rate cards and rates. A category attached to a plan or subscription cannot be deleted.
-Requires the product catalog to be enabled and product_category write permission on the API key.
+Deletes the category with its products, their filters, rate cards and rates, and the contract alerts on those products. A category with a product whose rate card is applied to a plan or a contract cannot be deleted and returns 422. Lago sends the `product_category.deleted` webhook, and no `product.deleted` webhook for its products.
+
+Requires the product catalog to be enabled and `product_category` write permission on the API key.
 
 ```
 lago v2 product-categories delete <code> [flags]

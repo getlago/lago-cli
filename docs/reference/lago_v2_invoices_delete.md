@@ -4,8 +4,11 @@ Delete invoice
 
 ### Synopsis
 
-Only draft invoices not synchronized to an external integration can be deleted. The response has status deleted; the invoice object does not expose deleted_at.
-Requires the product catalog to be enabled and invoice write permission on the API key.
+Deletes a draft invoice, with its draft credit notes, and sends the `invoice.deleted` webhook. The response returns the invoice with the status `deleted`. The invoice is then no longer listed or retrievable.
+
+A visible catalog invoice in another state returns 422 with `not_deletable`. A missing or already deleted invoice returns 404. A draft already synchronized to an integration returns 422 `invoice_synced_to_external_system`.
+
+Requires the product catalog to be enabled and `invoice` write permission on the API key.
 
 ```
 lago v2 invoices delete <lago_id> [flags]

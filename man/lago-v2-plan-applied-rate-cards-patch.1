@@ -10,9 +10,13 @@ lago-v2-plan-applied-rate-cards-patch - Update applied rate card
 
 
 .SH DESCRIPTION
-PUT and PATCH both accept partial updates. Omitted fields are unchanged.
-Plans attached to contracts are locked.
-Requires the product catalog to be enabled and plan_rate_card write permission on the API key.
+Updates the \fBunits\fR of a rate card attached to a catalog plan. Use the rate phase endpoints to change its phases. Lago sends a \fBplan_rate_card.updated\fR webhook.
+
+.PP
+Returns a 422 \fBplan_locked\fR error while the plan has a contract that is not canceled.
+
+.PP
+Requires the product catalog to be enabled and \fBplan_rate_card\fR write permission on the API key.
 
 
 .SH OPTIONS
@@ -25,7 +29,7 @@ Requires the product catalog to be enabled and plan_rate_card write permission o
 
 .PP
 \fB--units\fP=""
-	Quantity for fixed pricing. Null uses the default quantity. Sent as a decimal string.
+	Number of units of a fixed product that contracts on the plan bill, sent as a decimal string. Must be 0 or more. 'null' removes the quantity, and a fixed product without a quantity bills 0 units. Metered products ignore it.
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS

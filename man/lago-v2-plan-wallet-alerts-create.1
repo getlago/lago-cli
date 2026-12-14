@@ -1,0 +1,105 @@
+.nh
+.TH "LAGO" "1" "Sep 2026" "Lago CLI" "Lago CLI Manual"
+
+.SH NAME
+lago-v2-plan-wallet-alerts-create - Create a wallet alert
+
+
+.SH SYNOPSIS
+\fBlago v2 plan-wallet-alerts create   [flags]\fP
+
+
+.SH DESCRIPTION
+Adds an alert template to a wallet template of a catalog plan. Each contract wallet copied from the template gets its own copy of the alert. A wallet holds at most one alert of each \fBalert_type\fR, and a second one returns a 422 \fBalert_already_exists\fR error.
+
+.PP
+Requires the product catalog and catalog wallets to be enabled for the organization, and \fBalert\fR write permission on the API key.
+
+
+.SH OPTIONS
+\fB--alert-type\fP=""
+	Balance to watch. 'balance' watches 'balance_cents' and 'ongoing_balance' watches 'ongoing_balance_cents'. A wallet holds at most one alert of each type, and the type cannot change later.; one of: balance, ongoing_balance
+
+.PP
+\fB--code\fP=""
+	Code of the alert, unique within the wallet. It identifies the alert in API paths and cannot change later. Letters, digits, '_', '-' and '.' are allowed, and a code made only of dots is refused.
+
+.PP
+\fB-h\fP, \fB--help\fP[=false]
+	help for create
+
+.PP
+\fB--input\fP=""
+	Complete JSON request body or @file.json
+
+.PP
+\fB--name\fP=""
+	Name of the alert.
+
+.PP
+\fB--thresholds\fP=""
+	Thresholds of the alert, from 1 to 20, with values in whole cents of the wallet currency. A 'balance' alert cannot have a threshold below 0, including the first step of a recurring threshold. An 'ongoing_balance' alert accepts negative values.
+
+
+.SH OPTIONS INHERITED FROM PARENT COMMANDS
+\fB--api-key\fP=""
+	Override the Lago API key
+
+.PP
+\fB--api-url\fP=""
+	Override the Lago API URL
+
+.PP
+\fB--confirm\fP=""
+	Confirm a dangerous operation with its resource identifier
+
+.PP
+\fB--dry-run\fP[=false]
+	Print mutating requests without sending them
+
+.PP
+\fB--insecure\fP[=false]
+	Allow insecure HTTP or TLS for self-hosted Lago
+
+.PP
+\fB--mode\fP=""
+	Environment mode: live or test
+
+.PP
+\fB--no-retry\fP[=false]
+	Disable automatic retries
+
+.PP
+\fB-o\fP, \fB--output\fP="table"
+	Output format: table, json, or yaml
+
+.PP
+\fB--profile\fP=""
+	Named profile to use
+
+.PP
+\fB--query\fP=""
+	JMESPath expression applied to the response
+
+.PP
+\fB--timeout\fP=30s
+	Total request timeout
+
+.PP
+\fB--timing\fP[=false]
+	Print request latency breakdown
+
+.PP
+\fB--verbose\fP[=false]
+	Print redacted request and response details
+
+
+.SH EXAMPLE
+.EX
+  lago v2 plan-wallet-alerts create <plan_code> <wallet_code> --input @payload.json
+  lago v2 plan-wallet-alerts create <plan_code> <wallet_code> --input @payload.json --output json  # full resource
+.EE
+
+
+.SH SEE ALSO
+\fBlago-v2-plan-wallet-alerts(1)\fP

@@ -10,7 +10,7 @@ lago-subscriptions-create-subscription-alert - Create subscription alert(s)
 
 
 .SH DESCRIPTION
-This endpoint allows you to create alerts for a subscription. Send a single alert object wrapped in \fBalert\fR key to create one alert, or an array of alert objects wrapped in \fBalerts\fR key to create multiple alerts atomically.
+This endpoint allows you to create alerts for a subscription. Send a single alert object wrapped in \fBalert\fR key to create one alert, or an array of alert objects wrapped in \fBalerts\fR key to create multiple alerts atomically. A subscription accepts one alert per alert type, and one alert per pair of alert type and billable metric for the types based on a billable metric. A second one returns a \fB422\fR error with \fBalert_already_exists\fR on \fBbase\fR\&. The code of the alert must be unique among the alerts of the subscription, and a code already taken returns a \fB422\fR error with \fBvalue_already_exist\fR on \fBcode\fR\&.
 
 
 .SH OPTIONS

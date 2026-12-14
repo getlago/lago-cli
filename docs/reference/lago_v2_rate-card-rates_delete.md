@@ -4,8 +4,9 @@ Delete rate
 
 ### Synopsis
 
-Only pending rates can be deleted. Active and terminated rates remain for history.
-Requires the product catalog to be enabled and rate_card write permission on the API key.
+Deletes a `pending` rate. An `active` or `terminated` rate stays for history and returns 422. Lago then replans the billing of the contracts that use the card, in the background, and sends the `rate_card_rate.deleted` webhook.
+
+Requires the product catalog to be enabled and `rate_card` write permission on the API key.
 
 ```
 lago v2 rate-card-rates delete <rate_card_code> <code> [flags]

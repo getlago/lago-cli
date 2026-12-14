@@ -1,12 +1,14 @@
 ## lago v2 api-logs list
 
-List api logs
+List API logs
 
 ### Synopsis
 
-Returns a cursor-paginated list ordered by log time, newest first. Use after or before to navigate. The page and per_page parameters are rejected.
-Requires a premium license and available log storage. Results are ordered by logged_at and request_id, both descending, within the configured retention period.
-Requires the product catalog to be enabled and api_log read permission on the API key.
+Lists recorded API write requests for the organization, newest first by `logged_at`, then `request_id`. GET requests and usage event submissions (`POST /events` and `POST /events/batch`) are excluded. Use `after` or `before` to navigate. The organization’s log retention period defaults to 30 days.
+
+Lago returns 403 `feature_unavailable` if the instance lacks a premium license or API logging is unavailable.
+
+Requires the product catalog to be enabled and `api_log` read permission on the API key.
 
 ```
 lago v2 api-logs list [flags]
@@ -21,19 +23,19 @@ lago v2 api-logs list [flags]
 ### Options
 
 ```
-      --after string                 Opaque next_cursor from a previous response. Returns the next page. Cannot be combined with before or include_total_count=true. Keep the same filters when paging.
+      --after string                 Cursor from 'meta.next_cursor' of the previous response. Returns the page after it. Send the same filters as the previous request. Cannot be combined with 'before' or with 'include_total_count=true'.
       --all                          Fetch every page by following next_cursor
-      --api-version string           Api version.
-      --before string                Opaque prev_cursor from a previous response. Returns the previous page in the same list order. Cannot be combined with after or include_total_count=true. Keep the same filters when paging.
-      --clients string               Clients[].
-      --from-date string             Inclusive lower log-time bound as an ISO 8601 date or timestamp. A date is interpreted as midnight UTC.
+      --api-version string           Return requests made to this API version, 'v1' or 'v2'.
+      --before string                Cursor from 'meta.prev_cursor' of the previous response. Returns the page before it, in the same order. Send the same filters as the previous request. Cannot be combined with 'after' or with 'include_total_count=true'.
+      --clients string               Return requests whose 'client' exactly matches any of these values.
+      --from-date string             Return requests logged at or after this ISO 8601 date or timestamp. A date alone means midnight UTC.
   -h, --help                         help for list
-      --http-methods string          Http methods[].
-      --http-statuses string         HTTP status codes or status groups. succeeded selects codes up to 399; failed selects codes above 399. Groups take precedence over numeric codes. Selecting both groups returns no matches.
-      --include-total-count string   Requests the total number of matching records. Supported only on the first page, without after or before. The count can be estimated; total_count_estimated is then present and true.
-      --limit string                 Maximum number of records per page. Values outside the supported range return 400.
-      --request-paths string         Request paths[].
-      --to-date string               Inclusive upper log-time bound as an ISO 8601 date or timestamp. A date is interpreted as midnight UTC.
+      --http-methods string          Return requests made with any of these HTTP methods.
+      --http-statuses string         Return requests that ended with any of these HTTP status codes or status groups. 'succeeded' selects codes up to 399 and 'failed' selects codes from 400. When the list holds a group, numeric codes in it are ignored. Sending both groups returns no request.
+      --include-total-count string   Set to 'true' on the first page to include 'meta.total_count' for the current filters. Omit both cursors. Above 10,000 matches or if counting times out, Lago sets 'meta.total_count_estimated' to 'true'. For activity logs, API logs, and security logs, Lago stops counting at 10,001 matches. For example, if 15,000 records match, 'meta.total_count' is '10001'.
+      --limit string                 Maximum number of records to return on one page. Supply an integer from 1 to 100. If omitted, Lago returns up to 20 records. A value outside this range returns 400 with 'invalid_pagination_limit'.
+      --request-paths string         Match any of these API paths. A path is matched exactly unless it contains the wildcard '*'.
+      --to-date string               Return requests logged at or before this ISO 8601 date or timestamp. A date alone means midnight UTC at the start of that day, so later requests of that day are excluded.
       --watch                        Poll and re-render when the response changes
       --watch-interval duration      Polling interval used with --watch (default 2s)
 ```

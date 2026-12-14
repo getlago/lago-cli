@@ -10,13 +10,15 @@ lago-v2-customers-get - Retrieve customer
 
 
 .SH DESCRIPTION
-Returns the record without nested relationships unless a supported expansion is requested.
-Requires the product catalog to be enabled and customer read permission on the API key.
+Retrieves a customer by its \fBexternal_id\fR, with its shipping address. Use \fBexpands[]\fR to include its metadata, taxes or integration mappings.
+
+.PP
+Requires the product catalog to be enabled and \fBcustomer\fR read permission on the API key.
 
 
 .SH OPTIONS
 \fB--expands\fP=""
-	Relationships to include in this response. Only one expansion level is supported.
+	Related records to include in this response. Repeat 'expands[]' to request several. An unsupported name returns a 400 'invalid_expand' error.
 
 .PP
 \fB-h\fP, \fB--help\fP[=false]

@@ -10,13 +10,18 @@ lago-v2-customers-credit-notes - List customer credit notes
 
 
 .SH DESCRIPTION
-Returns a cursor-paginated list for the customer identified in the path. No expansions are supported.
-Requires the product catalog to be enabled and credit_note read permission on the API key. Unknown values for credit_status, refund_status, reason and types[] are ignored. If no supported values remain for a filter, that filter is not applied.
+Lists the finalized credit notes of one customer, newest first by creation time, including credit notes of subscription invoices. Draft credit notes, which belong to draft invoices, are left out. Use \fBafter\fR or \fBbefore\fR to page through results. The endpoint rejects \fBpage\fR and \fBper_page\fR\&.
+
+.PP
+Filters combine with AND. Unknown values of \fBcredit_status\fR, \fBrefund_status\fR, \fBreason\fR and \fBtypes[]\fR are ignored: when no known value is left, the filter does not apply. The list does not filter on \fBcreated_at_from\fR or \fBcreated_at_to\fR, and does not accept \fBexpands[]\fR\&.
+
+.PP
+Requires the product catalog to be enabled and \fBcredit_note\fR read permission on the API key.
 
 
 .SH OPTIONS
 \fB--after\fP=""
-	Opaque next_cursor from a previous response. Returns the next page. Cannot be combined with before or include_total_count=true. Keep the same filters when paging.
+	Cursor from 'meta.next_cursor' of the previous response. Returns the page after it. Send the same filters as the previous request. Cannot be combined with 'before' or with 'include_total_count=true'.
 
 .PP
 \fB--all\fP[=false]
@@ -24,27 +29,27 @@ Requires the product catalog to be enabled and credit_note read permission on th
 
 .PP
 \fB--amount-from\fP=""
-	Amount from.
+	Return credit notes with a 'total_amount_cents' greater than or equal to this amount, in cents.
 
 .PP
 \fB--amount-to\fP=""
-	Amount to.
+	Return credit notes with a 'total_amount_cents' lower than or equal to this amount, in cents.
 
 .PP
 \fB--before\fP=""
-	Opaque prev_cursor from a previous response. Returns the previous page in the same list order. Cannot be combined with after or include_total_count=true. Keep the same filters when paging.
+	Cursor from 'meta.prev_cursor' of the previous response. Returns the page before it, in the same order. Send the same filters as the previous request. Cannot be combined with 'after' or with 'include_total_count=true'.
 
 .PP
 \fB--billing-entity-codes\fP=""
-	Billing entity codes[].
+	Return credit notes of invoices issued by the billing entities with these codes. An unknown or archived code returns 404.
 
 .PP
 \fB--credit-status\fP=""
-	Credit status.; one of: available, consumed, voided
+	Return credit notes with this credit status. An unknown value is ignored.; one of: available, consumed, voided
 
 .PP
 \fB--currency\fP=""
-	Currency as an ISO 4217 code.
+	Return credit notes in this currency, as an uppercase three-letter ISO 4217 code. The match is exact.
 
 .PP
 \fB-h\fP, \fB--help\fP[=false]
@@ -52,47 +57,47 @@ Requires the product catalog to be enabled and credit_note read permission on th
 
 .PP
 \fB--include-total-count\fP=""
-	Requests the total number of matching records. Supported only on the first page, without after or before. The count can be estimated; total_count_estimated is then present and true.
+	Set to 'true' on the first page to include 'meta.total_count' for the current filters. Omit both cursors. Above 10,000 matches or if counting times out, Lago sets 'meta.total_count_estimated' to 'true'. For activity logs, API logs, and security logs, Lago stops counting at 10,001 matches. For example, if 15,000 records match, 'meta.total_count' is '10001'.
 
 .PP
 \fB--invoice-number\fP=""
-	Invoice number.
+	Return the credit notes of the invoice with this number. The match is exact.
 
 .PP
 \fB--issuing-date-from\fP=""
-	Issuing date from.
+	Return credit notes issued on or after this date, as 'YYYY-MM-DD'. An invalid date returns 422.
 
 .PP
 \fB--issuing-date-to\fP=""
-	Issuing date to.
+	Return credit notes issued on or before this date, as 'YYYY-MM-DD'. An invalid date returns 422.
 
 .PP
 \fB--limit\fP=""
-	Maximum number of records per page. Values outside the supported range return 400.
+	Maximum number of records to return on one page. Supply an integer from 1 to 100. If omitted, Lago returns up to 20 records. A value outside this range returns 400 with 'invalid_pagination_limit'.
 
 .PP
 \fB--purchase-order-number\fP=""
-	Purchase order number.
+	Return credit notes of invoices with this purchase order number. The match is exact and ignores case.
 
 .PP
 \fB--reason\fP=""
-	Reason.; one of: duplicated_charge, product_unsatisfactory, order_change, order_cancellation, fraudulent_charge, other
+	Return credit notes issued for this reason. An unknown value is ignored.; one of: duplicated_charge, product_unsatisfactory, order_change, order_cancellation, fraudulent_charge, other
 
 .PP
 \fB--refund-status\fP=""
-	Refund status.; one of: pending, succeeded, failed
+	Return credit notes with this refund status. An unknown value is ignored.; one of: pending, succeeded, failed
 
 .PP
 \fB--search-term\fP=""
-	Search term.
+	Text to search for. Returns credit notes whose number or Lago ID contains it. The match ignores case.
 
 .PP
 \fB--self-billed\fP=""
-	Self billed.
+	'true' returns credit notes of self-billed invoices, issued for customers with the 'partner' account type. 'false' returns the others.
 
 .PP
 \fB--types\fP=""
-	Types[].
+	Return credit notes with a positive amount of at least one of these kinds: 'credit' for 'credit_amount_cents', 'refund' for 'refund_amount_cents', 'offset' for 'offset_amount_cents'. Unknown values are ignored.
 
 .PP
 \fB--watch\fP[=false]

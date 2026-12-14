@@ -4,7 +4,7 @@ List all invoices
 
 ### Synopsis
 
-This endpoint is used for retrieving all invoices.
+This endpoint is used for retrieving all invoices. Invoices are ordered by issuing date, from the most recent to the oldest.
 
 ```
 lago invoices list [flags]
@@ -22,7 +22,7 @@ lago invoices list [flags]
       --all                            Fetch every page
       --amount-from string             Filter invoices of at least a specific amount. This parameter must be defined in cents to ensure consistent handling for all currency types.
       --amount-to string               Filter invoices up to a specific amount. This parameter must be defined in cents to ensure consistent handling for all currency types.
-      --billing-entity-codes string    Filter invoices by billing entity codes. Possible values are the billing entity codes you have created.
+      --billing-entity-codes string    Filter invoices by billing entity codes. Possible values are the billing entity codes you have created. A code that does not match a billing entity of the organization returns a '404' error.
       --currency string                Filter invoices by currency. Possible values ISO 4217 currency codes.
       --external-customer-id string    Unique identifier assigned to the customer in your application.
   -h, --help                           help for list

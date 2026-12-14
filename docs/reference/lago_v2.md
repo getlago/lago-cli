@@ -53,12 +53,19 @@ lago v2 [flags]
 * [lago v2 billable-metrics](lago_v2_billable-metrics)	 - Manage Lago billable metrics
 * [lago v2 billing-entities](lago_v2_billing-entities)	 - Manage Lago billing entities
 * [lago v2 catalog-plans](lago_v2_catalog-plans)	 - Manage Lago catalog plans
+* [lago v2 contract-alerts](lago_v2_contract-alerts)	 - Manage Lago contract alerts
 * [lago v2 contract-applied-rate-cards](lago_v2_contract-applied-rate-cards)	 - Manage Lago contract applied rate cards
+* [lago v2 contract-entitlements](lago_v2_contract-entitlements)	 - Manage Lago contract entitlements
 * [lago v2 contract-rate-phases](lago_v2_contract-rate-phases)	 - Manage Lago contract rate phases
+* [lago v2 contract-wallet-alerts](lago_v2_contract-wallet-alerts)	 - Manage Lago contract wallet alerts
+* [lago v2 contract-wallet-transactions](lago_v2_contract-wallet-transactions)	 - Manage Lago contract wallet transactions
+* [lago v2 contract-wallets](lago_v2_contract-wallets)	 - Manage Lago contract wallets
 * [lago v2 contracts](lago_v2_contracts)	 - Manage Lago contracts
 * [lago v2 credit-notes](lago_v2_credit-notes)	 - Manage Lago credit notes
 * [lago v2 customers](lago_v2_customers)	 - Manage Lago customers
 * [lago v2 events](lago_v2_events)	 - Manage Lago events
+* [lago v2 feature-privileges](lago_v2_feature-privileges)	 - Manage Lago feature privileges
+* [lago v2 features](lago_v2_features)	 - Manage Lago features
 * [lago v2 fees](lago_v2_fees)	 - Manage Lago fees
 * [lago v2 invoices](lago_v2_invoices)	 - Manage Lago invoices
 * [lago v2 organizations](lago_v2_organizations)	 - Manage Lago organizations
@@ -66,7 +73,10 @@ lago v2 [flags]
 * [lago v2 payment-requests](lago_v2_payment-requests)	 - Manage Lago payment requests
 * [lago v2 payments](lago_v2_payments)	 - Manage Lago payments
 * [lago v2 plan-applied-rate-cards](lago_v2_plan-applied-rate-cards)	 - Manage Lago plan applied rate cards
+* [lago v2 plan-entitlements](lago_v2_plan-entitlements)	 - Manage Lago plan entitlements
 * [lago v2 plan-rate-phases](lago_v2_plan-rate-phases)	 - Manage Lago plan rate phases
+* [lago v2 plan-wallet-alerts](lago_v2_plan-wallet-alerts)	 - Manage Lago plan wallet alerts
+* [lago v2 plan-wallets](lago_v2_plan-wallets)	 - Manage Lago plan wallets
 * [lago v2 product-categories](lago_v2_product-categories)	 - Manage Lago product categories
 * [lago v2 product-filters](lago_v2_product-filters)	 - Manage Lago product filters
 * [lago v2 products](lago_v2_products)	 - Manage Lago products

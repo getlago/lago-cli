@@ -4,8 +4,11 @@ Merge credit note metadata
 
 ### Synopsis
 
-The credit note must be finalized. POST replaces all metadata; PUT and PATCH merge keys; DELETE clears all metadata. The response contains only the metadata object or null.
-Requires the product catalog to be enabled and credit_note write permission on the API key.
+Adds or changes the metadata keys in the body and keeps the other keys of the credit note. PUT and PATCH behave the same. The response holds only the metadata.
+
+A draft credit note returns 404. More than 50 keys in total, a key over 100 characters or a value over 255 characters returns 422.
+
+Requires the product catalog to be enabled and `credit_note` write permission on the API key.
 
 ```
 lago v2 credit-notes merge-metadata <credit_note_id> [flags]

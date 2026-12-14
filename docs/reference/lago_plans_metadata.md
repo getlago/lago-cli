@@ -6,6 +6,7 @@ Replace plan metadata
 
 This endpoint replaces all existing metadata on a plan with the provided key-value pairs.
 Any existing metadata keys not included in the request will be removed.
+Leaving `metadata` out of the body changes nothing, use the delete endpoint to remove every key.
 
 ```
 lago plans metadata <code> [flags]

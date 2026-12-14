@@ -10,20 +10,19 @@ lago-v2-taxes-patch - Partially update a tax
 
 
 .SH DESCRIPTION
-Updates only the supplied fields of a non-deleted tax identified by its code.
-Requires the product catalog to be enabled and tax write permission on the API key.
-Behaves the same as PUT. The tax wrapper must be nonempty, and omitted fields keep their current values.
-The applied_to_organization parameter is ignored and existing assignments are not changed by this parameter.
-Taxes have no supported expansions; a nonempty expands[] returns 400 before updating the tax.
+Updates the fields sent and keeps the others, as \fBPUT\fR does. A new \fBcode\fR already used by another tax that is not deleted returns 422. Lago refreshes the draft invoices of the customers the tax applies to. Finalized invoices keep the values they were issued with. The \fBapplied_to_organization\fR field of API v1 is ignored.
+
+.PP
+Requires the product catalog to be enabled and \fBtax\fR write permission on the API key.
 
 
 .SH OPTIONS
 \fB--code\fP=""
-	Unique code of the tax within the organization, including deleted taxes. It cannot be blank.
+	Unique code of the tax among the organization's taxes that are not deleted. Billing entities, customers, plans and rate cards apply the tax by listing this code in 'tax_codes'. Required on creation and cannot be blank.
 
 .PP
 \fB--description\fP=""
-	Internal description of the tax. Set to null to clear it.
+	Free-text description of the tax. Send 'null' to remove it.
 
 .PP
 \fB-h\fP, \fB--help\fP[=false]
@@ -35,11 +34,11 @@ Taxes have no supported expansions; a nonempty expands[] returns 400 before upda
 
 .PP
 \fB--name\fP=""
-	Name of the tax. It cannot be blank.
+	Name of the tax, shown on invoices next to the taxed amounts. Required on creation and cannot be blank.
 
 .PP
 \fB--rate\fP=""
-	Percentage rate of the tax. Accepts a number or a decimal string.
+	Tax rate in percent, such as '20' for 20%. Accepts a number or a decimal string. Required on creation.
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS

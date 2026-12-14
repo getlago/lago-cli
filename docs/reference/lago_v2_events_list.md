@@ -4,8 +4,11 @@ List events
 
 ### Synopsis
 
-Lists events using event-time filters. ClickHouse returns enriched events ordered by timestamp, external_contract_id, code and transaction_id, all descending. PostgreSQL orders by creation time and identifier, both descending. Cursors are opaque and must not be constructed from response fields. external_subscription_id, created_at_from and created_at_to are rejected. No expansions are supported.
-Requires the product catalog to be enabled and event read permission on the API key.
+Lists the organization's usage events. With `clickhouse`, Lago sorts by event `timestamp`, newest first, and caps `meta.total_count` at 10,001. With `postgres`, the events Lago recorded most recently come first. To check which applies, see `organization.events_store` in the `GET /organizations` response.
+
+Use `after` or `before` with the cursors from `meta` to navigate. In both cases, `timestamp_from` and `timestamp_to` filter on the event's `timestamp`. The `external_subscription_id`, `created_at_from` and `created_at_to` filters return 422. No expansions are supported.
+
+Requires the product catalog to be enabled and `event` read permission on the API key.
 
 ```
 lago v2 events list [flags]
@@ -20,18 +23,18 @@ lago v2 events list [flags]
 ### Options
 
 ```
-      --after string                       Opaque next_cursor from a previous response. Returns the next page. Cannot be combined with before or include_total_count=true. Keep the same filters when paging.
+      --after string                       Cursor from 'meta.next_cursor' of the previous response. Returns the page after it. Send the same filters as the previous request. Cannot be combined with 'before' or with 'include_total_count=true'.
       --all                                Fetch every page by following next_cursor
-      --before string                      Opaque prev_cursor from a previous response. Returns the previous page in the same list order. Cannot be combined with after or include_total_count=true. Keep the same filters when paging.
-      --code string                        Code.
-      --external-contract-id string        External contract id.
+      --before string                      Cursor from 'meta.prev_cursor' of the previous response. Returns the page before it, in the same order. Send the same filters as the previous request. Cannot be combined with 'after' or with 'include_total_count=true'.
+      --code string                        Return events sent with this billable metric code.
+      --external-contract-id string        Return events sent for the contract with this external ID.
   -h, --help                               help for list
-      --include-total-count string         Requests the total number of matching records. Supported only on the first page, without after or before. The count can be estimated; total_count_estimated is then present and true.
-      --limit string                       Maximum number of records per page. Values outside the supported range return 400.
-      --timestamp-from string              Inclusive lower bound as an ISO 8601 date or timestamp. A date is interpreted as midnight UTC.
-      --timestamp-from-started-at string   Timestamp from started at.
-      --timestamp-to string                Inclusive upper bound as an ISO 8601 date or timestamp. A date is interpreted as midnight UTC.
-      --transaction-id string              Transaction id.
+      --include-total-count string         Set to 'true' on the first page to include 'meta.total_count' for the current filters. Omit both cursors. Above 10,000 matches or if counting times out, Lago sets 'meta.total_count_estimated' to 'true'. For activity logs, API logs, and security logs, Lago stops counting at 10,001 matches. For example, if 15,000 records match, 'meta.total_count' is '10001'.
+      --limit string                       Maximum number of records to return on one page. Supply an integer from 1 to 100. If omitted, Lago returns up to 20 records. A value outside this range returns 400 with 'invalid_pagination_limit'.
+      --timestamp-from string              Return events whose 'timestamp' is at or after this ISO 8601 date or timestamp. A date alone means midnight UTC.
+      --timestamp-from-started-at string   When 'true', return only events whose time is at or after the start of the contract in 'external_contract_id'. When several contracts share that external ID, Lago uses the active one, otherwise the last terminated one. Requires 'external_contract_id' and cannot be combined with 'timestamp_from'.
+      --timestamp-to string                Return events whose 'timestamp' is at or before this ISO 8601 date or timestamp. A date alone means midnight UTC at the start of that day, so later events of that day are excluded.
+      --transaction-id string              Return events sent with this 'transaction_id'.
       --watch                              Poll and re-render when the response changes
       --watch-interval duration            Polling interval used with --watch (default 2s)
 ```

@@ -10,13 +10,15 @@ lago-v2-credit-notes-get - Retrieve credit note
 
 
 .SH DESCRIPTION
-Retrieves a finalized credit note. Draft or unknown credit notes return 404.
-Requires the product catalog to be enabled and credit_note read permission on the API key.
+Retrieves a finalized credit note by its Lago ID. Use \fBexpands[]\fR to include its items, taxes, customer, errors or metadata. A draft credit note, on a draft invoice, returns 404.
+
+.PP
+Requires the product catalog to be enabled and \fBcredit_note\fR read permission on the API key.
 
 
 .SH OPTIONS
 \fB--expands\fP=""
-	Relationships to include in this response. Only one expansion level is supported.
+	Related records to include in the credit note, one level deep. Repeat the parameter for each one, as in 'expands[]=items&expands[]=applied_taxes'. Another name returns 400 'invalid_expand'.
 
 .PP
 \fB-h\fP, \fB--help\fP[=false]

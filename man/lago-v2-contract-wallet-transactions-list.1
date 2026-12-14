@@ -1,0 +1,140 @@
+.nh
+.TH "LAGO" "1" "Sep 2026" "Lago CLI" "Lago CLI Manual"
+
+.SH NAME
+lago-v2-contract-wallet-transactions-list - List all contract wallet transactions
+
+
+.SH SYNOPSIS
+\fBlago v2 contract-wallet-transactions list   [flags]\fP
+
+
+.SH DESCRIPTION
+Lists the transactions of a contract wallet, newest first. Pass \fBafter\fR or \fBbefore\fR to move between pages. Offset parameters \fBpage\fR and \fBper_page\fR are rejected. Filters combine, and an unknown filter value returns a 422 error.
+
+.PP
+Requires the product catalog and catalog wallets to be enabled for the organization, and \fBwallet_transaction\fR read permission on the API key.
+
+
+.SH OPTIONS
+\fB--after\fP=""
+	Cursor from 'meta.next_cursor' of the previous response. Returns the page after it. Send the same filters as the previous request. Cannot be combined with 'before' or with 'include_total_count=true'.
+
+.PP
+\fB--all\fP[=false]
+	Fetch every page by following next_cursor
+
+.PP
+\fB--before\fP=""
+	Cursor from 'meta.prev_cursor' of the previous response. Returns the page before it, in the same order. Send the same filters as the previous request. Cannot be combined with 'after' or with 'include_total_count=true'.
+
+.PP
+\fB--contract-code\fP=""
+	Code of the contract to use when several contracts share the external ID, counting contracts of every status. Required in that case, and optional otherwise. Without it, an ambiguous external ID returns a 422 'value_is_mandatory' error on 'contract_code'. A blank value returns a 422 'value_is_invalid' error.
+
+.PP
+\fB--created-at-from\fP=""
+	Return records created at or after this ISO 8601 date or timestamp. A date alone means midnight UTC. An invalid value returns 422 with 'invalid_date' in the error detail for this parameter.
+
+.PP
+\fB--created-at-to\fP=""
+	Return records created at or before this ISO 8601 date or timestamp. A date alone includes that whole UTC day. An invalid value returns 422 with 'invalid_date' in the error detail for this parameter.
+
+.PP
+\fB--credit-allocation-code\fP=""
+	Returns only the transactions of the credit allocation with this exact code, including allocations that were removed.
+
+.PP
+\fB--direction\fP=""
+	Returns only the transactions that add credit ('inbound') or take credit out ('outbound').; one of: inbound, outbound
+
+.PP
+\fB-h\fP, \fB--help\fP[=false]
+	help for list
+
+.PP
+\fB--include-total-count\fP=""
+	Set to 'true' on the first page to include 'meta.total_count' for the current filters. Omit both cursors. Above 10,000 matches or if counting times out, Lago sets 'meta.total_count_estimated' to 'true'. For activity logs, API logs, and security logs, Lago stops counting at 10,001 matches. For example, if 15,000 records match, 'meta.total_count' is '10001'.
+
+.PP
+\fB--limit\fP=""
+	Maximum number of records to return on one page. Supply an integer from 1 to 100. If omitted, Lago returns up to 20 records. A value outside this range returns 400 with 'invalid_pagination_limit'.
+
+.PP
+\fB--reason\fP=""
+	Returns only the transactions with this reason.; one of: top_up, credit_allocation, invoice_void, invoice_application, void
+
+.PP
+\fB--status\fP=""
+	Returns only the transactions in this status.; one of: pending, settled, failed
+
+.PP
+\fB--watch\fP[=false]
+	Poll and re-render when the response changes
+
+.PP
+\fB--watch-interval\fP=2s
+	Polling interval used with --watch
+
+
+.SH OPTIONS INHERITED FROM PARENT COMMANDS
+\fB--api-key\fP=""
+	Override the Lago API key
+
+.PP
+\fB--api-url\fP=""
+	Override the Lago API URL
+
+.PP
+\fB--confirm\fP=""
+	Confirm a dangerous operation with its resource identifier
+
+.PP
+\fB--dry-run\fP[=false]
+	Print mutating requests without sending them
+
+.PP
+\fB--insecure\fP[=false]
+	Allow insecure HTTP or TLS for self-hosted Lago
+
+.PP
+\fB--mode\fP=""
+	Environment mode: live or test
+
+.PP
+\fB--no-retry\fP[=false]
+	Disable automatic retries
+
+.PP
+\fB-o\fP, \fB--output\fP="table"
+	Output format: table, json, or yaml
+
+.PP
+\fB--profile\fP=""
+	Named profile to use
+
+.PP
+\fB--query\fP=""
+	JMESPath expression applied to the response
+
+.PP
+\fB--timeout\fP=30s
+	Total request timeout
+
+.PP
+\fB--timing\fP[=false]
+	Print request latency breakdown
+
+.PP
+\fB--verbose\fP[=false]
+	Print redacted request and response details
+
+
+.SH EXAMPLE
+.EX
+  lago v2 contract-wallet-transactions list <contract_external_id> <wallet_code>
+.EE
+
+
+.SH SEE ALSO
+\fBlago-v2-contract-wallet-transactions(1)\fP

@@ -4,8 +4,9 @@ Set the default customer payment method
 
 ### Synopsis
 
-Sets this payment method as the customer default. No request body is required.
-Requires the product catalog to be enabled and payment_method write permission on the API key.
+Makes this payment method the customer's default one and removes the default flag from the others. Lago charges the default payment method when a payment names no other method. Send the request without a body. A method that is already the default is returned unchanged. A single-use payment token returns a 422 `single_use_payment_method` error.
+
+Requires the product catalog to be enabled and `payment_method` write permission on the API key.
 
 ```
 lago v2 customers set-default-payment-method <customer_external_id> <lago_id> [flags]

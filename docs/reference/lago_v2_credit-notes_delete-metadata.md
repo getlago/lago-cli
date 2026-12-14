@@ -4,8 +4,11 @@ Delete all credit note metadata
 
 ### Synopsis
 
-The credit note must be finalized. POST replaces all metadata; PUT and PATCH merge keys; DELETE clears all metadata. The response contains only the metadata object or null.
-Requires the product catalog to be enabled and credit_note write permission on the API key.
+Deletes all the metadata of a credit note. The response returns `metadata` as `null`.
+
+A draft credit note returns 404.
+
+Requires the product catalog to be enabled and `credit_note` write permission on the API key.
 
 ```
 lago v2 credit-notes delete-metadata <credit_note_id> [flags]

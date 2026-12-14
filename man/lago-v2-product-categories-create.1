@@ -10,16 +10,19 @@ lago-v2-product-categories-create - Create product category
 
 
 .SH DESCRIPTION
-Requires the product catalog to be enabled and product_category write permission on the API key.
+Creates a product category. Products join it through their \fBproduct_category_code\fR\&. Lago sends the \fBproduct_category.created\fR webhook.
+
+.PP
+Requires the product catalog to be enabled and \fBproduct_category\fR write permission on the API key.
 
 
 .SH OPTIONS
 \fB--code\fP=""
-	Unique code within the organization.
+	Unique code of the product category in the organization. Products and the category endpoints refer to the category by this code. Letters, digits, '_', '-' and '.' are allowed. On update, it cannot change once a rate card of one of its products is applied to a plan or a contract.
 
 .PP
 \fB--description\fP=""
-	Internal description.
+	Free-text description of the product category. Send 'null' to remove it.
 
 .PP
 \fB-h\fP, \fB--help\fP[=false]
@@ -31,11 +34,11 @@ Requires the product catalog to be enabled and product_category write permission
 
 .PP
 \fB--invoice-display-name\fP=""
-	Name used on invoices. Defaults to the name when blank.
+	Name of the category on invoices, where it groups the fees of its products. Lago uses 'name' when it is blank or 'null'.
 
 .PP
 \fB--name\fP=""
-	Name shown in the catalog.
+	Name of the product category, shown in the Lago app. Invoices use it when 'invoice_display_name' is blank.
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS

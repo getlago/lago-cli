@@ -4,7 +4,7 @@ Retrieve customer past usage
 
 ### Synopsis
 
-This endpoint enables the retrieval of the usage-based billing data for a customer within past periods.
+This endpoint enables the retrieval of the usage-based billing data for a customer within past periods. Periods are returned from the most recent to the oldest.
 
 ```
 lago customers past-usage <external_customer_id> [flags]
@@ -26,7 +26,7 @@ lago customers past-usage <external_customer_id> [flags]
       --limit string                      Results per page (1-1000)
       --page string                       Page number. Defaults to 1. A value that is not a positive integer, such as '0', returns the first page.
       --per-page string                   Number of records per page. Defaults to 100. The maximum is 200, unless another maximum is configured for your organization. A value above the maximum returns a '422' error with 'value_is_out_of_range' on 'per_page'. A value that is not a positive integer, such as '0', returns the default number of records.
-      --periods-count string              Number of past billing periods to return in the result.
+      --periods-count string              Number of past billing periods to return in the result. When it is sent, it replaces 'per_page' as the size of the page returned.
       --watch                             Poll and re-render when the response changes
       --watch-interval duration           Polling interval used with --watch (default 2s)
 ```

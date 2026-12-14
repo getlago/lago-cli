@@ -4,8 +4,9 @@ Retrieve billing entity
 
 ### Synopsis
 
-Returns an active entity matching the code, or an archived entity if no active entity has that code. Relationships are included only when requested with expands[].
-Requires the product catalog to be enabled and billing_entity read permission on the API key.
+Retrieves a billing entity by its code. Use `expands[]` to include its taxes or its invoice custom sections.
+
+Requires the product catalog to be enabled and `billing_entity` read permission on the API key.
 
 ```
 lago v2 billing-entities get <code> [flags]
@@ -20,7 +21,7 @@ lago v2 billing-entities get <code> [flags]
 ### Options
 
 ```
-      --expands string            Relationships to include in this response. Only one expansion level is supported.
+      --expands string            Related records to include in this response. Repeat 'expands[]' to request several. An unsupported name returns a 400 'invalid_expand' error.
   -h, --help                      help for get
       --watch                     Poll and re-render when the response changes
       --watch-interval duration   Polling interval used with --watch (default 2s)

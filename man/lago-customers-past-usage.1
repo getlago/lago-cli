@@ -10,7 +10,7 @@ lago-customers-past-usage - Retrieve customer past usage
 
 
 .SH DESCRIPTION
-This endpoint enables the retrieval of the usage-based billing data for a customer within past periods.
+This endpoint enables the retrieval of the usage-based billing data for a customer within past periods. Periods are returned from the most recent to the oldest.
 
 
 .SH OPTIONS
@@ -43,7 +43,7 @@ This endpoint enables the retrieval of the usage-based billing data for a custom
 
 .PP
 \fB--periods-count\fP=""
-	Number of past billing periods to return in the result.
+	Number of past billing periods to return in the result. When it is sent, it replaces 'per_page' as the size of the page returned.
 
 .PP
 \fB--watch\fP[=false]

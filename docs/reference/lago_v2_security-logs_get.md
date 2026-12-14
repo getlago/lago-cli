@@ -4,8 +4,11 @@ Retrieve security log
 
 ### Synopsis
 
-Requires a premium license, available log storage and security logs enabled for the organization. Records older than 90 days are excluded. No expansions are supported.
-Requires the product catalog to be enabled and security_log read permission on the API key.
+Retrieves one security event with the user, the affected resources and the device involved. Entries older than 90 days return 404. No expansions are supported.
+
+Without a premium license, Lago returns 403 `feature_unavailable`. With a premium license, Lago returns 403 `forbidden` if security logs are disabled for the organization, or 403 `feature_unavailable` if they are enabled but unavailable on the instance.
+
+Requires the product catalog to be enabled and `security_log` read permission on the API key.
 
 ```
 lago v2 security-logs get <log_id> [flags]

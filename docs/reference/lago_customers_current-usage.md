@@ -31,6 +31,7 @@ lago customers current-usage <external_customer_id> [flags]
       --full-usage string                 When 'true', returns usage since the subscription started instead of the current billing period. It requires the granular lifetime usage add-on, at least one of 'charge_id', 'charge_code', 'billable_metric_code' or 'group' (or their deprecated 'filter_by_*' equivalents), and a subscription without prorated charges. The request returns '405' when one of these conditions is not met.
       --group stringArray                 Filter usage by pricing group. Pass key/value pairs as query parameters, e.g. 'group[cloud]=aws'. Replaces deprecated 'filter_by_group'. Pass a JSON object, such as --group '{"cloud":"aws"}', or key=value pairs, such as --group cloud=aws; repeat the flag for more pairs.
   -h, --help                              help for current-usage
+      --skip-grouping string              When 'true', the usage of a charge is not split by the pricing group keys of its billable metric, so 'grouped_usage' comes back empty and the units and amounts of the charge are returned as a single total.
       --watch                             Poll and re-render when the response changes
       --watch-interval duration           Polling interval used with --watch (default 2s)
 ```

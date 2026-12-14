@@ -10,8 +10,10 @@ lago-v2-product-filters-get - Retrieve filter
 
 
 .SH DESCRIPTION
-Returns the record without nested relationships unless a supported expansion is requested.
-Requires the product catalog to be enabled and product read permission on the API key.
+Retrieves a filter of the product by its code. A deleted filter returns 404.
+
+.PP
+Requires the product catalog to be enabled and \fBproduct\fR read permission on the API key.
 
 
 .SH OPTIONS

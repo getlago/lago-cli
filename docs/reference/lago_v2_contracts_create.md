@@ -4,9 +4,15 @@ Create contract
 
 ### Synopsis
 
-Creates a contract for an existing customer. The plan is optional. One draft, pending or active contract may use an external_id at a time. A plan supplies the initial applied rate cards.
-With status draft, the contract is prepared without billing, whatever its start date: its rate cards and overrides can be edited until it is published with POST /contracts/{external_id}/publish.
-Requires the product catalog to be enabled and contract write permission on the API key.
+Creates a contract for an existing customer. With `plan_code`, Lago copies the rate cards of the plan onto the contract, with their units and rate phases. Without a plan, price the contract by attaching rate cards with `POST /contracts/{contract_external_id}/applied_rate_cards`.
+
+The start date sets the status: `active` when the start has arrived, `pending` when it is in the future. Lago activates a pending contract when its start arrives. A start in the past bills the periods elapsed since then. Send `status` as `draft` to prepare the contract without billing it, whatever its start: a draft keeps its rate cards, phases and settings editable until you publish it with `POST /contracts/{external_id}/publish`.
+
+Only one draft, pending or active contract can use an `external_id` at a time: a second one returns 422 `value_already_exists` on `external_id`. Reuse the `external_id` once its contract is canceled or terminated, with a new `code`. A `code` already used with this `external_id`, even by a canceled or terminated contract, returns 422 `value_already_exist` on `code`.
+
+Lago sends `contract.created`, then `contract.started` when the contract starts at creation.
+
+Requires the product catalog to be enabled and `contract` write permission on the API key.
 
 ```
 lago v2 contracts create [flags]
@@ -22,21 +28,21 @@ lago v2 contracts create [flags]
 ### Options
 
 ```
-      --billing-anchor-date string                                   Optional billing anchor.
-      --billing-time string                                          Whether billing aligns to the calendar or contract anniversary.; one of: calendar, anniversary
-      --consolidate-invoice string                                   Whether invoices can consolidate compatible contracts.
-      --ended-at string                                              Optional end timestamp. Must be after the start and not already in the past.
-      --external-customer-id string                                  External customer identifier.
-      --external-id string                                           Unique identifier for a live contract in your application.
+      --billing-anchor-date string                                   Date that the billing cycles of the rate cards align to. With a monthly rate and an anchor on the 15th, the cycles start on the 15th of each month, and the first cycle runs from the start to the next 15th. Omitted or 'null', Lago uses the start date in the timezone of the customer.
+      --code string                                                  Code of the contract, unique among the contracts that share its 'external_id', including canceled and terminated ones. It cannot change. Send it as 'contract_code' to pick this contract when several contracts share the 'external_id'.
+      --consolidate-invoice string                                   When 'true', the rate cards of the contract billed on the same day can share one invoice with other rate cards of the customer that have the same currency, billing entity, payment method and purchase order number. When 'false', each billing of a rate card of the contract has its own invoice. Defaults to 'true'.
+      --ended-at string                                              Planned end of the contract, read like 'started_at'. It must be in the future (422 'already_ended') and not before 'started_at'. When it passes, Lago terminates the contract. Omitted or 'null', the contract has no planned end.
+      --external-customer-id string                                  'external_id' of the customer who holds the contract. The customer must exist.
+      --external-id string                                           ID of the contract in your system, used to address it in the API. It cannot change. Only one draft, pending or active contract can use it at a time, so it can be reused once its contract is canceled or terminated.
   -h, --help                                                         help for create
       --input string                                                 Complete JSON request body or @file.json
-      --invoice-custom-section-invoice-custom-section-codes string   Invoice custom section codes.
-      --invoice-custom-section-skip-invoice-custom-sections string   Whether to skip invoice custom sections.
-      --name string                                                  Contract name.
-      --plan-code string                                             Optional plan code. Plan-less contracts use directly attached rate cards.
-      --purchase-order-number string                                 Purchase order reference.
-      --started-at string                                            Start timestamp. Defaults to now. A future start creates a pending contract. Required for a draft (422 value_is_mandatory otherwise).
-      --status string                                                Set to draft to prepare the contract without billing it, whatever its start date, until it is published. Omitted or null, the start date decides between pending and active. Any other value answers 422 value_is_invalid. Requires Lago v1.58.0 or later; older servers ignore it and create a contract that bills.; one of: draft,
+      --invoice-custom-section-invoice-custom-section-codes string   Codes of the invoice custom sections to show on the invoices of the contract. Unknown codes are ignored. Without a selection, the invoices use the sections of the customer.
+      --invoice-custom-section-skip-invoice-custom-sections string   When 'true', the contract adds no invoice custom section to its invoices, and 'invoice_custom_section_codes' is ignored. Defaults to 'false'.
+      --name string                                                  Display name of the contract. It is matched by the 'search_term' filter of the list.
+      --plan-code string                                             Code of the plan to create the contract from. Lago copies the rate cards of the plan onto the contract, with their units and rate phases. Omitted or 'null', the contract has no plan, and you price it by applying rate cards to it.
+      --purchase-order-number string                                 Purchase order number of the customer, copied to the invoices of the contract. Up to 255 characters. Spaces around it are removed, and a blank value is stored as 'null'.
+      --started-at string                                            Start of the contract, as an ISO 8601 date and time. A value without a UTC offset is read in the timezone of the customer. Omitted or 'null', the contract starts at its creation. A start in the future creates a 'pending' contract, which Lago activates when the start arrives. A start in the past bills the periods elapsed since then. Required for a draft.
+      --status string                                                Send 'draft' to create the contract as a draft, which does not bill until you publish it, whatever its start date. A draft requires 'started_at'. Omitted or 'null', the start date decides: 'active' when it has arrived, 'pending' otherwise. Any other value returns 422 'value_is_invalid'. Requires Lago v1.58.0 or later: earlier versions ignore it and create a contract that bills.; one of: draft,
 ```
 
 ### Options inherited from parent commands

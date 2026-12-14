@@ -4,8 +4,9 @@ Retrieve customer
 
 ### Synopsis
 
-Returns the record without nested relationships unless a supported expansion is requested.
-Requires the product catalog to be enabled and customer read permission on the API key.
+Retrieves a customer by its `external_id`, with its shipping address. Use `expands[]` to include its metadata, taxes or integration mappings.
+
+Requires the product catalog to be enabled and `customer` read permission on the API key.
 
 ```
 lago v2 customers get <external_id> [flags]
@@ -20,7 +21,7 @@ lago v2 customers get <external_id> [flags]
 ### Options
 
 ```
-      --expands string            Relationships to include in this response. Only one expansion level is supported.
+      --expands string            Related records to include in this response. Repeat 'expands[]' to request several. An unsupported name returns a 400 'invalid_expand' error.
   -h, --help                      help for get
       --watch                     Poll and re-render when the response changes
       --watch-interval duration   Polling interval used with --watch (default 2s)

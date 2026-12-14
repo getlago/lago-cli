@@ -4,8 +4,11 @@ Replace credit note metadata
 
 ### Synopsis
 
-The credit note must be finalized. POST replaces all metadata; PUT and PATCH merge keys; DELETE clears all metadata. The response contains only the metadata object or null.
-Requires the product catalog to be enabled and credit_note write permission on the API key.
+Replaces all the metadata of a credit note with the object in the body. Keys missing from the body are removed. An omitted `metadata` sets an empty object. The response holds only the metadata.
+
+A draft credit note returns 404. More than 50 keys, a key over 100 characters or a value over 255 characters returns 422.
+
+Requires the product catalog to be enabled and `credit_note` write permission on the API key.
 
 ```
 lago v2 credit-notes replace-metadata <credit_note_id> [flags]

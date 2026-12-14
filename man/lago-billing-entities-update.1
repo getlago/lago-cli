@@ -93,7 +93,7 @@ This endpoint is used to update an existing billing entity
 
 .PP
 \fB--invoice-custom-section-codes\fP=""
-	The codes of the invoice custom section that should be associated with this billing entity
+	The codes of the invoice custom sections to apply to this billing entity. The list replaces the current selection, so a section missing from it is removed and an empty array removes them all. A code that matches no invoice custom section of the organization is ignored, without an error.
 
 .PP
 \fB--legal-name\fP=""
@@ -105,7 +105,7 @@ This endpoint is used to update an existing billing entity
 
 .PP
 \fB--logo\fP=""
-	The base64 encoded logo image for the billing entity. Accepted formats are PNG, JPG and JPEG, up to 800 kB. Sending "null" removes the current logo.
+	The base64 encoded logo image for the billing entity. Accepted formats are PNG, JPG and JPEG, up to 800 kB. Sending 'null' removes the current logo.
 
 .PP
 \fB--name\fP=""

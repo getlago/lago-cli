@@ -4,8 +4,9 @@ Retrieve billable metric
 
 ### Synopsis
 
-Returns the record without nested relationships unless a supported expansion is requested.
-Requires the product catalog to be enabled and billable_metric read permission on the API key.
+Retrieves a billable metric by its code. A deleted metric returns 404. Request `expands[]=filters` to include its filters.
+
+Requires the product catalog to be enabled and `billable_metric` read permission on the API key.
 
 ```
 lago v2 billable-metrics get <code> [flags]
@@ -20,7 +21,7 @@ lago v2 billable-metrics get <code> [flags]
 ### Options
 
 ```
-      --expands string            Relationships to include in this response. Only one expansion level is supported.
+      --expands string            Related records to include in the response. 'filters' adds the filters of the metric. Any other name returns 400.
   -h, --help                      help for get
       --watch                     Poll and re-render when the response changes
       --watch-interval duration   Polling interval used with --watch (default 2s)
