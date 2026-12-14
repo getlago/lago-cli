@@ -564,3 +564,11 @@ empty body while the XML is generated. The terse identifier block would hide the
 `download-xml` joins the read-shaped actions in the generator and in the parity test. The new
 `usage-attribution-types` create, update and delete are terse writes. The mutation set is 112
 commands out of 225.
+
+## 2026-12-14 — Go 1.27.5, for four standard library advisories
+
+The floor moves from 1.27.4 to 1.27.5. govulncheck reports GO-2026-7038 (encoding/json),
+GO-2026-7049 and GO-2026-7051 (net/http) and GO-2026-7052 (net/http/httputil) as reachable,
+and the Security gate fails on any reachable advisory. A patch release changes no language
+semantics. go.mod, the Dockerfile, the README and `minimumGoVersion` move together, as the
+2026-09-01 entry requires.

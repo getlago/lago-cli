@@ -421,7 +421,7 @@ Changing this table is a breaking change.
 
 ## Development
 
-Go 1.27.4 or newer is required. `go.mod` pins the minimum, so `GOTOOLCHAIN=auto` (the default) fetches it for you. Older toolchains are rejected by the security gate.
+Go 1.27.5 or newer is required. `go.mod` pins the minimum, so `GOTOOLCHAIN=auto` (the default) fetches it for you. Older toolchains are rejected by the security gate.
 
 ```sh
 make generate
