@@ -393,9 +393,6 @@ func TestRunCompatExitStatus(t *testing.T) {
 // temporary repository that holds the script and the generator sources.
 func TestCheckCompatScriptExitStatus(t *testing.T) {
 	t.Parallel()
-	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("git is not installed")
-	}
 	repo := t.TempDir()
 	copyFile := func(source, target string) {
 		t.Helper()
