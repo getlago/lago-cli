@@ -30,7 +30,7 @@ lago billable-metrics update <code> [flags]
                                     Accepted functions are 'ceil', 'concat', 'floor', 'greatest', 'least' and 'round' as well as '+', '-', '/' and '*' operations.
                                     'ceil', 'floor' and 'round' accept an optional second parameter to specify the number of decimals.
       --field-name string           Property of the billable metric used for aggregating usage data. It is required for every aggregation type except 'count_agg', which ignores it and stores 'null'.
-      --filters string              List of filters of the billable metric. On update, this list replaces the existing filters: a filter that is not sent is deleted.
+      --filters string              List of filters of the billable metric. Each 'key' can be sent only once. On update, this list replaces the existing filters: a filter that is not sent is deleted.
   -h, --help                        help for update
       --input string                Complete JSON request body or @file.json
       --name string                 Name of the billable metric.

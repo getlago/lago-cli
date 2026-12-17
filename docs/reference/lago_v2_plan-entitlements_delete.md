@@ -4,7 +4,7 @@ Delete an entitlement
 
 ### Synopsis
 
-Removes the entitlement of a catalog plan for one feature, with all its privilege values. Returns the removed entitlement with the values it had and its `deleted_at`. Pagination parameters are rejected.
+Removes the entitlement of a catalog plan for one feature, with all its privilege values. Returns the removed entitlement with the values it had and its `deleted_at`. Pagination and `expands[]` parameters are rejected. Lago sends `plan_entitlement.deleted` to the webhook endpoints of the organization, with the values the entitlement had. Two concurrent deletes of the same item return a 404 error for the second one.
 
 Requires the product catalog to be enabled and `plan` write permission on the API key.
 

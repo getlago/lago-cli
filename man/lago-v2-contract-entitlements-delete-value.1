@@ -10,10 +10,10 @@ lago-v2-contract-entitlements-delete-value - Reset an entitlement value
 
 
 .SH DESCRIPTION
-Drops the contract's own value of one privilege, or its removal of the plan value, so the value follows the plan again. Returns the entitlement as it now applies to the contract. A feature that does not apply to the contract, an unknown privilege, or a privilege without a contract value or removal returns a 404 error.
+Drops the contract's own value of one privilege, or its removal of the plan value, so the value follows the plan again. Returns the entitlement as it now applies to the contract. A feature that does not apply to the contract, an unknown privilege, or a privilege without a contract value or removal returns a 404 error. For a feature that only the contract grants, the value is dropped and the feature stays on the contract.
 
 .PP
-Only a \fBdraft\fR, \fBpending\fR or \fBactive\fR contract can change (422 \fBcontract_not_editable\fR on \fBbase\fR). A \fBcontract_code\fR that is not a non-empty string returns a 422 \fBvalue_is_invalid\fR error on \fBcontract_code\fR, and several contracts sharing the \fBexternal_id\fR without \fBcontract_code\fR a 422 \fBvalue_is_mandatory\fR error on \fBcontract_code\fR\&. Pagination and \fBexpands[]\fR parameters are rejected. Lago sends \fBcontract_entitlement.updated\fR when entitlement events are enabled for the organization.
+Only a \fBdraft\fR, \fBpending\fR or \fBactive\fR contract can change (422 \fBcontract_not_editable\fR on \fBbase\fR). A \fBcontract_code\fR that is not a non-empty string returns a 422 \fBvalue_is_invalid\fR error on \fBcontract_code\fR, and several contracts sharing the \fBexternal_id\fR without \fBcontract_code\fR a 422 \fBvalue_is_mandatory\fR error on \fBcontract_code\fR\&. Pagination and \fBexpands[]\fR parameters are rejected. Lago sends \fBcontract_entitlement.updated\fR to the webhook endpoints of the organization.
 
 .PP
 Requires the product catalog to be enabled and \fBcontract\fR write permission on the API key.

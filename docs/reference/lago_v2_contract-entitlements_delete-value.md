@@ -4,9 +4,9 @@ Reset an entitlement value
 
 ### Synopsis
 
-Drops the contract's own value of one privilege, or its removal of the plan value, so the value follows the plan again. Returns the entitlement as it now applies to the contract. A feature that does not apply to the contract, an unknown privilege, or a privilege without a contract value or removal returns a 404 error.
+Drops the contract's own value of one privilege, or its removal of the plan value, so the value follows the plan again. Returns the entitlement as it now applies to the contract. A feature that does not apply to the contract, an unknown privilege, or a privilege without a contract value or removal returns a 404 error. For a feature that only the contract grants, the value is dropped and the feature stays on the contract.
 
-Only a `draft`, `pending` or `active` contract can change (422 `contract_not_editable` on `base`). A `contract_code` that is not a non-empty string returns a 422 `value_is_invalid` error on `contract_code`, and several contracts sharing the `external_id` without `contract_code` a 422 `value_is_mandatory` error on `contract_code`. Pagination and `expands[]` parameters are rejected. Lago sends `contract_entitlement.updated` when entitlement events are enabled for the organization.
+Only a `draft`, `pending` or `active` contract can change (422 `contract_not_editable` on `base`). A `contract_code` that is not a non-empty string returns a 422 `value_is_invalid` error on `contract_code`, and several contracts sharing the `external_id` without `contract_code` a 422 `value_is_mandatory` error on `contract_code`. Pagination and `expands[]` parameters are rejected. Lago sends `contract_entitlement.updated` to the webhook endpoints of the organization.
 
 Requires the product catalog to be enabled and `contract` write permission on the API key.
 

@@ -18,6 +18,9 @@ The payload replaces the charge configuration: \fBcharge_model\fR must be sent o
 .PP
 Once the plan is attached to a subscription, only \fBinvoice_display_name\fR, \fBproperties\fR, \fBfilters\fR, \fBtax_codes\fR, \fBapplied_pricing_unit\fR and \fBaccepts_target_wallet\fR are applied. The other fields are ignored.
 
+.PP
+A successful call sends a \fBplan.updated\fR webhook.
+
 
 .SH OPTIONS
 \fB--accepts-target-wallet\fP=""

@@ -4,7 +4,7 @@ Create a fixed charge
 
 ### Synopsis
 
-This endpoint creates a new fixed charge for a specific plan.
+This endpoint creates a new fixed charge for a specific plan. A successful call sends a `plan.updated` webhook.
 
 ```
 lago plans create-plan-fixed-charge <code> [flags]

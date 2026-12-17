@@ -10,7 +10,7 @@ lago-v2-plan-entitlements-delete - Delete an entitlement
 
 
 .SH DESCRIPTION
-Removes the entitlement of a catalog plan for one feature, with all its privilege values. Returns the removed entitlement with the values it had and its \fBdeleted_at\fR\&. Pagination parameters are rejected.
+Removes the entitlement of a catalog plan for one feature, with all its privilege values. Returns the removed entitlement with the values it had and its \fBdeleted_at\fR\&. Pagination and \fBexpands[]\fR parameters are rejected. Lago sends \fBplan_entitlement.deleted\fR to the webhook endpoints of the organization, with the values the entitlement had. Two concurrent deletes of the same item return a 404 error for the second one.
 
 .PP
 Requires the product catalog to be enabled and \fBplan\fR write permission on the API key.

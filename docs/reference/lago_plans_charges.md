@@ -4,7 +4,7 @@ List all charges for a plan
 
 ### Synopsis
 
-This endpoint retrieves all charges for a specific plan.
+This endpoint retrieves all charges for a specific plan. Charges are ordered by creation date, from the most recent to the oldest.
 
 ```
 lago plans charges <code> [flags]

@@ -10,6 +10,8 @@ The payload replaces the charge configuration: `charge_model` must be sent on ev
 
 Once the plan is attached to a subscription, only `invoice_display_name`, `properties`, `filters`, `tax_codes`, `applied_pricing_unit` and `accepts_target_wallet` are applied. The other fields are ignored.
 
+A successful call sends a `plan.updated` webhook.
+
 ```
 lago plans update-plan-charge <code> <charge_code> [flags]
 ```

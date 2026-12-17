@@ -4,7 +4,7 @@ List all fixed charges for a plan
 
 ### Synopsis
 
-This endpoint retrieves all fixed charges for a specific plan.
+This endpoint retrieves all fixed charges for a specific plan. Fixed charges are ordered by creation date, from the most recent to the oldest.
 
 ```
 lago plans fixed-charges <code> [flags]
