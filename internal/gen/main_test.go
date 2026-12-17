@@ -322,3 +322,50 @@ func TestGeneratorRejectsUnsupportedObjectQueryStyles(t *testing.T) {
 		}
 	}
 }
+
+// The runtime registers --all once per kind of pagination and a deepObject flag with
+// StringArrayVar, and pflag panics on a flag defined twice, so the generator refuses both.
+func TestGeneratorRefusesFlagsTheRuntimeWouldDefineTwice(t *testing.T) {
+	t.Parallel()
+	query := func(name string, extra map[string]any) map[string]any {
+		parameter := map[string]any{"name": name, "in": "query", "schema": map[string]any{"type": "string"}}
+		for key, value := range extra {
+			parameter[key] = value
+		}
+		return parameter
+	}
+	deepObject := map[string]any{"style": "deepObject", "explode": true, "schema": map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "string"}}}
+	tests := []struct {
+		name       string
+		parameters []any
+		want       string
+	}{
+		{"page and cursor pagination", []any{query("page", nil), query("after", nil)}, "findUsage has both page (page, per_page) and cursor (after, before) query parameters"},
+		{"deepObject after a flag of the same name", []any{query("group[]", nil), query("group", deepObject)}, "findUsage: deepObject query parameter group and parameter group[] both map to --group"},
+		{"deepObject after a header of the same name", []any{map[string]any{"name": "group", "in": "header", "schema": map[string]any{"type": "string"}}, query("group", deepObject)}, "both map to --group"},
+	}
+	for _, test := range tests {
+		document := map[string]any{"paths": map[string]any{
+			"/usage": map[string]any{"get": map[string]any{
+				"operationId": "findUsage", "summary": "Find usage", "tags": []any{"usage"},
+				"parameters": test.parameters,
+			}},
+		}}
+		_, err := (generator{document: document}).operations()
+		if err == nil || !strings.Contains(err.Error(), test.want) {
+			t.Errorf("%s: err = %v, want it to contain %q", test.name, err, test.want)
+		}
+	}
+
+	// A deepObject flag registered first is fine: the runtime skips a later flag of the
+	// same name.
+	document := map[string]any{"paths": map[string]any{
+		"/usage": map[string]any{"get": map[string]any{
+			"operationId": "findUsage", "summary": "Find usage", "tags": []any{"usage"},
+			"parameters": []any{query("group", deepObject), query("group[]", nil)},
+		}},
+	}}
+	if _, err := (generator{document: document}).operations(); err != nil {
+		t.Errorf("deepObject first: %v", err)
+	}
+}

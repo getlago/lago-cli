@@ -16,5 +16,7 @@ mv "$tmp_file" "$repo_dir/spec/openapi.yaml"
 mv "$tmp_file_v2" "$repo_dir/spec/openapi-v2.yaml"
 trap - EXIT HUP INT TERM
 cd "$repo_dir"
-go run ./internal/gen
-go run ./internal/gen -api-version v2 -spec spec/openapi-v2.yaml -out internal/generated/spec_v2_gen.go -manifest spec/operations-v2.json
+# An override of spec/cli-overrides.yaml that the new documents no longer allow is
+# dropped with a warning, so the drift PR still opens. make generate-check stays strict.
+go run ./internal/gen -lenient-overrides
+go run ./internal/gen -lenient-overrides -api-version v2 -spec spec/openapi-v2.yaml -out internal/generated/spec_v2_gen.go -manifest spec/operations-v2.json

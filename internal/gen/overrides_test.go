@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -39,9 +40,24 @@ func evaluateDocument() map[string]any {
 	}
 }
 
-func bodyFlags(t *testing.T, overrides map[string]operationOverride) []string {
+// evaluateDocumentWithObjects adds to the body of evaluateExpression two objects whose
+// fields get no flags of their own: one without properties, one with
+// additionalProperties.
+func evaluateDocumentWithObjects() map[string]any {
+	document := evaluateDocument()
+	paths := document["paths"].(map[string]any)
+	operation := paths["/billable_metrics/evaluate_expression"].(map[string]any)["post"].(map[string]any)
+	content := operation["requestBody"].(map[string]any)["content"].(map[string]any)
+	schema := content["application/json"].(map[string]any)["schema"].(map[string]any)
+	properties := schema["properties"].(map[string]any)
+	properties["empty"] = map[string]any{"type": "object"}
+	properties["free"] = map[string]any{"type": "object", "properties": map[string]any{"name": map[string]any{"type": "string"}}, "additionalProperties": true}
+	return document
+}
+
+func bodyFlags(t *testing.T, g generator) []string {
 	t.Helper()
-	operations, err := (generator{document: evaluateDocument(), overrides: overrides}).operations()
+	operations, err := g.operations()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,15 +77,18 @@ func bodyFlags(t *testing.T, overrides map[string]operationOverride) []string {
 
 func TestFlagRootKeepsFlagsWithoutPrefix(t *testing.T) {
 	t.Parallel()
-	if got, want := bodyFlags(t, nil), []string{"event-code", "event-properties", "expression"}; !reflect.DeepEqual(got, want) {
+	if got, want := bodyFlags(t, generator{document: evaluateDocument()}), []string{"event-code", "event-properties", "expression"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("without override, flags = %v, want %v", got, want)
 	}
-	got := bodyFlags(t, map[string]operationOverride{"evaluateExpression": {FlagRoot: "event"}})
+	got := bodyFlags(t, generator{document: evaluateDocument(), overrides: map[string]operationOverride{"evaluateExpression": {FlagRoot: "event"}}})
 	if want := []string{"code", "properties", "expression"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("with flag_root event, flags = %v, want %v", got, want)
 	}
 }
 
+// Strict mode, used by make generate and generate-check, fails on an override that no
+// longer applies. Lenient mode, used by the drift sync, drops it with a warning and
+// generates the flags as without it.
 func TestFlagRootRefusesWhatItCannotApply(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -80,12 +99,24 @@ func TestFlagRootRefusesWhatItCannotApply(t *testing.T) {
 		{"unknown operation", map[string]operationOverride{"evaluateThing": {FlagRoot: "event"}}, `names operation "evaluateThing"`},
 		{"unknown property", map[string]operationOverride{"evaluateExpression": {FlagRoot: "evnt"}}, `flag_root "evnt" is not a property`},
 		{"scalar property", map[string]operationOverride{"evaluateExpression": {FlagRoot: "expression"}}, `flag_root "expression" is not an object`},
+		{"object without properties", map[string]operationOverride{"evaluateExpression": {FlagRoot: "empty"}}, `flag_root "empty" is an object with no fields to keep`},
+		{"object with additionalProperties", map[string]operationOverride{"evaluateExpression": {FlagRoot: "free"}}, `flag_root "free" is an object with no fields to keep`},
 		{"operation without body", map[string]operationOverride{"destroyBillableMetric": {FlagRoot: "event"}}, "has no request body"},
 	}
+	withoutOverride := bodyFlags(t, generator{document: evaluateDocumentWithObjects()})
 	for _, test := range tests {
-		_, err := (generator{document: evaluateDocument(), overrides: test.overrides}).operations()
+		_, err := (generator{document: evaluateDocumentWithObjects(), overrides: test.overrides}).operations()
 		if err == nil || !strings.Contains(err.Error(), test.want) {
 			t.Errorf("%s: error = %v, want it to contain %q", test.name, err, test.want)
+		}
+
+		var warnings bytes.Buffer
+		lenient := generator{document: evaluateDocumentWithObjects(), overrides: test.overrides, lenientOverrides: true, warnings: &warnings}
+		if got := bodyFlags(t, lenient); !reflect.DeepEqual(got, withoutOverride) {
+			t.Errorf("%s: lenient flags = %v, want %v", test.name, got, withoutOverride)
+		}
+		if got := warnings.String(); !strings.HasPrefix(got, "warning: spec/cli-overrides.yaml: ") || !strings.Contains(got, test.want) || !strings.HasSuffix(got, "; generating without it\n") {
+			t.Errorf("%s: warnings = %q, want one about %q", test.name, got, test.want)
 		}
 	}
 }

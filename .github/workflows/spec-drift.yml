@@ -18,22 +18,28 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-      - run: ./scripts/update-spec.sh
+      # The log keeps the warnings about overrides that no longer apply, for the PR body.
+      # shell: bash runs with pipefail, so a failure of the script still fails the step.
+      - name: Fetch the published documents and generate
+        shell: bash
+        run: ./scripts/update-spec.sh 2>&1 | tee "$RUNNER_TEMP/update-spec.log"
       - run: go run ./internal/docgen -markdown docs/reference -man man -completions completions
       # CI does not run on a PR opened with github.token, so the drift PR body carries
       # the compatibility report itself.
       - name: Check the commands against main
         id: compat
         run: |
+          # check-compat.sh exits 0 without a break, 2 with one, and 1 when it cannot run.
           set +e
-          report=$(./scripts/check-compat.sh HEAD)
+          report=$(./scripts/check-compat.sh HEAD 2>&1)
           status=$?
           set -e
-          if [ "$status" -eq 0 ]; then
-            summary="No command or flag was removed, renamed or made required."
-          else
-            summary="This sync breaks commands that scripts may use. Keep the old flags with a \`flag_root\` in \`spec/cli-overrides.yaml\`, or accept the change with the \`breaking-change\` label and a **Breaking:** entry in \`CHANGELOG.md\`."
-          fi
+          case "$status" in
+            0) summary="No command or flag was removed, renamed or made required." ;;
+            2) summary="This sync breaks commands that scripts may use. To keep the old flags, land a \`flag_root\` in \`spec/cli-overrides.yaml\` on main in its own PR; the next sync then keeps them. A commit pushed to this PR is lost at the next sync. To accept the change instead, add the \`breaking-change\` label and a **Breaking:** entry in \`CHANGELOG.md\`." ;;
+            *) summary="The compatibility check failed to run; see the job log." ;;
+          esac
+          warnings=$(grep '^warning: ' "$RUNNER_TEMP/update-spec.log" || true)
           delimiter="EOF_$(openssl rand -hex 8)"
           {
             echo "report<<$delimiter"
@@ -42,6 +48,14 @@ jobs:
             echo '```'
             echo "$report"
             echo '```'
+            if [ -n "$warnings" ]; then
+              echo
+              echo "Some overrides of \`spec/cli-overrides.yaml\` no longer apply, and this sync generated their operations without them. \`make generate-check\` fails on this PR until each override is fixed on main in its own PR."
+              echo
+              echo '```'
+              echo "$warnings"
+              echo '```'
+            fi
             echo "$delimiter"
           } >> "$GITHUB_OUTPUT"
       # The published document is lago-openapi's openapi.yaml on main. The commit is
