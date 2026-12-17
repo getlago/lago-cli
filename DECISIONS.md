@@ -2,7 +2,7 @@
 
 ## 2026-08-31 — Go and generated API commands
 
-Use Go, Cobra, and pflag for one cross-platform static binary. Generate every API command from the pinned OpenAPI document. `x-lago-cli-action` is the upstream escape hatch for naming collisions; no CLI-local operation mapping is allowed.
+Use Go, Cobra, and pflag for one cross-platform static binary. Generate every API command from the pinned OpenAPI document. `x-lago-cli-action` is the upstream escape hatch for naming collisions; no CLI-local operation mapping is allowed, except the `flag_root` of `spec/cli-overrides.yaml` (2026-12-17).
 
 ## 2026-11-10 — API v2 commands live under `lago v2`
 
@@ -572,3 +572,30 @@ GO-2026-7049 and GO-2026-7051 (net/http) and GO-2026-7052 (net/http/httputil) as
 and the Security gate fails on any reachable advisory. A patch release changes no language
 semantics. go.mod, the Dockerfile, the README and `minimumGoVersion` move together, as the
 2026-09-01 entry requires.
+
+## 2026-12-17 — Flag names survive spec syncs: `flag_root` and a compatibility check
+
+The generator gives the fields of a body's primary key flags without a prefix, and
+picks the primary key as the only required object of the body (2026-09-02). Whether a
+field is required has nothing to do with its flag name, but a change upstream to the
+required list renamed flags. The 1.58.0 spec made `event` optional in
+`POST /billable_metrics/evaluate_expression`, so `--code`, `--properties` and
+`--timestamp` would have become `--event-code`, `--event-properties` and
+`--event-timestamp` in a drift PR, with every check green.
+
+**`spec/cli-overrides.yaml` can name the primary key.** It holds settings by API version
+and operation ID, and `flag_root` is the only one. The drift sync replaces the OpenAPI
+documents but never this file, so a setting there is kept across syncs. This is the one
+exception to "no CLI-local operation mapping": an upstream extension would only apply
+once lago-openapi publishes it, which leaves the drift PR that reveals the break with no
+fix of its own. Generation fails when an override names an unknown operation, a body
+property that does not exist or is not an object, or an unknown key.
+
+**A compatibility check compares the manifests with the base branch.**
+`scripts/check-compat.sh <ref>` (`make compat-check`) reads `spec/operations*.json` at
+the merge base and fails when a command or flag is removed, the positional arguments
+change, a flag changes type, or a flag becomes required. Descriptions and enum values do
+not count: the CLI never refuses a value outside an enum. It runs on every PR in its own
+workflow, skipped by the `breaking-change` label, which then calls for a **Breaking:**
+entry in `CHANGELOG.md`. The drift workflow also runs it and writes the result into the
+drift PR body, because a PR opened with `github.token` starts no CI.

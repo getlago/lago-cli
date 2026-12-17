@@ -1,0 +1,29 @@
+name: CLI compatibility
+
+# Its own workflow, so that adding or removing the label runs this check again without
+# running the whole CI.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  compat:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+      # A breaking change is accepted on purpose with the `breaking-change` label, and
+      # the PR then adds a **Breaking:** entry to CHANGELOG.md.
+      - name: Check the commands against the base branch
+        if: ${{ !contains(github.event.pull_request.labels.*.name, 'breaking-change') }}
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: ./scripts/check-compat.sh "origin/$BASE_REF"

@@ -1,0 +1,12 @@
+# Generator settings that the published OpenAPI documents cannot hold, by API version
+# and operation ID. The OpenAPI drift sync replaces the documents in spec/ but never this
+# file. See DECISIONS.md.
+#
+# flag_root: the object property of the request body whose fields get flags without a
+# prefix. Without it, the generator picks the only required object of the body.
+v1:
+  evaluateBillableMetricExpression:
+    # `event` is optional in the API. These flags stay --code, --properties and
+    # --timestamp, as in 1.3.0.
+    flag_root: event
+v2: {}

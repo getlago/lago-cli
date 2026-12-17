@@ -25,6 +25,9 @@ var supportedMethods = []string{http.MethodGet, http.MethodPost, http.MethodPut,
 type generator struct {
 	document   map[string]any
 	apiVersion string
+	// overrides holds the settings of spec/cli-overrides.yaml for this document, by
+	// operation ID.
+	overrides map[string]operationOverride
 }
 
 // symbolSuffix names the Go symbols one document generates into, so the v1 and v2
@@ -46,15 +49,27 @@ func main() {
 	manifestPath := flag.String("manifest", "spec/operations.json", "generated operation manifest")
 	check := flag.Bool("check", false, "fail if generated files are stale")
 	apiVersion := flag.String("api-version", "", `API version of the document: "" for /api/v1, "v2" for /api/v2`)
+	overridesPath := flag.String("overrides", "spec/cli-overrides.yaml", "generator settings by operation ID")
+	compat := flag.Bool("compat", false, "fail if -manifest breaks a command of -baseline")
+	baselinePath := flag.String("baseline", "", "manifest to compare -manifest with, for -compat")
 	flag.Parse()
+	if *compat {
+		if *baselinePath == "" {
+			fatalIf(fmt.Errorf("-compat needs -baseline"))
+		}
+		runCompat(*baselinePath, *manifestPath)
+		return
+	}
 	suffix, err := symbolSuffix(*apiVersion)
+	fatalIf(err)
+	overrides, err := loadOverrides(*overridesPath, *apiVersion)
 	fatalIf(err)
 
 	specData, err := os.ReadFile(filepath.Clean(*specPath))
 	fatalIf(err)
 	var document map[string]any
 	fatalIf(yaml.Unmarshal(specData, &document))
-	g := generator{document: document, apiVersion: *apiVersion}
+	g := generator{document: document, apiVersion: *apiVersion, overrides: overrides}
 	operations, err := g.operations()
 	fatalIf(err)
 	version := nestedString(document, "info", "version")
@@ -157,7 +172,7 @@ func (g generator) operations() ([]generated.Operation, error) {
 				return nil, fmt.Errorf("%s: %w", operationID, err)
 			}
 			parameters := mergeParameters(pathParameters, operationParameters)
-			body, err := g.body(operationMap["requestBody"])
+			body, err := g.body(operationMap["requestBody"], g.overrides[operationID])
 			if err != nil {
 				return nil, fmt.Errorf("%s request body: %w", operationID, err)
 			}
@@ -186,6 +201,11 @@ func (g generator) operations() ([]generated.Operation, error) {
 				CursorPaginated: cursorPaginated,
 				APIVersion:      g.versionLabel(),
 			})
+		}
+	}
+	for operationID := range g.overrides {
+		if !operationIDs[operationID] {
+			return nil, fmt.Errorf("spec/cli-overrides.yaml names operation %q, which the %s document does not have", operationID, overrideSection(g.apiVersion))
 		}
 	}
 	sort.Slice(operations, func(i, j int) bool {
@@ -324,9 +344,12 @@ func (g generator) allowsArray(schema map[string]any) bool {
 	return false
 }
 
-func (g generator) body(raw any) (*generated.Body, error) {
+func (g generator) body(raw any, override operationOverride) (*generated.Body, error) {
 	request, ok := raw.(map[string]any)
 	if raw == nil || !ok {
+		if override.FlagRoot != "" {
+			return nil, fmt.Errorf("flag_root %q is set but the operation has no request body", override.FlagRoot)
+		}
 		return nil, nil
 	}
 	resolved, err := g.resolve(request)
@@ -341,6 +364,9 @@ func (g generator) body(raw any) (*generated.Body, error) {
 	jsonContent, _ := content["application/json"].(map[string]any)
 	schema, _ := jsonContent["schema"].(map[string]any)
 	if schema == nil {
+		if override.FlagRoot != "" {
+			return nil, fmt.Errorf("flag_root %q is set but the request body has no JSON schema", override.FlagRoot)
+		}
 		return &generated.Body{Required: bodyRequired}, nil
 	}
 	schema, err = g.resolveSchema(schema)
@@ -350,6 +376,11 @@ func (g generator) body(raw any) (*generated.Body, error) {
 	body := &generated.Body{Required: bodyRequired}
 	properties, _ := schema["properties"].(map[string]any)
 	required := requiredSet(schema)
+	if override.FlagRoot != "" {
+		if _, err := g.flagRoot(properties, override.FlagRoot); err != nil {
+			return nil, err
+		}
+	}
 	if len(properties) == 1 {
 		for name, childRaw := range properties {
 			child, _ := childRaw.(map[string]any)
@@ -368,9 +399,14 @@ func (g generator) body(raw any) (*generated.Body, error) {
 	// is the primary key, so its fields keep their own names (`--external-id`) and only
 	// the siblings carry a prefix (`--authorization-amount-cents`). Paths are unchanged;
 	// only the flag spelling is.
-	primary, err := g.primaryKey(properties, required)
-	if err != nil {
-		return nil, err
+	// spec/cli-overrides.yaml can name the primary key, so that a change to the required
+	// list upstream does not rename flags.
+	primary := override.FlagRoot
+	if primary == "" {
+		primary, err = g.primaryKey(properties, required)
+		if err != nil {
+			return nil, err
+		}
 	}
 	if err := g.collectFields(body, schema, nil, true, primary, 0); err != nil {
 		return nil, err
@@ -406,6 +442,23 @@ func (g generator) primaryKey(properties map[string]any, required map[string]boo
 		primary = name
 	}
 	return primary, nil
+}
+
+// flagRoot checks the flag_root of an override: it must name an object property of the
+// request body, whose fields then get flags without a prefix.
+func (g generator) flagRoot(properties map[string]any, name string) (string, error) {
+	child, exists := properties[name].(map[string]any)
+	if !exists {
+		return "", fmt.Errorf("flag_root %q is not a property of the request body", name)
+	}
+	child, err := g.resolveSchema(child)
+	if err != nil {
+		return "", err
+	}
+	if g.schemaType(child) != "object" {
+		return "", fmt.Errorf("flag_root %q is not an object", name)
+	}
+	return name, nil
 }
 
 // uniqueFlags fails generation when two body fields would share a flag, which the

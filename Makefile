@@ -5,7 +5,7 @@ COMMIT ?= $(shell git rev-parse --short=12 HEAD 2>/dev/null || printf unknown)
 DATE ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 LDFLAGS := -s -w -X github.com/getlago/lago-cli/internal/cli.version=$(VERSION)
 
-.PHONY: build test test-e2e-compile coverage generate generate-check docs lint security release clean
+.PHONY: build test test-e2e-compile coverage generate generate-check compat-check docs lint security release clean
 
 build:
 	mkdir -p bin
@@ -32,6 +32,12 @@ generate-check:
 	go run ./internal/gen -check -api-version v2 -spec spec/openapi-v2.yaml -out internal/generated/spec_v2_gen.go -manifest spec/operations-v2.json
 	go run ./internal/docgen -markdown docs/reference -man man -completions completions
 	git diff --exit-code -- docs/reference man completions
+
+# Fails when the generated commands break a command of BASE (a removed command or flag,
+# changed arguments, a flag that changed type or became required).
+BASE ?= origin/main
+compat-check:
+	./scripts/check-compat.sh $(BASE)
 
 docs:
 	go run ./internal/docgen -markdown docs/reference -man man -completions completions

@@ -20,6 +20,30 @@ jobs:
           go-version-file: go.mod
       - run: ./scripts/update-spec.sh
       - run: go run ./internal/docgen -markdown docs/reference -man man -completions completions
+      # CI does not run on a PR opened with github.token, so the drift PR body carries
+      # the compatibility report itself.
+      - name: Check the commands against main
+        id: compat
+        run: |
+          set +e
+          report=$(./scripts/check-compat.sh HEAD)
+          status=$?
+          set -e
+          if [ "$status" -eq 0 ]; then
+            summary="No command or flag was removed, renamed or made required."
+          else
+            summary="This sync breaks commands that scripts may use. Keep the old flags with a \`flag_root\` in \`spec/cli-overrides.yaml\`, or accept the change with the \`breaking-change\` label and a **Breaking:** entry in \`CHANGELOG.md\`."
+          fi
+          delimiter="EOF_$(openssl rand -hex 8)"
+          {
+            echo "report<<$delimiter"
+            echo "$summary"
+            echo
+            echo '```'
+            echo "$report"
+            echo '```'
+            echo "$delimiter"
+          } >> "$GITHUB_OUTPUT"
       # The published document is lago-openapi's openapi.yaml on main. The commit is
       # only linked when its blob matches the fetched file.
       - name: Describe the fetched spec
@@ -86,6 +110,10 @@ jobs:
             | v2 spec version | `${{ steps.spec.outputs.v2_version }}` |
             | v2 spec SHA-256 | `${{ steps.spec.outputs.v2_sha256 }}` |
             | v2 lago-openapi commit | ${{ steps.spec.outputs.v2_source }} |
+
+            ### Command line compatibility
+
+            ${{ steps.compat.outputs.report }}
           labels: spec-drift,automated
       - name: Ask for a review on Slack
         if: steps.drift-pr.outputs.pull-request-operation == 'created' || steps.drift-pr.outputs.pull-request-operation == 'updated'
