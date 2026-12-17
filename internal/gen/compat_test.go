@@ -2,12 +2,18 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
+	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
+	"github.com/getlago/lago-cli/internal/cli"
 	"github.com/getlago/lago-cli/internal/generated"
+	"github.com/spf13/pflag"
 )
 
 func compatOperation(resource, action string, body []generated.Field, parameters ...generated.Parameter) generated.Operation {
@@ -177,6 +183,40 @@ func TestBreakingChanges(t *testing.T) {
 		}
 	})
 
+	t.Run("a body field that shares the flag of a query parameter counts", func(t *testing.T) {
+		t.Parallel()
+		operation := func(field generated.Field) []generated.Operation {
+			return []generated.Operation{compatOperation("subscriptions", "update", []generated.Field{field},
+				generated.Parameter{Name: "status", Flag: "status", In: "query", Type: "string"},
+			)}
+		}
+		before := operation(generated.Field{Flag: "status", Type: "string"})
+		want := []string{"`lago subscriptions update --status` became required"}
+		if changes := breakingChanges(before, operation(generated.Field{Flag: "status", Type: "string", Required: true})); !reflect.DeepEqual(changes, want) {
+			t.Errorf("required body field: breaking changes = %v, want %v", changes, want)
+		}
+		want = []string{"`lago subscriptions update --status` changed type from string to string and boolean"}
+		if changes := breakingChanges(before, operation(generated.Field{Flag: "status", Type: "boolean"})); !reflect.DeepEqual(changes, want) {
+			t.Errorf("boolean body field: breaking changes = %v, want %v", changes, want)
+		}
+		// The value already parsed as an integer, so a string body field accepts it.
+		widened := []generated.Operation{compatOperation("subscriptions", "update", []generated.Field{{Flag: "status", Type: "integer"}},
+			generated.Parameter{Name: "status", Flag: "status", In: "query", Type: "string"},
+		)}
+		if changes := breakingChanges(widened, before); len(changes) != 0 {
+			t.Errorf("widened body field: breaking changes = %v, want none", changes)
+		}
+	})
+
+	t.Run("a header parameter sends no value", func(t *testing.T) {
+		t.Parallel()
+		header := compatOperation("invoices", "list", nil, generated.Parameter{Name: "trace", Flag: "trace", In: "header", Type: "string"})
+		query := compatOperation("invoices", "list", nil, generated.Parameter{Name: "trace", Flag: "trace", In: "query", Type: "string"})
+		if changes := breakingChanges([]generated.Operation{header}, []generated.Operation{query}); len(changes) != 0 {
+			t.Errorf("breaking changes = %v, want none", changes)
+		}
+	})
+
 	t.Run("a type widening passes, a narrowing fails", func(t *testing.T) {
 		t.Parallel()
 		operation := func(fields ...generated.Field) []generated.Operation {
@@ -237,5 +277,181 @@ func TestReadManifest(t *testing.T) {
 	}
 	if operations, err := readManifest(path); err != nil || len(operations) != 0 {
 		t.Errorf("empty manifest = %v, %v", operations, err)
+	}
+}
+
+// surface() copies the flag registration of internal/cli/generated_commands.go. This
+// test builds the real command tree and checks that both list the same flags, and that
+// the repeatable ones are the StringArray flags, so a runtime change cannot make the
+// compatibility check miss a break silently.
+func TestSurfaceMatchesTheRuntimeFlags(t *testing.T) {
+	t.Parallel()
+	root := cli.NewRoot(cli.NewApp(strings.NewReader(""), io.Discard, io.Discard, cli.Version()))
+	for _, operations := range [][]generated.Operation{generated.Operations, generated.OperationsV2} {
+		for command, entry := range surface(operations) {
+			cmd, _, err := root.Find(strings.Fields(command))
+			if err != nil || cmd.CommandPath() != "lago "+command {
+				t.Errorf("%s: command not found (%v)", command, err)
+				continue
+			}
+			runtimeFlags, repeatable := map[string]bool{}, map[string]bool{}
+			cmd.LocalFlags().VisitAll(func(flag *pflag.Flag) {
+				if flag.Name == "help" {
+					return
+				}
+				runtimeFlags[flag.Name] = true
+				if flag.Value.Type() == "stringArray" {
+					repeatable[flag.Name] = true
+				}
+			})
+			surfaceFlags, surfaceRepeatable := map[string]bool{}, map[string]bool{}
+			for name, flag := range entry.Flags {
+				surfaceFlags[name] = true
+				if flag.Repeatable {
+					surfaceRepeatable[name] = true
+				}
+			}
+			if !reflect.DeepEqual(surfaceFlags, runtimeFlags) {
+				t.Errorf("%s: surface flags = %v, runtime flags = %v", command, sortedKeys(surfaceFlags), sortedKeys(runtimeFlags))
+			}
+			if !reflect.DeepEqual(surfaceRepeatable, repeatable) {
+				t.Errorf("%s: repeatable flags = %v, runtime StringArray flags = %v", command, sortedKeys(surfaceRepeatable), sortedKeys(repeatable))
+			}
+		}
+	}
+}
+
+// writeCompatManifest writes a manifest with one command, `lago customers list`, and the
+// given query flags.
+func writeCompatManifest(t *testing.T, path string, flags ...string) {
+	t.Helper()
+	operation := generated.Operation{Resource: "customers", Action: "list", Method: "GET", Path: "/customers"}
+	for _, flag := range flags {
+		operation.Parameters = append(operation.Parameters, generated.Parameter{Name: flag, Flag: flag, In: "query", Type: "string"})
+	}
+	data, err := json.Marshal(map[string]any{"operations": []generated.Operation{operation}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// exitStatus runs a command and returns its exit status.
+func exitStatus(t *testing.T, cmd *exec.Cmd) int {
+	t.Helper()
+	output, err := cmd.CombinedOutput()
+	var exitErr *exec.ExitError
+	switch {
+	case err == nil:
+		return 0
+	case errors.As(err, &exitErr):
+		return exitErr.ExitCode()
+	default:
+		t.Fatalf("%v: %v\n%s", cmd.Args, err, output)
+		return -1
+	}
+}
+
+// The drift workflow tells a break (status 2) from a failure to run (status 1), so the
+// status of runCompat is part of its contract.
+func TestRunCompatExitStatus(t *testing.T) {
+	if baseline := os.Getenv("LAGO_GEN_COMPAT_BASELINE"); baseline != "" {
+		runCompat(baseline, os.Getenv("LAGO_GEN_COMPAT_MANIFEST"))
+		os.Exit(0)
+	}
+	t.Parallel()
+	dir := t.TempDir()
+	baseline, same, removed := filepath.Join(dir, "baseline.json"), filepath.Join(dir, "same.json"), filepath.Join(dir, "removed.json")
+	writeCompatManifest(t, baseline, "search")
+	writeCompatManifest(t, same, "search")
+	writeCompatManifest(t, removed)
+	tests := []struct {
+		name               string
+		baseline, manifest string
+		want               int
+	}{
+		{"unchanged", baseline, same, 0},
+		{"removed flag", baseline, removed, compatBreakStatus},
+		{"missing baseline", filepath.Join(dir, "missing.json"), same, 1},
+	}
+	for _, test := range tests {
+		cmd := exec.Command(os.Args[0], "-test.run=^TestRunCompatExitStatus$") // #nosec G204 -- re-runs this test binary.
+		cmd.Env = append(os.Environ(), "LAGO_GEN_COMPAT_BASELINE="+test.baseline, "LAGO_GEN_COMPAT_MANIFEST="+test.manifest)
+		if got := exitStatus(t, cmd); got != test.want {
+			t.Errorf("%s: exit status = %d, want %d", test.name, got, test.want)
+		}
+	}
+}
+
+// scripts/check-compat.sh maps the status of the comparison: 2 when a manifest breaks a
+// command of the ref, 0 when nothing breaks, 1 when it cannot run. It runs here in a
+// temporary repository that holds the script and the generator sources.
+func TestCheckCompatScriptExitStatus(t *testing.T) {
+	t.Parallel()
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	repo := t.TempDir()
+	copyFile := func(source, target string) {
+		t.Helper()
+		data, err := os.ReadFile(filepath.Clean(source))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Join(repo, filepath.Dir(target)), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		// #nosec G306 -- the copied script must stay executable.
+		if err := os.WriteFile(filepath.Join(repo, target), data, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	copyFile("../../go.mod", "go.mod")
+	copyFile("../../go.sum", "go.sum")
+	copyFile("../../scripts/check-compat.sh", "scripts/check-compat.sh")
+	for _, pattern := range []string{"*.go", "../generated/*.go"} {
+		sources, err := filepath.Glob(pattern)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, source := range sources {
+			if !strings.HasSuffix(source, "_test.go") {
+				copyFile(source, filepath.Join("internal", "gen", source))
+			}
+		}
+	}
+	git := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", repo, "-c", "user.name=test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false"}, args...)...) // #nosec G204 -- fixed git arguments.
+		if output, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, output)
+		}
+	}
+	manifest := filepath.Join(repo, "spec", "operations.json")
+	writeCompatManifest(t, manifest, "search")
+	git("init", "--quiet")
+	git("add", ".")
+	git("commit", "--quiet", "-m", "base")
+	git("tag", "base")
+	script := func(ref string) int {
+		t.Helper()
+		return exitStatus(t, exec.Command(filepath.Join(repo, "scripts", "check-compat.sh"), ref)) // #nosec G204 -- the copied script.
+	}
+
+	if got := script("base"); got != 0 {
+		t.Errorf("unchanged manifest: exit status = %d, want 0", got)
+	}
+	if got := script("missing-ref"); got != 1 {
+		t.Errorf("unknown ref: exit status = %d, want 1", got)
+	}
+	writeCompatManifest(t, manifest)
+	git("commit", "--quiet", "-am", "remove --search")
+	if got := script("base"); got != compatBreakStatus {
+		t.Errorf("removed flag: exit status = %d, want %d", got, compatBreakStatus)
 	}
 }

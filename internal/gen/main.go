@@ -258,20 +258,31 @@ func (g generator) warnOverride(reason string) {
 	}
 }
 
-// deepObjectFlagsUnique fails when a deepObject query parameter gets the flag of an
-// earlier parameter. The runtime registers parameters in order and a deepObject flag with
-// StringArrayVar, which panics on a flag defined twice.
+// deepObjectFlagsUnique fails when a deepObject query parameter shares its flag with
+// another parameter, in either order. The runtime registers a deepObject flag with
+// StringArrayVar, which panics on a flag defined twice, and registers no string value for
+// a later parameter of the same flag, which panics when its query value is read.
 func deepObjectFlagsUnique(parameters []generated.Parameter) error {
-	seen := map[string]string{}
+	type owner struct {
+		name       string
+		deepObject bool
+	}
+	seen := map[string]owner{}
 	for _, parameter := range parameters {
 		if parameter.In == "path" {
 			continue
 		}
-		if previous, exists := seen[parameter.Flag]; exists && parameter.In == "query" && parameter.Style == "deepObject" {
-			return fmt.Errorf("deepObject query parameter %s and parameter %s both map to --%s", parameter.Name, previous, parameter.Flag)
+		deepObject := parameter.In == "query" && parameter.Style == "deepObject"
+		previous, exists := seen[parameter.Flag]
+		if !exists {
+			seen[parameter.Flag] = owner{name: parameter.Name, deepObject: deepObject}
+			continue
 		}
-		if _, exists := seen[parameter.Flag]; !exists {
-			seen[parameter.Flag] = parameter.Name
+		switch {
+		case deepObject:
+			return fmt.Errorf("deepObject query parameter %s and parameter %s both map to --%s", parameter.Name, previous.name, parameter.Flag)
+		case previous.deepObject:
+			return fmt.Errorf("deepObject query parameter %s and parameter %s both map to --%s", previous.name, parameter.Name, parameter.Flag)
 		}
 	}
 	return nil
@@ -472,6 +483,9 @@ func (g generator) body(raw any, override operationOverride) (*generated.Body, e
 		return nil, err
 	}
 	if err := uniqueFlags(body); err != nil {
+		if override.FlagRoot != "" {
+			return nil, overrideError{fmt.Sprintf("flag_root %q makes %v", override.FlagRoot, err)}
+		}
 		return nil, err
 	}
 	return body, nil

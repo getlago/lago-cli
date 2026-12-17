@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"os"
 	"reflect"
 	"strings"
@@ -343,6 +344,8 @@ func TestGeneratorRefusesFlagsTheRuntimeWouldDefineTwice(t *testing.T) {
 		{"page and cursor pagination", []any{query("page", nil), query("after", nil)}, "findUsage has both page (page, per_page) and cursor (after, before) query parameters"},
 		{"deepObject after a flag of the same name", []any{query("group[]", nil), query("group", deepObject)}, "findUsage: deepObject query parameter group and parameter group[] both map to --group"},
 		{"deepObject after a header of the same name", []any{map[string]any{"name": "group", "in": "header", "schema": map[string]any{"type": "string"}}, query("group", deepObject)}, "both map to --group"},
+		{"flag of the same name after a deepObject", []any{query("group", deepObject), query("group[]", nil)}, "findUsage: deepObject query parameter group and parameter group[] both map to --group"},
+		{"header of the same name after a deepObject", []any{query("group", deepObject), map[string]any{"name": "group", "in": "header", "schema": map[string]any{"type": "string"}}}, "both map to --group"},
 	}
 	for _, test := range tests {
 		document := map[string]any{"paths": map[string]any{
@@ -356,16 +359,23 @@ func TestGeneratorRefusesFlagsTheRuntimeWouldDefineTwice(t *testing.T) {
 			t.Errorf("%s: err = %v, want it to contain %q", test.name, err, test.want)
 		}
 	}
+}
 
-	// A deepObject flag registered first is fine: the runtime skips a later flag of the
-	// same name.
+// Lenient mode drops an override that no longer applies, never another body error.
+func TestLenientOverridesKeepBodyErrors(t *testing.T) {
+	t.Parallel()
 	document := map[string]any{"paths": map[string]any{
-		"/usage": map[string]any{"get": map[string]any{
-			"operationId": "findUsage", "summary": "Find usage", "tags": []any{"usage"},
-			"parameters": []any{query("group", deepObject), query("group[]", nil)},
+		"/things": map[string]any{"post": map[string]any{
+			"operationId": "createThing", "summary": "Create", "tags": []any{"things"},
+			"requestBody": map[string]any{"content": map[string]any{"application/json": map[string]any{"schema": map[string]any{"$ref": "#/components/schemas/Missing"}}}},
 		}},
 	}}
-	if _, err := (generator{document: document}).operations(); err != nil {
-		t.Errorf("deepObject first: %v", err)
+	var warnings bytes.Buffer
+	g := generator{document: document, overrides: map[string]operationOverride{"createThing": {FlagRoot: "thing"}}, lenientOverrides: true, warnings: &warnings}
+	if _, err := g.operations(); err == nil || !strings.Contains(err.Error(), "createThing request body") {
+		t.Errorf("err = %v, want a request body error", err)
+	}
+	if warnings.Len() != 0 {
+		t.Errorf("warnings = %q, want none", warnings.String())
 	}
 }

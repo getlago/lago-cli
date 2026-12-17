@@ -605,7 +605,7 @@ key or section, empty override) still fails the sync: only a local edit causes i
 `scripts/check-compat.sh <ref>` (`make compat-check`) reads `spec/operations*.json` at
 the merge base and fails when a command or flag is removed, a command calls another
 method or path, the number of positional arguments changes, a request body becomes
-required, a flag changes type, sends its value elsewhere (query, header, cookie or body)
+required, a flag changes type, sends its value elsewhere (query or body)
 or stops or starts being repeatable, or a flag becomes required. It also covers the
 flags the runtime adds (`--all`, `--watch`, `--file`). Descriptions, enum values and
 path parameter names do not count: the CLI never refuses a value outside an enum, and a
@@ -621,5 +621,7 @@ report a build failure as a break.
 **The generator refuses flags the runtime would define twice.** pflag panics on a flag
 defined twice. The runtime registers `--all` once for page pagination and once for
 cursor pagination, and registers a deepObject flag even when an earlier parameter has
-the same flag. Generation fails for an operation with both kinds of pagination, and for
-a deepObject parameter whose flag an earlier parameter already uses.
+the same flag. A later parameter with the flag of a deepObject parameter gets no value
+of its own, and the command panics when it reads one. Generation fails for an operation
+with both kinds of pagination, and for a deepObject parameter whose flag another
+parameter also uses, in either order.

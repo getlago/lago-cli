@@ -169,3 +169,52 @@ func TestCommittedOverridesLoad(t *testing.T) {
 		}
 	}
 }
+
+// A flag_root that is still an object of the body can make two fields share a flag after
+// drift: `primary.authorization.amount` and a new sibling `authorization.amount` both map
+// to --authorization-amount. Strict mode fails, lenient mode drops the override.
+func TestFlagRootThatMakesFlagsCollide(t *testing.T) {
+	t.Parallel()
+	amount := map[string]any{"type": "object", "properties": map[string]any{"amount": map[string]any{"type": "integer"}}}
+	document := evaluateDocument()
+	paths := document["paths"].(map[string]any)
+	operation := paths["/billable_metrics/evaluate_expression"].(map[string]any)["post"].(map[string]any)
+	content := operation["requestBody"].(map[string]any)["content"].(map[string]any)
+	content["application/json"] = map[string]any{"schema": map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"primary":       map[string]any{"type": "object", "properties": map[string]any{"authorization": amount}},
+			"authorization": amount,
+		},
+	}}
+	overrides := map[string]operationOverride{"evaluateExpression": {FlagRoot: "primary"}}
+	want := `flag_root "primary" makes body fields [authorization amount] and [primary authorization amount] both map to --authorization-amount`
+
+	_, err := (generator{document: document, overrides: overrides}).operations()
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("strict error = %v, want it to contain %q", err, want)
+	}
+
+	var warnings bytes.Buffer
+	got := bodyFlags(t, generator{document: document, overrides: overrides, lenientOverrides: true, warnings: &warnings})
+	if want := []string{"authorization-amount", "primary-authorization-amount"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("lenient flags = %v, want %v", got, want)
+	}
+	if !strings.Contains(warnings.String(), want) {
+		t.Errorf("warnings = %q, want one about %q", warnings.String(), want)
+	}
+}
+
+// Lenient mode drops only an override that no longer applies: a valid one still renames
+// the flags, without a warning.
+func TestLenientOverridesKeepAValidOverride(t *testing.T) {
+	t.Parallel()
+	var warnings bytes.Buffer
+	got := bodyFlags(t, generator{document: evaluateDocument(), overrides: map[string]operationOverride{"evaluateExpression": {FlagRoot: "event"}}, lenientOverrides: true, warnings: &warnings})
+	if want := []string{"code", "properties", "expression"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("flags = %v, want %v", got, want)
+	}
+	if warnings.Len() != 0 {
+		t.Errorf("warnings = %q, want none", warnings.String())
+	}
+}

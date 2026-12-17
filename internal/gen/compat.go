@@ -14,13 +14,24 @@ import (
 	"github.com/getlago/lago-cli/internal/generated"
 )
 
+// flagType is the type the runtime parses a flag value with.
+type flagType struct {
+	Type    string
+	Complex bool
+}
+
 // commandFlag is what a script relies on for one flag of a generated command.
 type commandFlag struct {
-	Type     string
-	Complex  bool
-	Required bool
-	// Destinations lists where the runtime sends the value: query, header, cookie or
-	// body. A flag the runtime reads itself (--all, --watch) has none.
+	Type    string
+	Complex bool
+	// OtherTypes lists the types of the later registrations that read the value of a
+	// shared flag, such as a body field with the flag of a query parameter. A value must
+	// parse with each of them.
+	OtherTypes []flagType
+	Required   bool
+	// Destinations lists where the runtime sends the value: query or body. The runtime
+	// never sends a header or cookie parameter, and reads some flags itself (--all,
+	// --watch): those have none.
 	Destinations []string
 	// Repeatable marks a deepObject flag, which takes one key=value pair or JSON object
 	// per occurrence.
@@ -46,7 +57,8 @@ var pathParameterName = regexp.MustCompile(`\{[^}]*\}`)
 // surface lists the commands of a manifest with the flags the runtime registers for them,
 // in its order (internal/cli/generated_commands.go). When two parameters or fields share
 // a flag, the runtime registers the first one and sends the value to each of them: the
-// type and the required mark come from the first, the destinations from all. The
+// value must parse with the type of each, the flag is required when one of them is, and
+// the destinations come from all. The
 // registrations that would panic at runtime (--all twice, a deepObject flag after another
 // flag of the same name) are refused by the generator, so they never reach a manifest.
 func surface(operations []generated.Operation) map[string]commandSurface {
@@ -67,7 +79,15 @@ func surface(operations []generated.Operation) map[string]commandSurface {
 			if !exists {
 				flag = commandFlag{Type: valueType, Complex: complex, Required: required}
 			}
-			// A field whose flag a deepObject parameter owns can only be set through --input.
+			if exists && destination != "" {
+				flag.Required = flag.Required || required
+				// A field whose flag a deepObject parameter owns can only be set through
+				// --input, so the runtime never parses the flag value with its type.
+				added := flagType{Type: valueType, Complex: complex}
+				if !flag.Repeatable && !slices.Contains(flagTypes(flag), added) {
+					flag.OtherTypes = append(flag.OtherTypes, added)
+				}
+			}
 			if destination != "" && (!flag.Repeatable || !exists) && !slices.Contains(flag.Destinations, destination) {
 				flag.Destinations = append(flag.Destinations, destination)
 				sort.Strings(flag.Destinations)
@@ -79,7 +99,11 @@ func surface(operations []generated.Operation) map[string]commandSurface {
 				entry.Arguments++
 				continue
 			}
-			add(parameter.Flag, parameter.Type, isComplex(parameter.Type, false), parameter.Required, parameter.In)
+			destination := ""
+			if parameter.In == "query" {
+				destination = "query"
+			}
+			add(parameter.Flag, parameter.Type, isComplex(parameter.Type, false), parameter.Required, destination)
 			if parameter.In == "query" && parameter.Style == "deepObject" {
 				flag := entry.Flags[parameter.Flag]
 				flag.Repeatable = true
@@ -118,10 +142,31 @@ func isComplex(valueType string, complex bool) bool {
 	return complex || valueType == "object" || valueType == "array"
 }
 
+// flagTypes lists every type the runtime parses the value of a flag with.
+func flagTypes(flag commandFlag) []flagType {
+	return append([]flagType{{Type: flag.Type, Complex: flag.Complex}}, flag.OtherTypes...)
+}
+
+// compatibleTypes tells whether every value a script passes for flag before, which
+// parsed with each of its types, still parses with each type of flag after. A type of
+// after accepts those values when it accepts every value of one type of before.
+func compatibleTypes(before, after commandFlag) bool {
+	for _, next := range flagTypes(after) {
+		accepted := false
+		for _, old := range flagTypes(before) {
+			accepted = accepted || compatibleType(old, next)
+		}
+		if !accepted {
+			return false
+		}
+	}
+	return true
+}
+
 // compatibleType tells whether every value a script passes for a flag of type before is
 // still accepted with type after. Every generated flag is a string flag: the runtime
 // accepts any integer as a number, and any text as a string.
-func compatibleType(before, after commandFlag) bool {
+func compatibleType(before, after flagType) bool {
 	if before.Complex != after.Complex {
 		return false
 	}
@@ -141,10 +186,15 @@ func compatibleType(before, after commandFlag) bool {
 }
 
 func describeType(flag commandFlag) string {
-	if flag.Complex && flag.Type != "object" && flag.Type != "array" {
-		return "JSON " + flag.Type
+	var names []string
+	for _, valueType := range flagTypes(flag) {
+		if valueType.Complex && valueType.Type != "object" && valueType.Type != "array" {
+			names = append(names, "JSON "+valueType.Type)
+		} else {
+			names = append(names, valueType.Type)
+		}
 	}
-	return flag.Type
+	return strings.Join(names, " and ")
 }
 
 func describeDestinations(destinations []string) string {
@@ -184,13 +234,15 @@ func breakingChanges(baseline, current []generated.Operation) []string {
 				changes = append(changes, fmt.Sprintf("`lago %s --%s` was removed", command, name))
 				continue
 			}
-			if !compatibleType(oldFlag, newFlag) {
+			if !compatibleTypes(oldFlag, newFlag) {
 				changes = append(changes, fmt.Sprintf("`lago %s --%s` changed type from %s to %s", command, name, describeType(oldFlag), describeType(newFlag)))
 			}
 			if !oldFlag.Required && newFlag.Required {
 				changes = append(changes, fmt.Sprintf("`lago %s --%s` became required", command, name))
 			}
-			if !slices.Equal(oldFlag.Destinations, newFlag.Destinations) {
+			// A value that the runtime used to drop (a header parameter) and now sends
+			// breaks no script.
+			if len(oldFlag.Destinations) > 0 && !slices.Equal(oldFlag.Destinations, newFlag.Destinations) {
 				changes = append(changes, fmt.Sprintf("`lago %s --%s` now sends its value to %s instead of %s", command, name, describeDestinations(newFlag.Destinations), describeDestinations(oldFlag.Destinations)))
 			}
 			switch {
