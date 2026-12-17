@@ -324,8 +324,9 @@ func TestGeneratorRejectsUnsupportedObjectQueryStyles(t *testing.T) {
 	}
 }
 
-// The runtime registers --all once per kind of pagination and a deepObject flag with
-// StringArrayVar, and pflag panics on a flag defined twice, so the generator refuses both.
+// The runtime registers --all once per kind of pagination, a deepObject flag with
+// StringArrayVar, and --all, --watch and --watch-interval with typed setters. pflag panics
+// on a flag defined twice, so the generator refuses each collision.
 func TestGeneratorRefusesFlagsTheRuntimeWouldDefineTwice(t *testing.T) {
 	t.Parallel()
 	query := func(name string, extra map[string]any) map[string]any {
@@ -346,6 +347,8 @@ func TestGeneratorRefusesFlagsTheRuntimeWouldDefineTwice(t *testing.T) {
 		{"deepObject after a header of the same name", []any{map[string]any{"name": "group", "in": "header", "schema": map[string]any{"type": "string"}}, query("group", deepObject)}, "both map to --group"},
 		{"flag of the same name after a deepObject", []any{query("group", deepObject), query("group[]", nil)}, "findUsage: deepObject query parameter group and parameter group[] both map to --group"},
 		{"header of the same name after a deepObject", []any{query("group", deepObject), map[string]any{"name": "group", "in": "header", "schema": map[string]any{"type": "string"}}}, "both map to --group"},
+		{"query parameter named like --watch", []any{query("watch", nil)}, "findUsage: query parameter watch maps to --watch, which the CLI defines itself"},
+		{"query parameter named like --all on a paginated list", []any{query("page", nil), query("all", nil)}, "findUsage: query parameter all maps to --all, which the CLI defines itself"},
 	}
 	for _, test := range tests {
 		document := map[string]any{"paths": map[string]any{

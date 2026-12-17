@@ -201,6 +201,9 @@ func (g generator) operations() ([]generated.Operation, error) {
 			if err := deepObjectFlagsUnique(parameters); err != nil {
 				return nil, fmt.Errorf("%s: %w", operationID, err)
 			}
+			if err := runtimeFlagsFree(method, resource, action, paginated || cursorPaginated, parameters, body); err != nil {
+				return nil, fmt.Errorf("%s: %w", operationID, err)
+			}
 			lowerAction := strings.ToLower(action)
 			operations = append(operations, generated.Operation{
 				Resource:    resource,
@@ -256,6 +259,37 @@ func (g generator) warnOverride(reason string) {
 	if g.warnings != nil {
 		fmt.Fprintf(g.warnings, "warning: spec/cli-overrides.yaml: %s; generating without it\n", reason)
 	}
+}
+
+// runtimeFlagsFree fails when a parameter or a body field maps to a flag that the runtime
+// defines itself with a typed setter (internal/cli/generated_commands.go): pflag panics on
+// a flag defined twice, so the whole CLI would fail at startup.
+func runtimeFlagsFree(method, resource, action string, paginated bool, parameters []generated.Parameter, body *generated.Body) error {
+	reserved := map[string]bool{}
+	if paginated {
+		reserved["all"] = true
+	}
+	if method == http.MethodGet {
+		reserved["watch"] = true
+		reserved["watch-interval"] = true
+	}
+	if resource == "events" && action == "send" {
+		reserved["file"] = true
+		reserved["concurrency"] = true
+	}
+	for _, parameter := range parameters {
+		if parameter.In != "path" && reserved[parameter.Flag] {
+			return fmt.Errorf("%s parameter %s maps to --%s, which the CLI defines itself", parameter.In, parameter.Name, parameter.Flag)
+		}
+	}
+	if body != nil {
+		for _, field := range body.Fields {
+			if reserved[field.Flag] {
+				return fmt.Errorf("request body field %s maps to --%s, which the CLI defines itself", strings.Join(field.Path, "."), field.Flag)
+			}
+		}
+	}
+	return nil
 }
 
 // deepObjectFlagsUnique fails when a deepObject query parameter shares its flag with
