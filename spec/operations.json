@@ -2451,7 +2451,7 @@
               "event",
               "code"
             ],
-            "flag": "event-code",
+            "flag": "code",
             "type": "string",
             "required": false,
             "complex": false,
@@ -2462,7 +2462,7 @@
               "event",
               "properties"
             ],
-            "flag": "event-properties",
+            "flag": "properties",
             "type": "object",
             "required": false,
             "complex": true,
@@ -2473,7 +2473,7 @@
               "event",
               "timestamp"
             ],
-            "flag": "event-timestamp",
+            "flag": "timestamp",
             "type": "string",
             "required": false,
             "complex": false,
