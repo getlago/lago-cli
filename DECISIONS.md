@@ -2,7 +2,7 @@
 
 ## 2026-08-31 — Go and generated API commands
 
-Use Go, Cobra, and pflag for one cross-platform static binary. Generate every API command from the pinned OpenAPI document. `x-lago-cli-action` is the upstream escape hatch for naming collisions; no CLI-local operation mapping is allowed.
+Use Go, Cobra, and pflag for one cross-platform static binary. Generate every API command from the pinned OpenAPI document. `x-lago-cli-action` is the upstream escape hatch for naming collisions; no CLI-local operation mapping is allowed, except the `flag_root` of `spec/cli-overrides.yaml` (2026-12-17).
 
 ## 2026-11-10 — API v2 commands live under `lago v2`
 
@@ -572,3 +572,56 @@ GO-2026-7049 and GO-2026-7051 (net/http) and GO-2026-7052 (net/http/httputil) as
 and the Security gate fails on any reachable advisory. A patch release changes no language
 semantics. go.mod, the Dockerfile, the README and `minimumGoVersion` move together, as the
 2026-09-01 entry requires.
+
+## 2026-12-17 — Flag names survive spec syncs: `flag_root` and a compatibility check
+
+The generator gives the fields of a body's primary key flags without a prefix, and
+picks the primary key as the only required object of the body (2026-09-02). Whether a
+field is required has nothing to do with its flag name, but a change upstream to the
+required list renamed flags. The 1.58.0 spec made `event` optional in
+`POST /billable_metrics/evaluate_expression`, so `--code`, `--properties` and
+`--timestamp` would have become `--event-code`, `--event-properties` and
+`--event-timestamp` in a drift PR, with every check green.
+
+**`spec/cli-overrides.yaml` can name the primary key.** It holds settings by API version
+and operation ID, and `flag_root` is the only one. The drift sync replaces the OpenAPI
+documents but never this file, so a setting there is kept across syncs. This is the one
+exception to "no CLI-local operation mapping": an upstream extension would only apply
+once lago-openapi publishes it, and the break would stay until then. The drift sync
+rebuilds its branch from main at every run, so a commit pushed to the drift PR is lost:
+the fix lands on main in its own PR, and the next sync picks it up. Generation fails
+when an override names an unknown operation, a body property that does not exist or is
+not an object whose fields get their own flags, or an unknown key.
+
+**The drift sync drops an override that no longer applies.** `scripts/update-spec.sh`
+runs the generator with `-lenient-overrides`: an override that names an operation the
+new document does not have, or a `flag_root` it no longer allows, is dropped with a
+warning, and its operation is generated as without it. The drift PR still opens, and
+its body lists the warnings. `make generate` and `make generate-check` stay strict, so
+CI fails on that drift PR until the override is fixed on main. A malformed file (unknown
+key or section, empty override) still fails the sync: only a local edit causes it.
+
+**A compatibility check compares the manifests with the base branch.**
+`scripts/check-compat.sh <ref>` (`make compat-check`) reads `spec/operations*.json` at
+the merge base and fails when a command or flag is removed, a command calls another
+method or path, the number of positional arguments changes, a request body becomes
+required, a flag changes type, sends its value elsewhere (query or body)
+or stops or starts being repeatable, or a flag becomes required. It also covers the
+flags the runtime adds (`--all`, `--watch`, `--file`). Descriptions, enum values and
+path parameter names do not count: the CLI never refuses a value outside an enum, and a
+script never types a path parameter name. Every generated flag is a string flag, so a
+widening that accepts every former value is not a break either: integer to number, and
+integer, number or boolean to string, for a flag that does not take JSON. It runs on
+every PR in its own workflow, skipped by the `breaking-change` label, which then calls
+for a **Breaking:** entry in `CHANGELOG.md`. The drift workflow also runs it and writes
+the result into the drift PR body, because a PR opened with `github.token` starts no CI.
+The script exits 2 on a break and 1 when it cannot run, so the drift PR body does not
+report a build failure as a break.
+
+**The generator refuses flags the runtime would define twice.** pflag panics on a flag
+defined twice. The runtime registers `--all` once for page pagination and once for
+cursor pagination, and registers a deepObject flag even when an earlier parameter has
+the same flag. A later parameter with the flag of a deepObject parameter gets no value
+of its own, and the command panics when it reads one. Generation fails for an operation
+with both kinds of pagination, and for a deepObject parameter whose flag another
+parameter also uses, in either order.

@@ -5,9 +5,11 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"go/format"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -25,6 +27,13 @@ var supportedMethods = []string{http.MethodGet, http.MethodPost, http.MethodPut,
 type generator struct {
 	document   map[string]any
 	apiVersion string
+	// overrides holds the settings of spec/cli-overrides.yaml for this document, by
+	// operation ID.
+	overrides map[string]operationOverride
+	// lenientOverrides drops an override that no longer applies with a warning instead of
+	// failing, so that the drift sync still opens its PR. See DECISIONS.md.
+	lenientOverrides bool
+	warnings         io.Writer
 }
 
 // symbolSuffix names the Go symbols one document generates into, so the v1 and v2
@@ -46,15 +55,28 @@ func main() {
 	manifestPath := flag.String("manifest", "spec/operations.json", "generated operation manifest")
 	check := flag.Bool("check", false, "fail if generated files are stale")
 	apiVersion := flag.String("api-version", "", `API version of the document: "" for /api/v1, "v2" for /api/v2`)
+	overridesPath := flag.String("overrides", "spec/cli-overrides.yaml", "generator settings by operation ID")
+	compat := flag.Bool("compat", false, "fail if -manifest breaks a command of -baseline")
+	baselinePath := flag.String("baseline", "", "manifest to compare -manifest with, for -compat")
+	lenientOverrides := flag.Bool("lenient-overrides", false, "warn about an override that no longer applies and generate without it, instead of failing")
 	flag.Parse()
+	if *compat {
+		if *baselinePath == "" {
+			fatalIf(fmt.Errorf("-compat needs -baseline"))
+		}
+		runCompat(*baselinePath, *manifestPath)
+		return
+	}
 	suffix, err := symbolSuffix(*apiVersion)
+	fatalIf(err)
+	overrides, err := loadOverrides(*overridesPath, *apiVersion)
 	fatalIf(err)
 
 	specData, err := os.ReadFile(filepath.Clean(*specPath))
 	fatalIf(err)
 	var document map[string]any
 	fatalIf(yaml.Unmarshal(specData, &document))
-	g := generator{document: document, apiVersion: *apiVersion}
+	g := generator{document: document, apiVersion: *apiVersion, overrides: overrides, lenientOverrides: *lenientOverrides, warnings: os.Stderr}
 	operations, err := g.operations()
 	fatalIf(err)
 	version := nestedString(document, "info", "version")
@@ -157,7 +179,12 @@ func (g generator) operations() ([]generated.Operation, error) {
 				return nil, fmt.Errorf("%s: %w", operationID, err)
 			}
 			parameters := mergeParameters(pathParameters, operationParameters)
-			body, err := g.body(operationMap["requestBody"])
+			body, err := g.body(operationMap["requestBody"], g.overrides[operationID])
+			var invalidOverride overrideError
+			if errors.As(err, &invalidOverride) && g.lenientOverrides {
+				g.warnOverride(fmt.Sprintf("%s: %s", operationID, invalidOverride.reason))
+				body, err = g.body(operationMap["requestBody"], operationOverride{})
+			}
 			if err != nil {
 				return nil, fmt.Errorf("%s request body: %w", operationID, err)
 			}
@@ -165,6 +192,17 @@ func (g generator) operations() ([]generated.Operation, error) {
 			for _, parameter := range parameters {
 				paginated = paginated || (parameter.In == "query" && (parameter.Name == "page" || parameter.Name == "per_page"))
 				cursorPaginated = cursorPaginated || (parameter.In == "query" && (parameter.Name == "after" || parameter.Name == "before"))
+			}
+			// The runtime registers --all for each kind of pagination, and pflag panics on a
+			// flag defined twice.
+			if paginated && cursorPaginated {
+				return nil, fmt.Errorf("%s has both page (page, per_page) and cursor (after, before) query parameters; the CLI supports one kind of pagination per operation", operationID)
+			}
+			if err := deepObjectFlagsUnique(parameters); err != nil {
+				return nil, fmt.Errorf("%s: %w", operationID, err)
+			}
+			if err := runtimeFlagsFree(method, resource, action, paginated || cursorPaginated, parameters, body); err != nil {
+				return nil, fmt.Errorf("%s: %w", operationID, err)
 			}
 			lowerAction := strings.ToLower(action)
 			operations = append(operations, generated.Operation{
@@ -188,6 +226,16 @@ func (g generator) operations() ([]generated.Operation, error) {
 			})
 		}
 	}
+	for _, operationID := range sortedKeys(g.overrides) {
+		if operationIDs[operationID] {
+			continue
+		}
+		reason := fmt.Sprintf("names operation %q, which the %s document does not have", operationID, overrideSection(g.apiVersion))
+		if !g.lenientOverrides {
+			return nil, fmt.Errorf("spec/cli-overrides.yaml %s", reason)
+		}
+		g.warnOverride(reason)
+	}
 	sort.Slice(operations, func(i, j int) bool {
 		if operations[i].Resource == operations[j].Resource {
 			return operations[i].Action < operations[j].Action
@@ -195,6 +243,83 @@ func (g generator) operations() ([]generated.Operation, error) {
 		return operations[i].Resource < operations[j].Resource
 	})
 	return operations, nil
+}
+
+// overrideError is an override of spec/cli-overrides.yaml that the document no longer
+// allows. With -lenient-overrides, the generator drops the override instead of failing.
+type overrideError struct {
+	reason string
+}
+
+func (e overrideError) Error() string {
+	return e.reason
+}
+
+func (g generator) warnOverride(reason string) {
+	if g.warnings != nil {
+		fmt.Fprintf(g.warnings, "warning: spec/cli-overrides.yaml: %s; generating without it\n", reason)
+	}
+}
+
+// runtimeFlagsFree fails when a parameter or a body field maps to a flag that the runtime
+// defines itself with a typed setter (internal/cli/generated_commands.go): pflag panics on
+// a flag defined twice, so the whole CLI would fail at startup.
+func runtimeFlagsFree(method, resource, action string, paginated bool, parameters []generated.Parameter, body *generated.Body) error {
+	reserved := map[string]bool{}
+	if paginated {
+		reserved["all"] = true
+	}
+	if method == http.MethodGet {
+		reserved["watch"] = true
+		reserved["watch-interval"] = true
+	}
+	if resource == "events" && action == "send" {
+		reserved["file"] = true
+		reserved["concurrency"] = true
+	}
+	for _, parameter := range parameters {
+		if parameter.In != "path" && reserved[parameter.Flag] {
+			return fmt.Errorf("%s parameter %s maps to --%s, which the CLI defines itself", parameter.In, parameter.Name, parameter.Flag)
+		}
+	}
+	if body != nil {
+		for _, field := range body.Fields {
+			if reserved[field.Flag] {
+				return fmt.Errorf("request body field %s maps to --%s, which the CLI defines itself", strings.Join(field.Path, "."), field.Flag)
+			}
+		}
+	}
+	return nil
+}
+
+// deepObjectFlagsUnique fails when a deepObject query parameter shares its flag with
+// another parameter, in either order. The runtime registers a deepObject flag with
+// StringArrayVar, which panics on a flag defined twice, and registers no string value for
+// a later parameter of the same flag, which panics when its query value is read.
+func deepObjectFlagsUnique(parameters []generated.Parameter) error {
+	type owner struct {
+		name       string
+		deepObject bool
+	}
+	seen := map[string]owner{}
+	for _, parameter := range parameters {
+		if parameter.In == "path" {
+			continue
+		}
+		deepObject := parameter.In == "query" && parameter.Style == "deepObject"
+		previous, exists := seen[parameter.Flag]
+		if !exists {
+			seen[parameter.Flag] = owner{name: parameter.Name, deepObject: deepObject}
+			continue
+		}
+		switch {
+		case deepObject:
+			return fmt.Errorf("deepObject query parameter %s and parameter %s both map to --%s", parameter.Name, previous.name, parameter.Flag)
+		case previous.deepObject:
+			return fmt.Errorf("deepObject query parameter %s and parameter %s both map to --%s", previous.name, parameter.Name, parameter.Flag)
+		}
+	}
+	return nil
 }
 
 // versionLabel is the APIVersion recorded on each operation: empty for v1, so the v1
@@ -324,9 +449,12 @@ func (g generator) allowsArray(schema map[string]any) bool {
 	return false
 }
 
-func (g generator) body(raw any) (*generated.Body, error) {
+func (g generator) body(raw any, override operationOverride) (*generated.Body, error) {
 	request, ok := raw.(map[string]any)
 	if raw == nil || !ok {
+		if override.FlagRoot != "" {
+			return nil, overrideError{fmt.Sprintf("flag_root %q is set but the operation has no request body", override.FlagRoot)}
+		}
 		return nil, nil
 	}
 	resolved, err := g.resolve(request)
@@ -341,6 +469,9 @@ func (g generator) body(raw any) (*generated.Body, error) {
 	jsonContent, _ := content["application/json"].(map[string]any)
 	schema, _ := jsonContent["schema"].(map[string]any)
 	if schema == nil {
+		if override.FlagRoot != "" {
+			return nil, overrideError{fmt.Sprintf("flag_root %q is set but the request body has no JSON schema", override.FlagRoot)}
+		}
 		return &generated.Body{Required: bodyRequired}, nil
 	}
 	schema, err = g.resolveSchema(schema)
@@ -350,6 +481,11 @@ func (g generator) body(raw any) (*generated.Body, error) {
 	body := &generated.Body{Required: bodyRequired}
 	properties, _ := schema["properties"].(map[string]any)
 	required := requiredSet(schema)
+	if override.FlagRoot != "" {
+		if _, err := g.flagRoot(properties, override.FlagRoot); err != nil {
+			return nil, err
+		}
+	}
 	if len(properties) == 1 {
 		for name, childRaw := range properties {
 			child, _ := childRaw.(map[string]any)
@@ -368,14 +504,22 @@ func (g generator) body(raw any) (*generated.Body, error) {
 	// is the primary key, so its fields keep their own names (`--external-id`) and only
 	// the siblings carry a prefix (`--authorization-amount-cents`). Paths are unchanged;
 	// only the flag spelling is.
-	primary, err := g.primaryKey(properties, required)
-	if err != nil {
-		return nil, err
+	// spec/cli-overrides.yaml can name the primary key, so that a change to the required
+	// list upstream does not rename flags.
+	primary := override.FlagRoot
+	if primary == "" {
+		primary, err = g.primaryKey(properties, required)
+		if err != nil {
+			return nil, err
+		}
 	}
 	if err := g.collectFields(body, schema, nil, true, primary, 0); err != nil {
 		return nil, err
 	}
 	if err := uniqueFlags(body); err != nil {
+		if override.FlagRoot != "" {
+			return nil, overrideError{fmt.Sprintf("flag_root %q makes %v", override.FlagRoot, err)}
+		}
 		return nil, err
 	}
 	return body, nil
@@ -406,6 +550,28 @@ func (g generator) primaryKey(properties map[string]any, required map[string]boo
 		primary = name
 	}
 	return primary, nil
+}
+
+// flagRoot checks the flag_root of an override: it must name an object property of the
+// request body whose fields get their own flags (the condition of collectFields), so
+// that they get flags without a prefix.
+func (g generator) flagRoot(properties map[string]any, name string) (string, error) {
+	child, exists := properties[name].(map[string]any)
+	if !exists {
+		return "", overrideError{fmt.Sprintf("flag_root %q is not a property of the request body", name)}
+	}
+	child, err := g.resolveSchema(child)
+	if err != nil {
+		return "", err
+	}
+	if g.schemaType(child) != "object" {
+		return "", overrideError{fmt.Sprintf("flag_root %q is not an object", name)}
+	}
+	childProperties, _ := child["properties"].(map[string]any)
+	if len(childProperties) == 0 || child["additionalProperties"] != nil {
+		return "", overrideError{fmt.Sprintf("flag_root %q is an object with no fields to keep: it has no properties, or it has additionalProperties", name)}
+	}
+	return name, nil
 }
 
 // uniqueFlags fails generation when two body fields would share a flag, which the
