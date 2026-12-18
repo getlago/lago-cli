@@ -4,7 +4,7 @@ Delete a charge filter
 
 ### Synopsis
 
-This endpoint deletes a specific filter from a charge.
+This endpoint deletes a specific filter from a charge. A successful call sends a `plan.updated` webhook.
 
 ```
 lago plans destroy-plan-charge-filter <code> <charge_code> <filter_id> [flags]

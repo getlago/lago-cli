@@ -4,7 +4,7 @@ Create a charge filter
 
 ### Synopsis
 
-This endpoint creates a new filter for a specific charge.
+This endpoint creates a new filter for a specific charge. A successful call sends a `plan.updated` webhook.
 
 ```
 lago plans create-plan-charge-filter <code> <charge_code> [flags]

@@ -4,7 +4,7 @@ Retrieve a plan entitlement
 
 ### Synopsis
 
-Retrieves the entitlement of a catalog plan for one feature, with its privilege values. Pagination parameters are rejected.
+Retrieves the entitlement of a catalog plan for one feature, with its privilege values. Pagination and `expands[]` parameters are rejected.
 
 Requires the product catalog to be enabled and `plan` read permission on the API key.
 

@@ -4,7 +4,7 @@ Update a charge filter
 
 ### Synopsis
 
-This endpoint updates a specific filter for a charge.
+This endpoint updates a specific filter for a charge. A successful call sends a `plan.updated` webhook.
 
 ```
 lago plans update-plan-charge-filter <code> <charge_code> <filter_id> [flags]

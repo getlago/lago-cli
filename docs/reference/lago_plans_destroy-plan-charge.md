@@ -4,7 +4,7 @@ Delete a charge
 
 ### Synopsis
 
-This endpoint deletes a specific charge from a plan.
+This endpoint deletes a specific charge from a plan. A successful call sends a `plan.updated` webhook.
 
 ```
 lago plans destroy-plan-charge <code> <charge_code> [flags]

@@ -10,7 +10,10 @@ lago-invoices-refresh - Refresh a draft invoice
 
 
 .SH DESCRIPTION
-This endpoint is used for refreshing a draft invoice.
+This endpoint is used for refreshing a draft invoice. It recomputes the fees, the taxes and the credits of the invoice from the usage recorded so far.
+
+.PP
+Only an invoice of type \fBsubscription\fR can be refreshed; any other type returns a \fB403\fR error. An invoice that is no longer a draft is returned unchanged.
 
 
 .SH OPTIONS

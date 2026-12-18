@@ -4,7 +4,7 @@ Delete an entitlement value
 
 ### Synopsis
 
-Removes the value of one privilege from the entitlement of a catalog plan. The entitlement stays, and the response returns it with its remaining values. A feature not granted to the plan, an unknown privilege, or a privilege without a value on the entitlement returns a 404 error. Pagination and `expands[]` parameters are rejected.
+Removes the value of one privilege from the entitlement of a catalog plan. The entitlement stays, and the response returns it with its remaining values. A feature not granted to the plan, an unknown privilege, or a privilege without a value on the entitlement returns a 404 error. Pagination and `expands[]` parameters are rejected. Lago sends `plan_entitlement.updated` to the webhook endpoints of the organization. Two concurrent deletes of the same item return a 404 error for the second one.
 
 Requires the product catalog to be enabled and `plan` write permission on the API key.
 

@@ -4,7 +4,7 @@ Create a payment
 
 ### Synopsis
 
-This endpoint is used to create a manual payment
+This endpoint is used to create a manual payment. This is a premium feature.
 
 ```
 lago payments create [flags]

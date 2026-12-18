@@ -10,7 +10,7 @@ lago-v2-contract-entitlements-list - List all entitlements
 
 
 .SH DESCRIPTION
-Returns the feature entitlements that apply to the contract: those of its plan, merged with the overrides and additions of the contract, minus the features and values removed from the contract. The list is not paginated and has no \fBmeta\fR: pagination parameters return a 400 error.
+Returns the feature entitlements that apply to the contract: those of its plan, merged with the overrides and additions of the contract, minus the features and values removed from the contract. The list is not paginated and has no \fBmeta\fR: pagination parameters return a 400 error. A \fBcontract_code\fR that is not a non-empty string returns a 422 \fBvalue_is_invalid\fR error on \fBcontract_code\fR\&. Several contracts that share the \fBexternal_id\fR without \fBcontract_code\fR return a 422 \fBvalue_is_mandatory\fR error on \fBcontract_code\fR\&.
 
 .PP
 Entitlements are listed newest first, by the creation time of the plan or contract entitlement that grants them. The values of each entitlement are listed newest privilege first. Ties are broken by Lago ID.

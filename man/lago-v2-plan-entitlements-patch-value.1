@@ -13,7 +13,7 @@ lago-v2-plan-entitlements-patch-value - Set an entitlement value
 Sets the value of one privilege on the entitlement of a catalog plan, and returns the entitlement with all its values. The feature must already be granted to the plan: this call never grants it. The other values stay as they are. Each call sets one value.
 
 .PP
-An unknown privilege of the feature, or a feature not granted to the plan, returns a 404 error. A missing \fBvalue\fR returns a 400 error, \fBnull\fR a 422 \fBvalue_is_mandatory\fR error on \fBvalue\fR, and a value of the wrong type a 422 \fBvalue_is_invalid\fR error on \fBvalue\fR\&. An entitlement holds at most 50 values. Pagination and \fBexpands[]\fR parameters are rejected.
+An unknown privilege of the feature, or a feature not granted to the plan, returns a 404 error. A missing \fBvalue\fR returns a 400 error, \fBnull\fR a 422 \fBvalue_is_mandatory\fR error on \fBvalue\fR, and a value of the wrong type a 422 \fBvalue_is_invalid\fR error on \fBvalue\fR\&. A value outside the options of a \fBselect\fR privilege returns a 422 \fBvalue_not_in_select_options\fR error on \fBvalue\fR, with the allowed options in \fBmeta.allowed_values\fR\&. An entitlement holds at most 50 values. Pagination and \fBexpands[]\fR parameters are rejected. Lago sends \fBplan_entitlement.updated\fR to the webhook endpoints of the organization when the value changes. A plan value change does not send \fBcontract_entitlement.updated\fR for the contracts of the plan.
 
 .PP
 Requires the product catalog to be enabled and \fBplan\fR write permission on the API key.

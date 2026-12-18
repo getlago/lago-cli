@@ -4,7 +4,7 @@ List all entitlements
 
 ### Synopsis
 
-Lists all the entitlements of a catalog plan, newest first, with the values of each entitlement ordered by privilege, newest privilege first. The list is not paginated, and pagination parameters are rejected. Entitlements of a deleted feature are left out.
+Lists all the entitlements of a catalog plan, newest first, with the values of each entitlement ordered by privilege, newest privilege first. The list is not paginated, and pagination and `expands[]` parameters are rejected. Entitlements of a deleted feature are left out.
 
 Requires the product catalog to be enabled and `plan` read permission on the API key.
 

@@ -10,6 +10,8 @@ The payload replaces the fixed charge configuration: `units` and `charge_model` 
 
 Once the plan is attached to a subscription, `code` and `charge_model` are ignored.
 
+A successful call sends a `plan.updated` webhook.
+
 ```
 lago plans update-plan-fixed-charge <code> <fixed_charge_code> [flags]
 ```

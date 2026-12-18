@@ -4,7 +4,7 @@ Delete a fixed charge
 
 ### Synopsis
 
-This endpoint deletes a specific fixed charge from a plan.
+This endpoint deletes a specific fixed charge from a plan. A successful call sends a `plan.updated` webhook.
 
 ```
 lago plans destroy-plan-fixed-charge <code> <fixed_charge_code> [flags]

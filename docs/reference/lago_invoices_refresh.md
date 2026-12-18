@@ -4,7 +4,9 @@ Refresh a draft invoice
 
 ### Synopsis
 
-This endpoint is used for refreshing a draft invoice.
+This endpoint is used for refreshing a draft invoice. It recomputes the fees, the taxes and the credits of the invoice from the usage recorded so far.
+
+Only an invoice of type `subscription` can be refreshed; any other type returns a `403` error. An invoice that is no longer a draft is returned unchanged.
 
 ```
 lago invoices refresh <lago_id> [flags]
