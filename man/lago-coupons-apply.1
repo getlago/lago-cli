@@ -12,6 +12,12 @@ lago-coupons-apply - Apply a coupon to a customer
 .SH DESCRIPTION
 This endpoint is used to apply a specific coupon to a customer, before or during a subscription.
 
+.PP
+A customer's active coupons cannot mix limitation kinds. Applying a coupon returns a \fB405\fR error with the code \fBplan_overlapping\fR when:
+- it is limited to fee types and the customer has an active coupon limited to plans or billable metrics, or the reverse;
+- it shares a fee type with an active coupon of the customer limited to fee types;
+- its plans or billable metrics overlap those of an active coupon of the customer.
+
 
 .SH OPTIONS
 \fB--amount-cents\fP=""
