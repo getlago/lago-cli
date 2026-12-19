@@ -10,15 +10,38 @@ lago-v2-plan-entitlements-list - List all entitlements
 
 
 .SH DESCRIPTION
-Lists all the entitlements of a catalog plan, newest first, with the values of each entitlement ordered by privilege, newest privilege first. The list is not paginated, and pagination and \fBexpands[]\fR parameters are rejected. Entitlements of a deleted feature are left out.
+Lists the entitlements of a catalog plan, newest first, with the values of each entitlement ordered by privilege, newest privilege first. Entitlements of a deleted feature are left out. The list is paginated: a request without parameters returns the first page of 20 entitlements. Use \fBafter\fR for the next page or \fBbefore\fR for the previous page. The \fBpage\fR and \fBper_page\fR parameters return a 400 error, and \fBexpands[]\fR parameters are rejected.
+
+.PP
+Entitlements are listed newest first, by creation time. Ties are broken by Lago ID, in descending order.
 
 .PP
 Requires the product catalog to be enabled and \fBplan\fR read permission on the API key.
 
 
 .SH OPTIONS
+\fB--after\fP=""
+	Cursor from 'meta.next_cursor' of the previous response. Returns the page after it. Send the same filters as the previous request. Cannot be combined with 'before' or with 'include_total_count=true'.
+
+.PP
+\fB--all\fP[=false]
+	Fetch every page by following next_cursor
+
+.PP
+\fB--before\fP=""
+	Cursor from 'meta.prev_cursor' of the previous response. Returns the page before it, in the same order. Send the same filters as the previous request. Cannot be combined with 'after' or with 'include_total_count=true'.
+
+.PP
 \fB-h\fP, \fB--help\fP[=false]
 	help for list
+
+.PP
+\fB--include-total-count\fP=""
+	Set to 'true' on the first page to include 'meta.total_count' for the current filters. Omit both cursors. Above 10,000 matches or if counting times out, Lago sets 'meta.total_count_estimated' to 'true'. For activity logs, API logs, and security logs, Lago stops counting at 10,001 matches. For example, if 15,000 records match, 'meta.total_count' is '10001'.
+
+.PP
+\fB--limit\fP=""
+	Maximum number of records to return on one page. Supply an integer from 1 to 100. If omitted, Lago returns up to 20 records. A value outside this range returns 400 with 'invalid_pagination_limit'.
 
 .PP
 \fB--watch\fP[=false]
