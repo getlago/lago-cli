@@ -163,24 +163,6 @@ Plain HTTP and disabled TLS verification require the explicit `--insecure` flag 
 
 `lago init --profile <name>` writes that profile without switching `current_profile`. The first profile you create is current by default; after that, pass `--use` to switch, or `--profile <name>` per command. An alias (`lago alias set`) may name a profile but may not carry `--api-key`, `--api-url`, or `--insecure`: credentials and TLS choices live in the 0600 config file, not in an alias someone runs without reading it.
 
-### Check billing results in test fixtures
-
-Add an optional `expect` map to a fixture step to check the API response before the next step runs. Use JMESPath field expressions and literal YAML strings, integers, or booleans.
-
-```yaml
-version: 1
-name: inspect-test-invoice
-steps:
-  - id: invoice
-    method: GET
-    path: /invoices/${invoice_id}
-    expect:
-      invoice.currency: USD
-      invoice.total_amount_cents: 100
-```
-
-Run `lago fixtures run invoice-check.yaml --var invoice_id=INVOICE_ID` with a test profile and a known synthetic invoice. The fixture fails if an expected field is missing, has the wrong type, or differs. `--dry-run` skips response checks.
-
 The config file is checked on every command. If it is readable by anyone but you, stderr says so and prints the `chmod 600` to run; `lago doctor` reports the same check.
 
 ## Quickstart
@@ -420,6 +402,24 @@ apply prints the plan, then creates and updates in dependency order, sending onl
 apply deletes nothing unless you pass `--prune`. It records the objects it manages in `DIR/.lago-state/<organization id>.json`; commit that file with the YAML. `--prune` deletes the managed objects the files no longer declare, never an object the folder did not create or adopt, and asks for confirmation (`--confirm prune` in scripts). The applied rate cards of a declared plan and the pending rates of a declared rate card are reconciled with it. Active and terminated rates are history: to change a price, add a rate with a later `effective_from`. The API cannot delete a plan, so a dropped plan is released from the state and left in Lago.
 
 Global scripting controls: `--output table|json|yaml`, `--query`, `--dry-run`, `--timing`, `--verbose`, `--timeout`, `--no-retry`. `--timing` separates API round-trip, retry wait, and CLI overhead, and prints on failure too, including network errors, so retry behaviour is visible when it matters. The API key is redacted from dry runs, errors, and verbose logs.
+
+### Check billing results in test fixtures
+
+Add an optional `expect` map to a fixture step to check the API response before the next step runs. Use JMESPath field expressions and literal YAML strings, integers, or booleans.
+
+```yaml
+version: 1
+name: inspect-test-invoice
+steps:
+  - id: invoice
+    method: GET
+    path: /invoices/${invoice_id}
+    expect:
+      invoice.currency: USD
+      invoice.total_amount_cents: 100
+```
+
+Run `lago fixtures run invoice-check.yaml --var invoice_id=INVOICE_ID` with a test profile and a known synthetic invoice. The fixture fails if an expected field is missing, has the wrong type, or differs; the error shows the expected and actual values. `--dry-run` skips response checks.
 
 ## Stable exit codes
 

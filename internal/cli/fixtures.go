@@ -237,7 +237,7 @@ func (check fixtureExpectation) match(response any) error {
 		return fmt.Errorf("expectation %q could not be encoded: %w", check.path, err)
 	}
 	if !bytes.Equal(encoded, check.expected) {
-		return fmt.Errorf("expectation %q did not match", check.path)
+		return fmt.Errorf("expectation %q did not match: expected %s, got %s", check.path, check.expected, encoded)
 	}
 	return nil
 }

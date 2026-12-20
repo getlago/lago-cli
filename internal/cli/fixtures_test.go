@@ -678,8 +678,8 @@ func TestFixtureExpectsInvoiceResponse(t *testing.T) {
 		dryRun   bool
 	}{
 		{"pass", "invoice.total_amount_cents: 9007199254740993\n      invoice.currency: USD", "", 2, false},
-		{"one-cent drift", "invoice.total_amount_cents: 9007199254740992", "did not match", 1, false},
-		{"wrong currency type", "invoice.currency: 1", "did not match", 1, false},
+		{"one-cent drift", "invoice.total_amount_cents: 9007199254740992", `expectation "invoice.total_amount_cents" did not match: expected 9007199254740992, got 9007199254740993`, 1, false},
+		{"wrong currency type", "invoice.currency: 1", `expectation "invoice.currency" did not match: expected 1, got "USD"`, 1, false},
 		{"missing field", "invoice.missing: 100", "returned no value", 1, false},
 		{"invalid path", "'invoice.[': USD", "invalid expectation expression", 0, false},
 		{"dry run", "invoice.total_amount_cents: 1", "", 0, true},
