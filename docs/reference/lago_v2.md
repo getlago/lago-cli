@@ -58,6 +58,8 @@ lago v2 [flags]
 * [lago v2 contract-entitlements](lago_v2_contract-entitlements)	 - Manage Lago contract entitlements
 * [lago v2 contract-rate-phases](lago_v2_contract-rate-phases)	 - Manage Lago contract rate phases
 * [lago v2 contract-wallet-alerts](lago_v2_contract-wallet-alerts)	 - Manage Lago contract wallet alerts
+* [lago v2 contract-wallet-consumptions](lago_v2_contract-wallet-consumptions)	 - Manage Lago contract wallet consumptions
+* [lago v2 contract-wallet-credit-allocations](lago_v2_contract-wallet-credit-allocations)	 - Manage Lago contract wallet credit allocations
 * [lago v2 contract-wallet-transactions](lago_v2_contract-wallet-transactions)	 - Manage Lago contract wallet transactions
 * [lago v2 contract-wallets](lago_v2_contract-wallets)	 - Manage Lago contract wallets
 * [lago v2 contracts](lago_v2_contracts)	 - Manage Lago contracts
@@ -76,6 +78,7 @@ lago v2 [flags]
 * [lago v2 plan-entitlements](lago_v2_plan-entitlements)	 - Manage Lago plan entitlements
 * [lago v2 plan-rate-phases](lago_v2_plan-rate-phases)	 - Manage Lago plan rate phases
 * [lago v2 plan-wallet-alerts](lago_v2_plan-wallet-alerts)	 - Manage Lago plan wallet alerts
+* [lago v2 plan-wallet-credit-allocations](lago_v2_plan-wallet-credit-allocations)	 - Manage Lago plan wallet credit allocations
 * [lago v2 plan-wallets](lago_v2_plan-wallets)	 - Manage Lago plan wallets
 * [lago v2 product-categories](lago_v2_product-categories)	 - Manage Lago product categories
 * [lago v2 product-filters](lago_v2_product-filters)	 - Manage Lago product filters

@@ -17,16 +17,16 @@ Requires the product catalog and catalog wallets to be enabled for the organizat
 
 
 .SH OPTIONS
-\fB--applies-to\fP=""
-	Selectors that limit the fees the wallet can pay. When 'null', omitted or empty, the wallet has no selector.
-
-.PP
 \fB--code\fP=""
 	Code of the wallet, unique within the contract. It identifies the wallet in API paths and cannot change later. Letters, digits, '_', '-' and '.' are allowed, and a code made only of dots is refused.
 
 .PP
 \fB--contract-code\fP=""
 	Code of the contract to use when several contracts share the external ID, counting contracts of every status. Required in that case, and optional otherwise. Without it, an ambiguous external ID returns a 422 'value_is_mandatory' error on 'contract_code'. A blank value returns a 422 'value_is_invalid' error.
+
+.PP
+\fB--credit-allocations\fP=""
+	Credit allocations to create with the wallet. When one is invalid, neither the wallet nor any allocation is created. When 'null' or omitted, the wallet has none.
 
 .PP
 \fB--currency\fP=""
@@ -57,6 +57,10 @@ Requires the product catalog and catalog wallets to be enabled for the organizat
 	Spending priority of the wallet, from 1 (highest) to 50 (lowest). When 'null' or omitted, defaults to 50.
 
 .PP
+\fB--scope\fP=""
+	Fees that the wallet can pay. When 'null', omitted or empty, the wallet is not limited to some fees. Two entries for the same target are saved once.
+
+.PP
 \fB--tax-application\fP=""
 	When credit purchases are taxed. 'tax_on_purchase' taxes the invoice of each credit purchase. 'tax_on_consumption' bills credit purchases without tax. When 'null' or omitted, defaults to 'tax_on_consumption'. Cannot change later.; one of: tax_on_consumption, tax_on_purchase,
 
@@ -66,11 +70,11 @@ Requires the product catalog and catalog wallets to be enabled for the organizat
 
 .PP
 \fB--top-up-max-amount-cents\fP=""
-	Maximum amount of a paid top-up, in cents of the wallet currency, or 'null' for no maximum. Must be at least 'top_up_min_amount_cents' when both are set.
+	Maximum 'purchase_amount_cents' of a top-up, in cents of the wallet currency, or 'null' for no maximum. Must be at least 'top_up_min_amount_cents' when both are set. Credit added by credit allocations is not limited.
 
 .PP
 \fB--top-up-min-amount-cents\fP=""
-	Minimum amount of a paid top-up, in cents of the wallet currency, or 'null' for no minimum.
+	Minimum 'purchase_amount_cents' of a top-up, in cents of the wallet currency, or 'null' for no minimum. Free credit counts as 0, so a wallet with a minimum refuses it unless the top-up sets 'ignore_top_up_limits' to 'true'. Credit added by credit allocations is not limited.
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS
