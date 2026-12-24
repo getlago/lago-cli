@@ -38,6 +38,10 @@ Requires the product catalog to be enabled and \fBcontract\fR write permission o
 	When 'true', the rate cards of the contract billed on the same day can share one invoice with other rate cards of the customer that have the same currency, billing entity, payment method and purchase order number. When 'false', each billing of a rate card of the contract has its own invoice. Defaults to 'true'.
 
 .PP
+\fB--currency\fP=""
+	Currency of the contract, as a three-letter ISO 4217 code. With a plan, the contract uses the currency of the plan, and another one returns 422 'currency_does_not_match'. Without a plan, it defaults to the currency of the customer or, when the customer has none, to the default currency of the billing entity of the contract, and an unsupported code returns 422 'value_is_invalid'. It cannot be edited afterwards.
+
+.PP
 \fB--ended-at\fP=""
 	Planned end of the contract, read like 'started_at'. It must be in the future (422 'already_ended') and not before 'started_at'. When it passes, Lago terminates the contract. Omitted or 'null', the contract has no planned end.
 
@@ -84,6 +88,10 @@ Requires the product catalog to be enabled and \fBcontract\fR write permission o
 .PP
 \fB--status\fP=""
 	Send 'draft' to create the contract as a draft, which does not bill until you publish it, whatever its start date. A draft requires 'started_at'. Omitted or 'null', the start date decides: 'active' when it has arrived, 'pending' otherwise. Any other value returns 422 'value_is_invalid'. Requires Lago v1.58.0 or later: earlier versions ignore it and create a contract that bills.; one of: draft,
+
+.PP
+\fB--tax-codes\fP=""
+	Codes of the taxes of the contract. Lago applies them to fees that get no taxes from their rate card, and to credit purchases that get none from their wallet, in place of the taxes of the plan, the customer or the billing entity. Omitted, 'null' or empty, the contract has no taxes of its own. An unknown code returns a 404 error, and a value that is not a list of strings returns 422 'value_is_invalid'.
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS

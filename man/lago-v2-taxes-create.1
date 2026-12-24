@@ -10,7 +10,7 @@ lago-v2-taxes-create - Create a tax
 
 
 .SH DESCRIPTION
-Creates a tax. It applies to nothing until a billing entity, customer, plan or rate card lists its code in \fBtax_codes\fR\&. A \fBcode\fR already used by another tax that is not deleted returns 422. The \fBapplied_to_organization\fR field of API v1 is ignored.
+Creates a tax. It applies to nothing until a billing entity, customer, plan, rate card, contract or wallet lists its code in \fBtax_codes\fR\&. A \fBcode\fR already used by another tax that is not deleted returns 422. The \fBapplied_to_organization\fR field of API v1 is ignored.
 
 .PP
 Requires the product catalog to be enabled and \fBtax\fR write permission on the API key.
@@ -18,7 +18,7 @@ Requires the product catalog to be enabled and \fBtax\fR write permission on the
 
 .SH OPTIONS
 \fB--code\fP=""
-	Unique code of the tax among the organization's taxes that are not deleted. Billing entities, customers, plans and rate cards apply the tax by listing this code in 'tax_codes'. Required on creation and cannot be blank.
+	Unique code of the tax among the organization's taxes that are not deleted. Billing entities, customers, plans, rate cards, contracts and wallets apply the tax by listing this code in 'tax_codes'. Required on creation and cannot be blank.
 
 .PP
 \fB--description\fP=""

@@ -4,7 +4,7 @@ Create a tax
 
 ### Synopsis
 
-Creates a tax. It applies to nothing until a billing entity, customer, plan or rate card lists its code in `tax_codes`. A `code` already used by another tax that is not deleted returns 422. The `applied_to_organization` field of API v1 is ignored.
+Creates a tax. It applies to nothing until a billing entity, customer, plan, rate card, contract or wallet lists its code in `tax_codes`. A `code` already used by another tax that is not deleted returns 422. The `applied_to_organization` field of API v1 is ignored.
 
 Requires the product catalog to be enabled and `tax` write permission on the API key.
 
@@ -22,7 +22,7 @@ lago v2 taxes create [flags]
 ### Options
 
 ```
-      --code string          Unique code of the tax among the organization's taxes that are not deleted. Billing entities, customers, plans and rate cards apply the tax by listing this code in 'tax_codes'. Required on creation and cannot be blank.
+      --code string          Unique code of the tax among the organization's taxes that are not deleted. Billing entities, customers, plans, rate cards, contracts and wallets apply the tax by listing this code in 'tax_codes'. Required on creation and cannot be blank.
       --description string   Free-text description of the tax. Send 'null' to remove it.
   -h, --help                 help for create
       --input string         Complete JSON request body or @file.json

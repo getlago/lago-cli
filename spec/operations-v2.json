@@ -1170,7 +1170,7 @@
             "type": "array",
             "required": false,
             "complex": true,
-            "description": "Codes of the taxes of the billing entity, matched regardless of case. The list replaces the taxes already assigned, and an empty array removes them. Lago applies them to fees of the billing entity's customers that get no taxes from their rate card, plan, wallet or customer. An unknown code returns a 404 error."
+            "description": "Codes of the taxes of the billing entity, matched regardless of case. The list replaces the taxes already assigned, and an empty array removes them. Lago applies them to fees of the billing entity's customers that get no taxes from their rate card, contract, plan, wallet or customer. An unknown code returns a 404 error."
           },
           {
             "path": [
@@ -1612,7 +1612,7 @@
             "type": "array",
             "required": false,
             "complex": true,
-            "description": "Codes of the taxes of the billing entity, matched regardless of case. The list replaces the taxes already assigned, and an empty array removes them. Lago applies them to fees of the billing entity's customers that get no taxes from their rate card, plan, wallet or customer. An unknown code returns a 404 error."
+            "description": "Codes of the taxes of the billing entity, matched regardless of case. The list replaces the taxes already assigned, and an empty array removes them. Lago applies them to fees of the billing entity's customers that get no taxes from their rate card, contract, plan, wallet or customer. An unknown code returns a 404 error."
           },
           {
             "path": [
@@ -1957,7 +1957,7 @@
             "type": "array",
             "required": false,
             "complex": true,
-            "description": "Codes of the taxes of the billing entity, matched regardless of case. The list replaces the taxes already assigned, and an empty array removes them. Lago applies them to fees of the billing entity's customers that get no taxes from their rate card, plan, wallet or customer. An unknown code returns a 404 error."
+            "description": "Codes of the taxes of the billing entity, matched regardless of case. The list replaces the taxes already assigned, and an empty array removes them. Lago applies them to fees of the billing entity's customers that get no taxes from their rate card, contract, plan, wallet or customer. An unknown code returns a 404 error."
           },
           {
             "path": [
@@ -2785,7 +2785,7 @@
       "method": "POST",
       "path": "/contracts/{contract_external_id}/applied_rate_cards",
       "summary": "Create applied rate card",
-      "description": "Applies a rate card to a `draft` or `pending` contract, so that the contract bills the product of the rate card at its rates. Other contracts return 422 `contract_locked`.\n\nThe rate card must be in the currency of the contract, the currency of its plan or, without a plan, the currency of its customer. Otherwise the request returns 422 `currency_does_not_match`. A contract prices a product, or a product filter, with one rate card only: a second one returns 422 `product_already_priced` or `product_filter_already_priced`.\n\nThe applied rate card starts on the contract start date and aligns its billing cycles to the contract billing anchor unless `billing_anchor_date` is sent. Without `rate_phases`, it gets one indefinite phase with code `default`. Lago sends `contract_rate_card.created`.\n\nRequires the product catalog to be enabled and `contract_rate_card` write permission on the API key.",
+      "description": "Applies a rate card to a `draft` or `pending` contract, so that the contract bills the product of the rate card at its rates. Other contracts return 422 `contract_locked`.\n\nThe rate card must be in the currency of the contract. Otherwise the request returns 422 `currency_does_not_match`. A contract prices a product, or a product filter, with one rate card only: a second one returns 422 `product_already_priced` or `product_filter_already_priced`.\n\nThe applied rate card starts on the contract start date and aligns its billing cycles to the contract billing anchor unless `billing_anchor_date` is sent. Without `rate_phases`, it gets one indefinite phase with code `default`. Lago sends `contract_rate_card.created`.\n\nRequires the product catalog to be enabled and `contract_rate_card` write permission on the API key.",
       "parameters": [
         {
           "name": "contract_external_id",
@@ -4672,7 +4672,7 @@
             "required": false,
             "nullable": true,
             "complex": true,
-            "description": "Codes of the taxes for credit purchases of a `tax_on_purchase` wallet. Without them, purchases use the taxes of the contract plan, then of the customer, then of the billing entity. An unknown code returns a 404 error."
+            "description": "Codes of the taxes for credit purchases of a `tax_on_purchase` wallet. Without them, purchases use the taxes of the contract, then of its plan, then of the customer, then of the billing entity. An unknown code returns a 404 error."
           },
           {
             "path": [
@@ -5007,7 +5007,7 @@
             "required": false,
             "nullable": true,
             "complex": true,
-            "description": "Complete list of tax codes for credit purchases of a `tax_on_purchase` wallet. It replaces the current taxes, and an empty list removes them, so purchases use the taxes of the contract plan, then of the customer, then of the billing entity. When `null` or omitted, the taxes stay. An unknown code returns a 404 error."
+            "description": "Complete list of tax codes for credit purchases of a `tax_on_purchase` wallet. It replaces the current taxes, and an empty list removes them, so purchases use the taxes of the contract, then of its plan, then of the customer, then of the billing entity. When `null` or omitted, the taxes stay. An unknown code returns a 404 error."
           },
           {
             "path": [
@@ -5173,7 +5173,7 @@
             "required": false,
             "nullable": true,
             "complex": true,
-            "description": "Complete list of tax codes for credit purchases of a `tax_on_purchase` wallet. It replaces the current taxes, and an empty list removes them, so purchases use the taxes of the contract plan, then of the customer, then of the billing entity. When `null` or omitted, the taxes stay. An unknown code returns a 404 error."
+            "description": "Complete list of tax codes for credit purchases of a `tax_on_purchase` wallet. It replaces the current taxes, and an empty list removes them, so purchases use the taxes of the contract, then of its plan, then of the customer, then of the billing entity. When `null` or omitted, the taxes stay. An unknown code returns a 404 error."
           },
           {
             "path": [
@@ -5247,6 +5247,17 @@
             "required": false,
             "complex": false,
             "description": "When `true`, the rate cards of the contract billed on the same day can share one invoice with other rate cards of the customer that have the same currency, billing entity, payment method and purchase order number. When `false`, each billing of a rate card of the contract has its own invoice. Defaults to `true`."
+          },
+          {
+            "path": [
+              "currency"
+            ],
+            "flag": "currency",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Currency of the contract, as a three-letter ISO 4217 code. With a plan, the contract uses the currency of the plan, and another one returns 422 `currency_does_not_match`. Without a plan, it defaults to the currency of the customer or, when the customer has none, to the default currency of the billing entity of the contract, and an unsupported code returns 422 `value_is_invalid`. It cannot be edited afterwards."
           },
           {
             "path": [
@@ -5359,6 +5370,17 @@
               "draft",
               ""
             ]
+          },
+          {
+            "path": [
+              "tax_codes"
+            ],
+            "flag": "tax-codes",
+            "type": "array",
+            "required": false,
+            "nullable": true,
+            "complex": true,
+            "description": "Codes of the taxes of the contract. Lago applies them to fees that get no taxes from their rate card, and to credit purchases that get none from their wallet, in place of the taxes of the plan, the customer or the billing entity. Omitted, `null` or empty, the contract has no taxes of its own. An unknown code returns a 404 error, and a value that is not a list of strings returns 422 `value_is_invalid`."
           }
         ],
         "required": true
@@ -5484,7 +5506,7 @@
       "method": "GET",
       "path": "/contracts/{external_id}",
       "summary": "Retrieve contract",
-      "description": "Returns the contract with this `external_id`, whatever its status. When several contracts share the `external_id`, including canceled and terminated ones, send `contract_code` to pick one.\n\nUse `expands[]` to include the applied rate cards, the plan, the customer or the invoice custom sections of the contract.\n\nRequires the product catalog to be enabled and `contract` read permission on the API key.",
+      "description": "Returns the contract with this `external_id`, whatever its status. When several contracts share the `external_id`, including canceled and terminated ones, send `contract_code` to pick one.\n\nUse `expands[]` to include the applied rate cards, the plan, the customer, the invoice custom sections or the taxes of the contract.\n\nRequires the product catalog to be enabled and `contract` read permission on the API key.",
       "parameters": [
         {
           "name": "external_id",
@@ -5623,6 +5645,14 @@
           "description": "When `true`, returns the contracts where a rate phase of an applied rate card has a rate override, including an override copied from the plan. When `false`, returns the other contracts."
         },
         {
+          "name": "sync_from_plan",
+          "flag": "sync-from-plan",
+          "in": "query",
+          "type": "boolean",
+          "required": false,
+          "description": "When `true`, returns the contracts that follow their plan (`sync_from_plan: true`). When `false`, returns the others, such as the contracts without a plan. A value that is not a boolean returns 422 `value_is_invalid` on `sync_from_plan`."
+        },
+        {
           "name": "billing_entity_ids[]",
           "flag": "billing-entity-ids",
           "in": "query",
@@ -5645,7 +5675,7 @@
       "method": "PATCH",
       "path": "/contracts/{external_id}",
       "summary": "Update contract",
-      "description": "Updates the supplied contract fields. PUT and PATCH accept the same partial update.\n\n- For a draft or pending contract, you can change the name, plan, billing dates, and invoice settings. Changing `plan_code` replaces its rate cards and wallets, including those attached directly. Changing the start or billing anchor updates the schedule for rate cards that follow it. A pending contract activates if its new start time has arrived. A draft stays a draft until published.\n- For an active contract, you can change `name`, `ended_at`, `purchase_order_number`, `consolidate_invoice`, and `invoice_custom_section`. Changing the plan, start time, or billing anchor returns 422 with `contract_locked`.\n- A terminated or canceled contract returns 422 with `contract_locked`.\n\nThe external ID, contract code, and customer are fixed. If you send `status`, use the current value. Lago sends the `contract.updated` webhook after a successful update.\n\nRequires the product catalog to be enabled and `contract` write permission on the API key.",
+      "description": "Updates the supplied contract fields. PUT and PATCH accept the same partial update.\n\n- For a draft or pending contract, you can change the name, plan, billing dates, taxes, and invoice settings. Changing `plan_code` replaces its rate cards and wallets, including those attached directly, and gives the contract the currency of the new plan. Changing the start or billing anchor updates the schedule for rate cards that follow it. A pending contract activates if its new start time has arrived. A draft stays a draft until published.\n- For an active contract, you can change `name`, `ended_at`, `purchase_order_number`, `consolidate_invoice`, `invoice_custom_section`, and `tax_codes`. Changing the plan, start time, or billing anchor returns 422 with `contract_locked`.\n- A terminated or canceled contract returns 422 with `contract_locked`.\n\nThe external ID, contract code, and customer are fixed. If you send `status` or `currency`, use the current value. When you change the plan, `currency` must be that of the new plan. Lago sends the `contract.updated` webhook after a successful update.\n\nRequires the product catalog to be enabled and `contract` write permission on the API key.",
       "parameters": [
         {
           "name": "external_id",
@@ -5687,6 +5717,16 @@
             "required": false,
             "complex": false,
             "description": "When `true`, the rate cards of the contract billed on the same day can share one invoice with other rate cards of the customer that have the same currency, billing entity, payment method and purchase order number. When `false`, each billing of a rate card of the contract has its own invoice. Can change on an active contract."
+          },
+          {
+            "path": [
+              "currency"
+            ],
+            "flag": "currency",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Omit this field or send the current currency, which cannot be edited. Another currency or `null` returns 422 with `value_is_invalid` on `currency`. When `plan_code` changes the plan, send the currency of the new plan instead: any other one returns 422 with `currency_does_not_match`."
           },
           {
             "path": [
@@ -5741,7 +5781,7 @@
             "required": false,
             "nullable": true,
             "complex": false,
-            "description": "Code of the new plan of the contract. A new plan, or `null` to remove it, replaces all the applied rate cards and wallets of the contract with those of the new plan, if any. Only for a draft or pending contract."
+            "description": "Code of the new plan of the contract. A new plan, or `null` to remove it, replaces all the applied rate cards and wallets of the contract with those of the new plan, if any. The contract takes the currency of the new plan, and keeps its currency when the plan is removed. Only for a draft or pending contract."
           },
           {
             "path": [
@@ -5779,6 +5819,17 @@
               "pending",
               "active"
             ]
+          },
+          {
+            "path": [
+              "tax_codes"
+            ],
+            "flag": "tax-codes",
+            "type": "array",
+            "required": false,
+            "nullable": true,
+            "complex": true,
+            "description": "Complete list of tax codes of the contract. It replaces the current taxes, and an empty list removes them, so fees use the taxes of the plan, then of the customer, then of the billing entity. When `null` or omitted, the taxes stay. Lago refreshes the draft invoices that hold fees of the contract. An unknown code returns a 404 error, and a value that is not a list of strings returns 422 `value_is_invalid`. Can change on an active contract."
           }
         ],
         "required": true
@@ -5836,7 +5887,7 @@
       "method": "PUT",
       "path": "/contracts/{external_id}",
       "summary": "Update contract",
-      "description": "Updates the supplied contract fields. PUT and PATCH accept the same partial update.\n\n- For a draft or pending contract, you can change the name, plan, billing dates, and invoice settings. Changing `plan_code` replaces its rate cards and wallets, including those attached directly. Changing the start or billing anchor updates the schedule for rate cards that follow it. A pending contract activates if its new start time has arrived. A draft stays a draft until published.\n- For an active contract, you can change `name`, `ended_at`, `purchase_order_number`, `consolidate_invoice`, and `invoice_custom_section`. Changing the plan, start time, or billing anchor returns 422 with `contract_locked`.\n- A terminated or canceled contract returns 422 with `contract_locked`.\n\nThe external ID, contract code, and customer are fixed. If you send `status`, use the current value. Lago sends the `contract.updated` webhook after a successful update.\n\nRequires the product catalog to be enabled and `contract` write permission on the API key.",
+      "description": "Updates the supplied contract fields. PUT and PATCH accept the same partial update.\n\n- For a draft or pending contract, you can change the name, plan, billing dates, taxes, and invoice settings. Changing `plan_code` replaces its rate cards and wallets, including those attached directly, and gives the contract the currency of the new plan. Changing the start or billing anchor updates the schedule for rate cards that follow it. A pending contract activates if its new start time has arrived. A draft stays a draft until published.\n- For an active contract, you can change `name`, `ended_at`, `purchase_order_number`, `consolidate_invoice`, `invoice_custom_section`, and `tax_codes`. Changing the plan, start time, or billing anchor returns 422 with `contract_locked`.\n- A terminated or canceled contract returns 422 with `contract_locked`.\n\nThe external ID, contract code, and customer are fixed. If you send `status` or `currency`, use the current value. When you change the plan, `currency` must be that of the new plan. Lago sends the `contract.updated` webhook after a successful update.\n\nRequires the product catalog to be enabled and `contract` write permission on the API key.",
       "parameters": [
         {
           "name": "external_id",
@@ -5878,6 +5929,16 @@
             "required": false,
             "complex": false,
             "description": "When `true`, the rate cards of the contract billed on the same day can share one invoice with other rate cards of the customer that have the same currency, billing entity, payment method and purchase order number. When `false`, each billing of a rate card of the contract has its own invoice. Can change on an active contract."
+          },
+          {
+            "path": [
+              "currency"
+            ],
+            "flag": "currency",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Omit this field or send the current currency, which cannot be edited. Another currency or `null` returns 422 with `value_is_invalid` on `currency`. When `plan_code` changes the plan, send the currency of the new plan instead: any other one returns 422 with `currency_does_not_match`."
           },
           {
             "path": [
@@ -5932,7 +5993,7 @@
             "required": false,
             "nullable": true,
             "complex": false,
-            "description": "Code of the new plan of the contract. A new plan, or `null` to remove it, replaces all the applied rate cards and wallets of the contract with those of the new plan, if any. Only for a draft or pending contract."
+            "description": "Code of the new plan of the contract. A new plan, or `null` to remove it, replaces all the applied rate cards and wallets of the contract with those of the new plan, if any. The contract takes the currency of the new plan, and keeps its currency when the plan is removed. Only for a draft or pending contract."
           },
           {
             "path": [
@@ -5970,6 +6031,17 @@
               "pending",
               "active"
             ]
+          },
+          {
+            "path": [
+              "tax_codes"
+            ],
+            "flag": "tax-codes",
+            "type": "array",
+            "required": false,
+            "nullable": true,
+            "complex": true,
+            "description": "Complete list of tax codes of the contract. It replaces the current taxes, and an empty list removes them, so fees use the taxes of the plan, then of the customer, then of the billing entity. When `null` or omitted, the taxes stay. Lago refreshes the draft invoices that hold fees of the contract. An unknown code returns a 404 error, and a value that is not a list of strings returns 422 `value_is_invalid`. Can change on an active contract."
           }
         ],
         "required": true
@@ -6848,7 +6920,7 @@
             "required": false,
             "nullable": true,
             "complex": false,
-            "description": "Default currency of the customer, as a three-letter ISO 4217 code. An unsupported code returns a 422 error. When it is `null`, the first subscription, wallet, one-off invoice or fixed amount coupon of the customer sets it."
+            "description": "Default currency of the customer, as a three-letter ISO 4217 code. An unsupported code returns a 422 error. When it is `null`, the first subscription, contract, wallet, one-off invoice or fixed amount coupon of the customer sets it. A change does not affect the existing contracts of the customer."
           },
           {
             "path": [
@@ -7240,7 +7312,7 @@
             "type": "array",
             "required": false,
             "complex": true,
-            "description": "Codes of the taxes of the customer, which replace the taxes already assigned. On update, an empty array removes them. Lago applies them to fees that get no taxes from their rate card, plan or wallet, in place of the taxes of the billing entity. An unknown code returns a 404 error. When the billing entity manages EU taxes, Lago can add an EU VAT tax to the list."
+            "description": "Codes of the taxes of the customer, which replace the taxes already assigned. On update, an empty array removes them. Lago applies them to fees that get no taxes from their rate card, contract, plan or wallet, in place of the taxes of the billing entity. An unknown code returns a 404 error. When the billing entity manages EU taxes, Lago can add an EU VAT tax to the list."
           },
           {
             "path": [
@@ -8033,7 +8105,7 @@
             "required": false,
             "nullable": true,
             "complex": false,
-            "description": "Default currency of the customer, as a three-letter ISO 4217 code. An unsupported code returns a 422 error. When it is `null`, the first subscription, wallet, one-off invoice or fixed amount coupon of the customer sets it."
+            "description": "Default currency of the customer, as a three-letter ISO 4217 code. An unsupported code returns a 422 error. When it is `null`, the first subscription, contract, wallet, one-off invoice or fixed amount coupon of the customer sets it. A change does not affect the existing contracts of the customer."
           },
           {
             "path": [
@@ -8426,7 +8498,7 @@
             "type": "array",
             "required": false,
             "complex": true,
-            "description": "Codes of the taxes of the customer, which replace the taxes already assigned. On update, an empty array removes them. Lago applies them to fees that get no taxes from their rate card, plan or wallet, in place of the taxes of the billing entity. An unknown code returns a 404 error. When the billing entity manages EU taxes, Lago can add an EU VAT tax to the list."
+            "description": "Codes of the taxes of the customer, which replace the taxes already assigned. On update, an empty array removes them. Lago applies them to fees that get no taxes from their rate card, contract, plan or wallet, in place of the taxes of the billing entity. An unknown code returns a 404 error. When the billing entity manages EU taxes, Lago can add an EU VAT tax to the list."
           },
           {
             "path": [
@@ -8830,7 +8902,7 @@
             "required": false,
             "nullable": true,
             "complex": false,
-            "description": "Default currency of the customer, as a three-letter ISO 4217 code. An unsupported code returns a 422 error. When it is `null`, the first subscription, wallet, one-off invoice or fixed amount coupon of the customer sets it."
+            "description": "Default currency of the customer, as a three-letter ISO 4217 code. An unsupported code returns a 422 error. When it is `null`, the first subscription, contract, wallet, one-off invoice or fixed amount coupon of the customer sets it. A change does not affect the existing contracts of the customer."
           },
           {
             "path": [
@@ -9223,7 +9295,7 @@
             "type": "array",
             "required": false,
             "complex": true,
-            "description": "Codes of the taxes of the customer, which replace the taxes already assigned. On update, an empty array removes them. Lago applies them to fees that get no taxes from their rate card, plan or wallet, in place of the taxes of the billing entity. An unknown code returns a 404 error. When the billing entity manages EU taxes, Lago can add an EU VAT tax to the list."
+            "description": "Codes of the taxes of the customer, which replace the taxes already assigned. On update, an empty array removes them. Lago applies them to fees that get no taxes from their rate card, contract, plan or wallet, in place of the taxes of the billing entity. An unknown code returns a 404 error. When the billing entity manages EU taxes, Lago can add an EU VAT tax to the list."
           },
           {
             "path": [
@@ -13094,7 +13166,7 @@
             "required": false,
             "nullable": true,
             "complex": true,
-            "description": "Codes of the taxes for credit purchases of a `tax_on_purchase` wallet. Without them, purchases use the taxes of the plan, then of the customer, then of the billing entity. An unknown code returns a 404 error."
+            "description": "Codes of the taxes for credit purchases of a `tax_on_purchase` wallet. Without them, purchases use the taxes of the contract, then of the plan, then of the customer, then of the billing entity. An unknown code returns a 404 error."
           },
           {
             "path": [
@@ -13397,7 +13469,7 @@
             "required": false,
             "nullable": true,
             "complex": true,
-            "description": "Complete list of tax codes for credit purchases of a `tax_on_purchase` wallet. It replaces the current taxes, and an empty list removes them, so purchases use the taxes of the plan, then of the customer, then of the billing entity. When `null` or omitted, the taxes stay. An unknown code returns a 404 error."
+            "description": "Complete list of tax codes for credit purchases of a `tax_on_purchase` wallet. It replaces the current taxes, and an empty list removes them, so purchases use the taxes of the contract, then of the plan, then of the customer, then of the billing entity. When `null` or omitted, the taxes stay. An unknown code returns a 404 error."
           },
           {
             "path": [
@@ -13555,7 +13627,7 @@
             "required": false,
             "nullable": true,
             "complex": true,
-            "description": "Complete list of tax codes for credit purchases of a `tax_on_purchase` wallet. It replaces the current taxes, and an empty list removes them, so purchases use the taxes of the plan, then of the customer, then of the billing entity. When `null` or omitted, the taxes stay. An unknown code returns a 404 error."
+            "description": "Complete list of tax codes for credit purchases of a `tax_on_purchase` wallet. It replaces the current taxes, and an empty list removes them, so purchases use the taxes of the contract, then of the plan, then of the customer, then of the billing entity. When `null` or omitted, the taxes stay. An unknown code returns a 404 error."
           },
           {
             "path": [
@@ -15968,7 +16040,7 @@
       "method": "POST",
       "path": "/taxes",
       "summary": "Create a tax",
-      "description": "Creates a tax. It applies to nothing until a billing entity, customer, plan or rate card lists its code in `tax_codes`. A `code` already used by another tax that is not deleted returns 422. The `applied_to_organization` field of API v1 is ignored.\n\nRequires the product catalog to be enabled and `tax` write permission on the API key.",
+      "description": "Creates a tax. It applies to nothing until a billing entity, customer, plan, rate card, contract or wallet lists its code in `tax_codes`. A `code` already used by another tax that is not deleted returns 422. The `applied_to_organization` field of API v1 is ignored.\n\nRequires the product catalog to be enabled and `tax` write permission on the API key.",
       "body": {
         "wrapper": "tax",
         "fields": [
@@ -15980,7 +16052,7 @@
             "type": "string",
             "required": true,
             "complex": false,
-            "description": "Unique code of the tax among the organization's taxes that are not deleted. Billing entities, customers, plans and rate cards apply the tax by listing this code in `tax_codes`. Required on creation and cannot be blank."
+            "description": "Unique code of the tax among the organization's taxes that are not deleted. Billing entities, customers, plans, rate cards, contracts and wallets apply the tax by listing this code in `tax_codes`. Required on creation and cannot be blank."
           },
           {
             "path": [
@@ -16029,7 +16101,7 @@
       "method": "DELETE",
       "path": "/taxes/{code}",
       "summary": "Delete a tax",
-      "description": "Deletes the tax and removes it from every billing entity, customer, plan, rate card and wallet that applied it. Lago removes it from draft invoices and refreshes them. Finalized invoices keep it. The response returns the tax with its `deleted_at`. A deleted tax returns 404, and its code can be used again.\n\nRequires the product catalog to be enabled and `tax` write permission on the API key.",
+      "description": "Deletes the tax and removes it from every billing entity, customer, plan, rate card, contract and wallet that applied it. Lago removes it from draft invoices and refreshes them. Finalized invoices keep it. The response returns the tax with its `deleted_at`. A deleted tax returns 404, and its code can be used again.\n\nRequires the product catalog to be enabled and `tax` write permission on the API key.",
       "parameters": [
         {
           "name": "code",
@@ -16164,7 +16236,7 @@
             "type": "string",
             "required": false,
             "complex": false,
-            "description": "Unique code of the tax among the organization's taxes that are not deleted. Billing entities, customers, plans and rate cards apply the tax by listing this code in `tax_codes`. Required on creation and cannot be blank."
+            "description": "Unique code of the tax among the organization's taxes that are not deleted. Billing entities, customers, plans, rate cards, contracts and wallets apply the tax by listing this code in `tax_codes`. Required on creation and cannot be blank."
           },
           {
             "path": [
@@ -16235,7 +16307,7 @@
             "type": "string",
             "required": false,
             "complex": false,
-            "description": "Unique code of the tax among the organization's taxes that are not deleted. Billing entities, customers, plans and rate cards apply the tax by listing this code in `tax_codes`. Required on creation and cannot be blank."
+            "description": "Unique code of the tax among the organization's taxes that are not deleted. Billing entities, customers, plans, rate cards, contracts and wallets apply the tax by listing this code in `tax_codes`. Required on creation and cannot be blank."
           },
           {
             "path": [
@@ -16640,6 +16712,6 @@
       "api_version": "v2"
     }
   ],
-  "spec_sha256": "0a4db2c5581594cd995e466791e8acbd2530207db4c4cf9ba14fdbb40715cd04",
+  "spec_sha256": "9032085f621849b3ee62790640e70f3deadf93b759d54845cd05579892f0022c",
   "spec_version": "2.0.0-beta"
 }

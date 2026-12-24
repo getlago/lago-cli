@@ -38,6 +38,7 @@ lago v2 contracts list [flags]
       --plan-code string              Returns the contracts created from the plan with this code. Exact match.
       --search-term string            Returns contracts that contain this text, ignoring case, in their name or 'external_id', in the name or code of their plan, or in the name, first name, last name, email or 'external_id' of their customer. A full Lago ID also matches the contract with that ID. Ignored when 'external_id' is sent. Customer fields are not searched when 'external_customer_id' is sent.
       --status string                 Statuses of the contracts to return. Repeat 'status[]' to send several, or send a single 'status'. Unknown values are ignored, and a filter left with no known value returns no contract. Without it, every status is returned since Lago v1.58.0. Earlier versions return only 'active' contracts.
+      --sync-from-plan string         When 'true', returns the contracts that follow their plan ('sync_from_plan: true'). When 'false', returns the others, such as the contracts without a plan. A value that is not a boolean returns 422 'value_is_invalid' on 'sync_from_plan'.
       --watch                         Poll and re-render when the response changes
       --watch-interval duration       Polling interval used with --watch (default 2s)
 ```
