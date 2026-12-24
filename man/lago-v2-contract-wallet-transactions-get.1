@@ -10,15 +10,19 @@ lago-v2-contract-wallet-transactions-get - Retrieve a contract wallet transactio
 
 
 .SH DESCRIPTION
-Retrieves a transaction of a contract wallet. A transaction of another wallet returns a 404 error.
+Retrieves a transaction of a contract wallet. A transaction of another wallet returns a 404 error. Request \fBexpands[]=metadata\fR to include its metadata.
 
 .PP
-Requires the product catalog and catalog wallets to be enabled for the organization, and \fBwallet_transaction\fR read permission on the API key.
+Requires the product catalog and catalog wallets to be enabled for the organization, and \fBcontract_wallet\fR read permission on the API key.
 
 
 .SH OPTIONS
 \fB--contract-code\fP=""
 	Code of the contract to use when several contracts share the external ID, counting contracts of every status. Required in that case, and optional otherwise. Without it, an ambiguous external ID returns a 422 'value_is_mandatory' error on 'contract_code'. A blank value returns a 422 'value_is_invalid' error.
+
+.PP
+\fB--expands\fP=""
+	Related records to include in the response. Any other name returns a 400 error.
 
 .PP
 \fB-h\fP, \fB--help\fP[=false]

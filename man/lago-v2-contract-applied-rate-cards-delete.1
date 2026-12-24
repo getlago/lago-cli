@@ -10,7 +10,7 @@ lago-v2-contract-applied-rate-cards-delete - Delete applied rate card
 
 
 .SH DESCRIPTION
-Removes the rate card from a \fBdraft\fR or \fBpending\fR contract, with its rate phases and their rate overrides. The response returns the removed applied rate card, with \fBdeleted_at\fR set. Other contracts return 422 \fBcontract_locked\fR\&. Lago sends \fBcontract_rate_card.deleted\fR\&.
+Removes the rate card from a \fBdraft\fR or \fBpending\fR contract, with its rate phases and their rate overrides. The response returns the removed applied rate card, with \fBdeleted_at\fR set. Other contracts return 422 \fBcontract_locked\fR\&. A rate card whose product or product filter is used by a \fBbilling_cycle\fR credit allocation of the contract's wallets returns 422 \fBattached_to_credit_allocations\fR: delete the allocation first. Lago sends \fBcontract_rate_card.deleted\fR\&.
 
 .PP
 Requires the product catalog to be enabled and \fBcontract_rate_card\fR write permission on the API key.

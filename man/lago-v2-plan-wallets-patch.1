@@ -10,17 +10,13 @@ lago-v2-plan-wallets-patch - Update a wallet
 
 
 .SH DESCRIPTION
-Updates a wallet template of a catalog plan. Send only the fields to change. \fBtax_codes\fR, \fBapplies_to\fR and \fBmetadata\fR replace their current values. Contracts hold their own copy of the wallet, so the change reaches only contracts created on the plan or moved to it afterwards. The code cannot change while the plan has a contract that is not canceled.
+Updates a wallet template of a catalog plan. Send only the fields to change. \fBtax_codes\fR, \fBscope\fR and \fBmetadata\fR replace their current values. Contracts hold their own copy of the wallet, so the change reaches only contracts created on the plan or moved to it afterwards. The code cannot change while the plan has a contract that is not canceled.
 
 .PP
 Requires the product catalog and catalog wallets to be enabled for the organization, and \fBplan_wallet\fR write permission on the API key.
 
 
 .SH OPTIONS
-\fB--applies-to\fP=""
-	Complete set of selectors. It replaces the current selectors, and an empty object or empty 'include' list removes them all. When 'null' or omitted, the selectors stay.
-
-.PP
 \fB--code\fP=""
 	Code of the wallet template, unique within the plan. Cannot change while the plan has a contract that is not canceled.
 
@@ -53,6 +49,10 @@ Requires the product catalog and catalog wallets to be enabled for the organizat
 	Spending priority of the wallet, from 1 (highest) to 50 (lowest).
 
 .PP
+\fB--scope\fP=""
+	Complete list of the fees that the wallet can pay. It replaces the current scope, and an empty list removes it. When 'null' or omitted, the scope stays.
+
+.PP
 \fB--tax-application\fP=""
 	When credit purchases are taxed. 'tax_on_purchase' taxes the invoice of each credit purchase. 'tax_on_consumption' bills credit purchases without tax.; one of: tax_on_consumption, tax_on_purchase
 
@@ -62,11 +62,11 @@ Requires the product catalog and catalog wallets to be enabled for the organizat
 
 .PP
 \fB--top-up-max-amount-cents\fP=""
-	Maximum amount of a paid top-up, in cents of the wallet currency, or 'null' for no maximum. Must be at least 'top_up_min_amount_cents' when both are set.
+	Maximum 'purchase_amount_cents' of a top-up, in cents of the wallet currency, or 'null' for no maximum. Must be at least 'top_up_min_amount_cents' when both are set. Credit added by credit allocations is not limited.
 
 .PP
 \fB--top-up-min-amount-cents\fP=""
-	Minimum amount of a paid top-up, in cents of the wallet currency, or 'null' for no minimum.
+	Minimum 'purchase_amount_cents' of a top-up, in cents of the wallet currency, or 'null' for no minimum. Free credit counts as 0, so a wallet with a minimum refuses it unless the top-up sets 'ignore_top_up_limits' to 'true'. Credit added by credit allocations is not limited.
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS

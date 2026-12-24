@@ -4,9 +4,9 @@ Retrieve a contract wallet transaction
 
 ### Synopsis
 
-Retrieves a transaction of a contract wallet. A transaction of another wallet returns a 404 error.
+Retrieves a transaction of a contract wallet. A transaction of another wallet returns a 404 error. Request `expands[]=metadata` to include its metadata.
 
-Requires the product catalog and catalog wallets to be enabled for the organization, and `wallet_transaction` read permission on the API key.
+Requires the product catalog and catalog wallets to be enabled for the organization, and `contract_wallet` read permission on the API key.
 
 ```
 lago v2 contract-wallet-transactions get <contract_external_id> <wallet_code> <id> [flags]
@@ -22,6 +22,7 @@ lago v2 contract-wallet-transactions get <contract_external_id> <wallet_code> <i
 
 ```
       --contract-code string      Code of the contract to use when several contracts share the external ID, counting contracts of every status. Required in that case, and optional otherwise. Without it, an ambiguous external ID returns a 422 'value_is_mandatory' error on 'contract_code'. A blank value returns a 422 'value_is_invalid' error.
+      --expands string            Related records to include in the response. Any other name returns a 400 error.
   -h, --help                      help for get
       --watch                     Poll and re-render when the response changes
       --watch-interval duration   Polling interval used with --watch (default 2s)

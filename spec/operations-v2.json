@@ -1,5 +1,5 @@
 {
-  "operation_count": 214,
+  "operation_count": 229,
   "operations": [
     {
       "resource": "activity-logs",
@@ -2880,7 +2880,7 @@
       "method": "DELETE",
       "path": "/contracts/{contract_external_id}/applied_rate_cards/{code}",
       "summary": "Delete applied rate card",
-      "description": "Removes the rate card from a `draft` or `pending` contract, with its rate phases and their rate overrides. The response returns the removed applied rate card, with `deleted_at` set. Other contracts return 422 `contract_locked`. Lago sends `contract_rate_card.deleted`.\n\nRequires the product catalog to be enabled and `contract_rate_card` write permission on the API key.",
+      "description": "Removes the rate card from a `draft` or `pending` contract, with its rate phases and their rate overrides. The response returns the removed applied rate card, with `deleted_at` set. Other contracts return 422 `contract_locked`. A rate card whose product or product filter is used by a `billing_cycle` credit allocation of the contract's wallets returns 422 `attached_to_credit_allocations`: delete the allocation first. Lago sends `contract_rate_card.deleted`.\n\nRequires the product catalog to be enabled and `contract_rate_card` write permission on the API key.",
       "parameters": [
         {
           "name": "contract_external_id",
@@ -4360,13 +4360,786 @@
       "api_version": "v2"
     },
     {
+      "resource": "contract-wallet-consumptions",
+      "action": "list",
+      "operation_id": "findAllContractWalletConsumptions",
+      "method": "GET",
+      "path": "/contracts/{contract_external_id}/wallets/{wallet_code}/consumptions",
+      "summary": "List all contract wallet consumptions",
+      "description": "Lists the consumptions of a contract wallet, newest first. Each one links credit taken out by an outbound transaction to the inbound transaction that funded it. Pass `after` or `before` to move between pages. Offset parameters `page` and `per_page` are rejected.\n\nRequires the product catalog and catalog wallets to be enabled for the organization, and `contract_wallet` read permission on the API key.",
+      "parameters": [
+        {
+          "name": "contract_external_id",
+          "flag": "contract-external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "ID of the contract in your system."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to use when several contracts share the external ID, counting contracts of every status. Required in that case, and optional otherwise. Without it, an ambiguous external ID returns a 422 `value_is_mandatory` error on `contract_code`. A blank value returns a 422 `value_is_invalid` error."
+        },
+        {
+          "name": "wallet_code",
+          "flag": "wallet-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the wallet, unique within the contract."
+        },
+        {
+          "name": "limit",
+          "flag": "limit",
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "description": "Maximum number of records to return on one page. Supply an integer from 1 to 100. If omitted, Lago returns up to 20 records. A value outside this range returns 400 with `invalid_pagination_limit`."
+        },
+        {
+          "name": "after",
+          "flag": "after",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Cursor from `meta.next_cursor` of the previous response. Returns the page after it. Send the same filters as the previous request. Cannot be combined with `before` or with `include_total_count=true`."
+        },
+        {
+          "name": "before",
+          "flag": "before",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Cursor from `meta.prev_cursor` of the previous response. Returns the page before it, in the same order. Send the same filters as the previous request. Cannot be combined with `after` or with `include_total_count=true`."
+        },
+        {
+          "name": "include_total_count",
+          "flag": "include-total-count",
+          "in": "query",
+          "type": "boolean",
+          "required": false,
+          "description": "Set to `true` on the first page to include `meta.total_count` for the current filters. Omit both cursors. Above 10,000 matches or if counting times out, Lago sets `meta.total_count_estimated` to `true`. For activity logs, API logs, and security logs, Lago stops counting at 10,001 matches. For example, if 15,000 records match, `meta.total_count` is `10001`."
+        },
+        {
+          "name": "created_at_from",
+          "flag": "created-at-from",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Return records created at or after this ISO 8601 date or timestamp. A date alone means midnight UTC. An invalid value returns 422 with `invalid_date` in the error detail for this parameter."
+        },
+        {
+          "name": "created_at_to",
+          "flag": "created-at-to",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Return records created at or before this ISO 8601 date or timestamp. A date alone includes that whole UTC day. An invalid value returns 422 with `invalid_date` in the error detail for this parameter."
+        },
+        {
+          "name": "wallet_transaction_id",
+          "flag": "wallet-transaction-id",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Returns only the consumptions of this wallet transaction, whether it funded the credit or took it out."
+        },
+        {
+          "name": "invoice_id",
+          "flag": "invoice-id",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Returns only the consumptions that paid this invoice."
+        }
+      ],
+      "idempotent": true,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": false,
+      "cursor_paginated": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "contract-wallet-credit-allocations",
+      "action": "create",
+      "operation_id": "createContractWalletCreditAllocation",
+      "method": "POST",
+      "path": "/contracts/{contract_external_id}/wallets/{wallet_code}/credit_allocations",
+      "summary": "Create a credit allocation",
+      "description": "Adds a credit allocation to a contract wallet. On an active contract, the first grant of a `billing_cycle` allocation comes with the next cycle. The contract must be in `draft`, `pending` or `active` status (403 `contract_not_live` otherwise), and the wallet not terminated (403 `wallet_terminated` otherwise).\n\nRequires the product catalog and catalog wallets to be enabled for the organization, and `contract_wallet` write permission on the API key.",
+      "parameters": [
+        {
+          "name": "contract_external_id",
+          "flag": "contract-external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "ID of the contract in your system."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to use when several contracts share the external ID, counting contracts of every status. Required in that case, and optional otherwise. Without it, an ambiguous external ID returns a 422 `value_is_mandatory` error on `contract_code`. A blank value returns a 422 `value_is_invalid` error."
+        },
+        {
+          "name": "wallet_code",
+          "flag": "wallet-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the wallet, unique within the contract."
+        }
+      ],
+      "body": {
+        "wrapper": "credit_allocation",
+        "fields": [
+          {
+            "path": [
+              "billing_cycles"
+            ],
+            "flag": "billing-cycles",
+            "type": "integer",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Number of billing cycles that grant the credit. When `null` or omitted, there is no limit. Refused for an `ongoing_balance` allocation."
+          },
+          {
+            "path": [
+              "code"
+            ],
+            "flag": "code",
+            "type": "string",
+            "required": true,
+            "complex": false,
+            "description": "Code of the credit allocation, unique within the wallet. Letters, digits, `_`, `-` and `.` are allowed, and a code made only of dots is refused."
+          },
+          {
+            "path": [
+              "credit_amount"
+            ],
+            "flag": "credit-amount",
+            "type": "string",
+            "required": true,
+            "complex": false,
+            "description": "Credit to add each time, in units of the wallet currency, sent as a decimal string. It must be above 0 and have no more decimals than the currency."
+          },
+          {
+            "path": [
+              "invoice_requires_successful_payment"
+            ],
+            "flag": "invoice-requires-successful-payment",
+            "type": "boolean",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Whether the invoice of each purchase waits for its payment before it is finalized. In both cases, the credit is added only once the invoice is paid. Required for an `ongoing_balance` allocation. Refused for a `billing_cycle` allocation."
+          },
+          {
+            "path": [
+              "priority"
+            ],
+            "flag": "priority",
+            "type": "integer",
+            "required": true,
+            "complex": false,
+            "description": "Spending priority of the credit within the wallet, from 1 (highest) to 50 (lowest)."
+          },
+          {
+            "path": [
+              "product_code"
+            ],
+            "flag": "product-code",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Code of the product whose billing cycles grant the credit. Required for a `billing_cycle` allocation and refused for the other. A rate card of the plan or contract must price the product (422 `product_not_priced` otherwise). It cannot change later."
+          },
+          {
+            "path": [
+              "product_filter_code"
+            ],
+            "flag": "product-filter-code",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Code of a filter of `product_code`, to follow the billing cycles of this filter. Accepted only for a `billing_cycle` allocation. A rate card of the plan or contract must price the filter (422 `product_filter_not_priced` otherwise). It cannot change later."
+          },
+          {
+            "path": [
+              "purchase_amount_cents"
+            ],
+            "flag": "purchase-amount-cents",
+            "type": "integer",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Price of the credit added each time, in cents of the wallet currency. When 0, the credit is free. Required for an `ongoing_balance` allocation. Refused for a `billing_cycle` allocation."
+          },
+          {
+            "path": [
+              "threshold_credits"
+            ],
+            "flag": "threshold-credits",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Ongoing balance at which Lago adds the credit, in units of the wallet currency, sent as a decimal string of 0 or more. Required for an `ongoing_balance` allocation. Refused for a `billing_cycle` allocation."
+          },
+          {
+            "path": [
+              "trigger"
+            ],
+            "flag": "trigger",
+            "type": "string",
+            "required": true,
+            "complex": false,
+            "description": "When Lago adds the credit. `billing_cycle` grants free credit at each billing cycle of `product_code`, and `ongoing_balance` adds credit when the ongoing balance falls to `threshold_credits`. A wallet holds at most one `ongoing_balance` allocation. It cannot change later.",
+            "enum": [
+              "billing_cycle",
+              "ongoing_balance"
+            ]
+          }
+        ],
+        "required": true
+      },
+      "idempotent": false,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "contract-wallet-credit-allocations",
+      "action": "delete",
+      "operation_id": "destroyContractWalletCreditAllocation",
+      "method": "DELETE",
+      "path": "/contracts/{contract_external_id}/wallets/{wallet_code}/credit_allocations/{code}",
+      "summary": "Delete a credit allocation",
+      "description": "Deletes a credit allocation of a contract wallet. Returns it with its `deleted_at`. The credit already added stays in the wallet. The contract must be in `draft`, `pending` or `active` status (403 `contract_not_live` otherwise), and the wallet not terminated (403 `wallet_terminated` otherwise).\n\nRequires the product catalog and catalog wallets to be enabled for the organization, and `contract_wallet` write permission on the API key.",
+      "parameters": [
+        {
+          "name": "contract_external_id",
+          "flag": "contract-external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "ID of the contract in your system."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to use when several contracts share the external ID, counting contracts of every status. Required in that case, and optional otherwise. Without it, an ambiguous external ID returns a 422 `value_is_mandatory` error on `contract_code`. A blank value returns a 422 `value_is_invalid` error."
+        },
+        {
+          "name": "wallet_code",
+          "flag": "wallet-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the wallet, unique within the contract."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the credit allocation, unique within the wallet."
+        }
+      ],
+      "idempotent": false,
+      "dangerous": true,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "contract-wallet-credit-allocations",
+      "action": "get",
+      "operation_id": "findContractWalletCreditAllocation",
+      "method": "GET",
+      "path": "/contracts/{contract_external_id}/wallets/{wallet_code}/credit_allocations/{code}",
+      "summary": "Retrieve a credit allocation",
+      "description": "Retrieves a credit allocation of a contract wallet.\n\nRequires the product catalog and catalog wallets to be enabled for the organization, and `contract_wallet` read permission on the API key.",
+      "parameters": [
+        {
+          "name": "contract_external_id",
+          "flag": "contract-external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "ID of the contract in your system."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to use when several contracts share the external ID, counting contracts of every status. Required in that case, and optional otherwise. Without it, an ambiguous external ID returns a 422 `value_is_mandatory` error on `contract_code`. A blank value returns a 422 `value_is_invalid` error."
+        },
+        {
+          "name": "wallet_code",
+          "flag": "wallet-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the wallet, unique within the contract."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the credit allocation, unique within the wallet."
+        }
+      ],
+      "idempotent": true,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": false,
+      "api_version": "v2"
+    },
+    {
+      "resource": "contract-wallet-credit-allocations",
+      "action": "list",
+      "operation_id": "findAllContractWalletCreditAllocations",
+      "method": "GET",
+      "path": "/contracts/{contract_external_id}/wallets/{wallet_code}/credit_allocations",
+      "summary": "List all credit allocations",
+      "description": "Lists all the credit allocations of a contract wallet, newest first. The list is not paginated, and pagination parameters are rejected.\n\nRequires the product catalog and catalog wallets to be enabled for the organization, and `contract_wallet` read permission on the API key.",
+      "parameters": [
+        {
+          "name": "contract_external_id",
+          "flag": "contract-external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "ID of the contract in your system."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to use when several contracts share the external ID, counting contracts of every status. Required in that case, and optional otherwise. Without it, an ambiguous external ID returns a 422 `value_is_mandatory` error on `contract_code`. A blank value returns a 422 `value_is_invalid` error."
+        },
+        {
+          "name": "wallet_code",
+          "flag": "wallet-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the wallet, unique within the contract."
+        }
+      ],
+      "idempotent": true,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": false,
+      "api_version": "v2"
+    },
+    {
+      "resource": "contract-wallet-credit-allocations",
+      "action": "patch",
+      "operation_id": "patchContractWalletCreditAllocation",
+      "method": "PATCH",
+      "path": "/contracts/{contract_external_id}/wallets/{wallet_code}/credit_allocations/{code}",
+      "summary": "Update a credit allocation",
+      "description": "Updates a credit allocation of a contract wallet. Send only the fields to change. The contract must be in `draft`, `pending` or `active` status (403 `contract_not_live` otherwise), and the wallet not terminated (403 `wallet_terminated` otherwise).\n\nRequires the product catalog and catalog wallets to be enabled for the organization, and `contract_wallet` write permission on the API key.",
+      "parameters": [
+        {
+          "name": "contract_external_id",
+          "flag": "contract-external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "ID of the contract in your system."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to use when several contracts share the external ID, counting contracts of every status. Required in that case, and optional otherwise. Without it, an ambiguous external ID returns a 422 `value_is_mandatory` error on `contract_code`. A blank value returns a 422 `value_is_invalid` error."
+        },
+        {
+          "name": "wallet_code",
+          "flag": "wallet-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the wallet, unique within the contract."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the credit allocation, unique within the wallet."
+        }
+      ],
+      "body": {
+        "wrapper": "credit_allocation",
+        "fields": [
+          {
+            "path": [
+              "billing_cycles"
+            ],
+            "flag": "billing-cycles",
+            "type": "integer",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Number of billing cycles that grant the credit. When `null`, there is no limit. Refused for an `ongoing_balance` allocation."
+          },
+          {
+            "path": [
+              "code"
+            ],
+            "flag": "code",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Code of the credit allocation. On a plan wallet, it cannot change while the plan has a contract that is not canceled (422 `plan_locked`). On a contract wallet, a value other than the current one returns a 422 `value_cannot_be_changed` error."
+          },
+          {
+            "path": [
+              "credit_amount"
+            ],
+            "flag": "credit-amount",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Credit to add each time, in units of the wallet currency, sent as a decimal string. It must be above 0 and have no more decimals than the currency."
+          },
+          {
+            "path": [
+              "invoice_requires_successful_payment"
+            ],
+            "flag": "invoice-requires-successful-payment",
+            "type": "boolean",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Whether the invoice of each purchase waits for its payment before it is finalized. In both cases, the credit is added only once the invoice is paid. Refused for a `billing_cycle` allocation."
+          },
+          {
+            "path": [
+              "priority"
+            ],
+            "flag": "priority",
+            "type": "integer",
+            "required": false,
+            "complex": false,
+            "description": "Spending priority of the credit within the wallet, from 1 (highest) to 50 (lowest)."
+          },
+          {
+            "path": [
+              "purchase_amount_cents"
+            ],
+            "flag": "purchase-amount-cents",
+            "type": "integer",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Price of the credit added each time, in cents of the wallet currency. When 0, the credit is free. Refused for a `billing_cycle` allocation."
+          },
+          {
+            "path": [
+              "threshold_credits"
+            ],
+            "flag": "threshold-credits",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Ongoing balance at which Lago adds the credit, in units of the wallet currency, sent as a decimal string of 0 or more. Refused for a `billing_cycle` allocation."
+          }
+        ],
+        "required": true
+      },
+      "idempotent": false,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "contract-wallet-credit-allocations",
+      "action": "update",
+      "operation_id": "updateContractWalletCreditAllocation",
+      "method": "PUT",
+      "path": "/contracts/{contract_external_id}/wallets/{wallet_code}/credit_allocations/{code}",
+      "summary": "Update a credit allocation",
+      "description": "Updates a credit allocation of a contract wallet. Send only the fields to change. The contract must be in `draft`, `pending` or `active` status (403 `contract_not_live` otherwise), and the wallet not terminated (403 `wallet_terminated` otherwise).\n\nRequires the product catalog and catalog wallets to be enabled for the organization, and `contract_wallet` write permission on the API key.",
+      "parameters": [
+        {
+          "name": "contract_external_id",
+          "flag": "contract-external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "ID of the contract in your system."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to use when several contracts share the external ID, counting contracts of every status. Required in that case, and optional otherwise. Without it, an ambiguous external ID returns a 422 `value_is_mandatory` error on `contract_code`. A blank value returns a 422 `value_is_invalid` error."
+        },
+        {
+          "name": "wallet_code",
+          "flag": "wallet-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the wallet, unique within the contract."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the credit allocation, unique within the wallet."
+        }
+      ],
+      "body": {
+        "wrapper": "credit_allocation",
+        "fields": [
+          {
+            "path": [
+              "billing_cycles"
+            ],
+            "flag": "billing-cycles",
+            "type": "integer",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Number of billing cycles that grant the credit. When `null`, there is no limit. Refused for an `ongoing_balance` allocation."
+          },
+          {
+            "path": [
+              "code"
+            ],
+            "flag": "code",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Code of the credit allocation. On a plan wallet, it cannot change while the plan has a contract that is not canceled (422 `plan_locked`). On a contract wallet, a value other than the current one returns a 422 `value_cannot_be_changed` error."
+          },
+          {
+            "path": [
+              "credit_amount"
+            ],
+            "flag": "credit-amount",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Credit to add each time, in units of the wallet currency, sent as a decimal string. It must be above 0 and have no more decimals than the currency."
+          },
+          {
+            "path": [
+              "invoice_requires_successful_payment"
+            ],
+            "flag": "invoice-requires-successful-payment",
+            "type": "boolean",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Whether the invoice of each purchase waits for its payment before it is finalized. In both cases, the credit is added only once the invoice is paid. Refused for a `billing_cycle` allocation."
+          },
+          {
+            "path": [
+              "priority"
+            ],
+            "flag": "priority",
+            "type": "integer",
+            "required": false,
+            "complex": false,
+            "description": "Spending priority of the credit within the wallet, from 1 (highest) to 50 (lowest)."
+          },
+          {
+            "path": [
+              "purchase_amount_cents"
+            ],
+            "flag": "purchase-amount-cents",
+            "type": "integer",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Price of the credit added each time, in cents of the wallet currency. When 0, the credit is free. Refused for a `billing_cycle` allocation."
+          },
+          {
+            "path": [
+              "threshold_credits"
+            ],
+            "flag": "threshold-credits",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Ongoing balance at which Lago adds the credit, in units of the wallet currency, sent as a decimal string of 0 or more. Refused for a `billing_cycle` allocation."
+          }
+        ],
+        "required": true
+      },
+      "idempotent": false,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "contract-wallet-transactions",
+      "action": "create",
+      "operation_id": "createContractWalletTransaction",
+      "method": "POST",
+      "path": "/contracts/{contract_external_id}/wallets/{wallet_code}/transactions",
+      "summary": "Create a top-up",
+      "description": "Adds credit to a contract wallet. With a `purchase_amount_cents` above 0, Lago invoices the purchase, and the transaction stays `pending` until the invoice is paid. Otherwise the credit is free and available at once.\n\n`external_id` makes the request safe to retry: the same request returns the first transaction, and another request with the same `external_id` returns a 422 `value_already_exists` error.\n\nThe contract must be active and not past its end, or the request returns a 403 `contract_not_active` error.\n\nRequires the product catalog and catalog wallets to be enabled for the organization, and `contract_wallet` write permission on the API key.",
+      "parameters": [
+        {
+          "name": "contract_external_id",
+          "flag": "contract-external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "ID of the contract in your system."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to use when several contracts share the external ID, counting contracts of every status. Required in that case, and optional otherwise. Without it, an ambiguous external ID returns a 422 `value_is_mandatory` error on `contract_code`. A blank value returns a 422 `value_is_invalid` error."
+        },
+        {
+          "name": "wallet_code",
+          "flag": "wallet-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the wallet, unique within the contract."
+        }
+      ],
+      "body": {
+        "wrapper": "wallet_transaction",
+        "fields": [
+          {
+            "path": [
+              "credit_amount"
+            ],
+            "flag": "credit-amount",
+            "type": "string",
+            "required": true,
+            "complex": false,
+            "description": "Credit to add, in units of the wallet currency, sent as a decimal string. It must be above 0 and have no more decimals than the currency."
+          },
+          {
+            "path": [
+              "external_id"
+            ],
+            "flag": "external-id",
+            "type": "string",
+            "required": true,
+            "complex": false,
+            "description": "Your ID for the top-up, unique among the transactions of the wallet. Send the same value to retry a request safely."
+          },
+          {
+            "path": [
+              "ignore_top_up_limits"
+            ],
+            "flag": "ignore-top-up-limits",
+            "type": "boolean",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Whether to accept an amount outside the top-up limits of the wallet. Defaults to `false`."
+          },
+          {
+            "path": [
+              "invoice_requires_successful_payment"
+            ],
+            "flag": "invoice-requires-successful-payment",
+            "type": "boolean",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Whether the invoice of the purchase waits for its payment before it is finalized. In both cases, the credit is added only once the invoice is paid. Defaults to `false`, and has no effect on free credit."
+          },
+          {
+            "path": [
+              "metadata"
+            ],
+            "flag": "metadata",
+            "type": "object",
+            "required": false,
+            "nullable": true,
+            "complex": true,
+            "description": "Metadata of the transaction, as key and value pairs. Up to 50 keys of at most 100 characters each. When `null` or omitted, the transaction has no metadata."
+          },
+          {
+            "path": [
+              "priority"
+            ],
+            "flag": "priority",
+            "type": "integer",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Spending priority of the credit within the wallet, from 1 (highest) to 50 (lowest). When `null` or omitted, defaults to 50."
+          },
+          {
+            "path": [
+              "purchase_amount_cents"
+            ],
+            "flag": "purchase-amount-cents",
+            "type": "integer",
+            "required": false,
+            "complex": false,
+            "description": "Price of the credit, in cents of the wallet currency. When 0 or omitted, the credit is free. It must respect `top_up_min_amount_cents` and `top_up_max_amount_cents` of the wallet, free credit included, unless `ignore_top_up_limits` is `true`."
+          }
+        ],
+        "required": true
+      },
+      "idempotent": false,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
       "resource": "contract-wallet-transactions",
       "action": "get",
       "operation_id": "findContractWalletTransaction",
       "method": "GET",
       "path": "/contracts/{contract_external_id}/wallets/{wallet_code}/transactions/{id}",
       "summary": "Retrieve a contract wallet transaction",
-      "description": "Retrieves a transaction of a contract wallet. A transaction of another wallet returns a 404 error.\n\nRequires the product catalog and catalog wallets to be enabled for the organization, and `wallet_transaction` read permission on the API key.",
+      "description": "Retrieves a transaction of a contract wallet. A transaction of another wallet returns a 404 error. Request `expands[]=metadata` to include its metadata.\n\nRequires the product catalog and catalog wallets to be enabled for the organization, and `contract_wallet` read permission on the API key.",
       "parameters": [
         {
           "name": "contract_external_id",
@@ -4399,6 +5172,14 @@
           "type": "string",
           "required": true,
           "description": "Unique Lago ID of the wallet transaction."
+        },
+        {
+          "name": "expands[]",
+          "flag": "expands",
+          "in": "query",
+          "type": "array",
+          "required": false,
+          "description": "Related records to include in the response. Any other name returns a 400 error."
         }
       ],
       "idempotent": true,
@@ -4414,7 +5195,7 @@
       "method": "GET",
       "path": "/contracts/{contract_external_id}/wallets/{wallet_code}/transactions",
       "summary": "List all contract wallet transactions",
-      "description": "Lists the transactions of a contract wallet, newest first. Pass `after` or `before` to move between pages. Offset parameters `page` and `per_page` are rejected. Filters combine, and an unknown filter value returns a 422 error.\n\nRequires the product catalog and catalog wallets to be enabled for the organization, and `wallet_transaction` read permission on the API key.",
+      "description": "Lists the transactions of a contract wallet, newest first. Pass `after` or `before` to move between pages. Offset parameters `page` and `per_page` are rejected. Filters combine, and an unknown filter value returns a 422 error.\n\nRequires the product catalog and catalog wallets to be enabled for the organization, and `contract_wallet` read permission on the API key.",
       "parameters": [
         {
           "name": "contract_external_id",
@@ -4545,6 +5326,80 @@
       "api_version": "v2"
     },
     {
+      "resource": "contract-wallet-transactions",
+      "action": "void",
+      "operation_id": "voidContractWalletTransaction",
+      "method": "POST",
+      "path": "/contracts/{contract_external_id}/wallets/{wallet_code}/transactions/{id}/void",
+      "summary": "Void a contract wallet transaction",
+      "description": "Removes the credit that an inbound transaction has left, or the part of it set by `credit_amount`. Returns the new outbound transaction with the reason `void`.\n\n`external_id` makes the request safe to retry: the same request returns the first void, and another request with the same `external_id` returns a 422 `value_already_exists` error.\n\nA transaction that is not inbound and settled returns a 403 `wallet_transaction_not_spendable` error, one with no credit left a 403 `wallet_transaction_empty` error, and a terminated wallet a 403 `wallet_terminated` error. A `credit_amount` above the credit left returns a 422 `exceeds_remaining_credit` error.\n\nRequires the product catalog and catalog wallets to be enabled for the organization, and `contract_wallet` write permission on the API key.",
+      "parameters": [
+        {
+          "name": "contract_external_id",
+          "flag": "contract-external-id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "ID of the contract in your system."
+        },
+        {
+          "name": "contract_code",
+          "flag": "contract-code",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Code of the contract to use when several contracts share the external ID, counting contracts of every status. Required in that case, and optional otherwise. Without it, an ambiguous external ID returns a 422 `value_is_mandatory` error on `contract_code`. A blank value returns a 422 `value_is_invalid` error."
+        },
+        {
+          "name": "wallet_code",
+          "flag": "wallet-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the wallet, unique within the contract."
+        },
+        {
+          "name": "id",
+          "flag": "id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Unique Lago ID of the wallet transaction."
+        }
+      ],
+      "body": {
+        "wrapper": "wallet_transaction",
+        "fields": [
+          {
+            "path": [
+              "credit_amount"
+            ],
+            "flag": "credit-amount",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Credit to remove, in units of the wallet currency, sent as a decimal string. It must be above 0 and have no more decimals than the currency. When omitted, all the credit left is removed."
+          },
+          {
+            "path": [
+              "external_id"
+            ],
+            "flag": "external-id",
+            "type": "string",
+            "required": true,
+            "complex": false,
+            "description": "Your ID for the void, unique among the transactions of the wallet. Send the same value to retry a request safely."
+          }
+        ],
+        "required": true
+      },
+      "idempotent": false,
+      "dangerous": true,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
       "resource": "contract-wallets",
       "action": "create",
       "operation_id": "createContractWallet",
@@ -4575,16 +5430,6 @@
         "fields": [
           {
             "path": [
-              "applies_to"
-            ],
-            "flag": "applies-to",
-            "type": "string",
-            "required": false,
-            "complex": false,
-            "description": "Selectors that limit the fees the wallet can pay. When `null`, omitted or empty, the wallet has no selector."
-          },
-          {
-            "path": [
               "code"
             ],
             "flag": "code",
@@ -4592,6 +5437,17 @@
             "required": true,
             "complex": false,
             "description": "Code of the wallet, unique within the contract. It identifies the wallet in API paths and cannot change later. Letters, digits, `_`, `-` and `.` are allowed, and a code made only of dots is refused."
+          },
+          {
+            "path": [
+              "credit_allocations"
+            ],
+            "flag": "credit-allocations",
+            "type": "array",
+            "required": false,
+            "nullable": true,
+            "complex": true,
+            "description": "Credit allocations to create with the wallet. When one is invalid, neither the wallet nor any allocation is created. When `null` or omitted, the wallet has none."
           },
           {
             "path": [
@@ -4649,6 +5505,17 @@
           },
           {
             "path": [
+              "scope"
+            ],
+            "flag": "scope",
+            "type": "array",
+            "required": false,
+            "nullable": true,
+            "complex": true,
+            "description": "Fees that the wallet can pay. When `null`, omitted or empty, the wallet is not limited to some fees. Two entries for the same target are saved once."
+          },
+          {
+            "path": [
               "tax_application"
             ],
             "flag": "tax-application",
@@ -4683,7 +5550,7 @@
             "required": false,
             "nullable": true,
             "complex": false,
-            "description": "Maximum amount of a paid top-up, in cents of the wallet currency, or `null` for no maximum. Must be at least `top_up_min_amount_cents` when both are set."
+            "description": "Maximum `purchase_amount_cents` of a top-up, in cents of the wallet currency, or `null` for no maximum. Must be at least `top_up_min_amount_cents` when both are set. Credit added by credit allocations is not limited."
           },
           {
             "path": [
@@ -4694,7 +5561,7 @@
             "required": false,
             "nullable": true,
             "complex": false,
-            "description": "Minimum amount of a paid top-up, in cents of the wallet currency, or `null` for no minimum."
+            "description": "Minimum `purchase_amount_cents` of a top-up, in cents of the wallet currency, or `null` for no minimum. Free credit counts as 0, so a wallet with a minimum refuses it unless the top-up sets `ignore_top_up_limits` to `true`. Credit added by credit allocations is not limited."
           }
         ],
         "required": true
@@ -4752,7 +5619,7 @@
       "method": "GET",
       "path": "/contracts/{contract_external_id}/wallets/{code}",
       "summary": "Retrieve a wallet",
-      "description": "Retrieves a wallet of a contract, with its balances. Request `expands[]=taxes` to include its taxes and `expands[]=metadata` to include its metadata.\n\nRequires the product catalog and catalog wallets to be enabled for the organization, and `contract_wallet` read permission on the API key.",
+      "description": "Retrieves a wallet of a contract, with its balances. Request `expands[]=taxes` to include its taxes, `expands[]=metadata` its metadata and `expands[]=credit_allocations` its credit allocations.\n\nRequires the product catalog and catalog wallets to be enabled for the organization, and `contract_wallet` read permission on the API key.",
       "parameters": [
         {
           "name": "contract_external_id",
@@ -4881,7 +5748,7 @@
       "method": "PATCH",
       "path": "/contracts/{contract_external_id}/wallets/{code}",
       "summary": "Update a wallet",
-      "description": "Updates a wallet of a contract. Send only the fields to change. `tax_codes`, `applies_to` and `metadata` replace their current values. The code, currency and tax application cannot change. The contract must be in `draft`, `pending` or `active` status, or the request returns a 403 `contract_not_live` error.\n\nRequires the product catalog and catalog wallets to be enabled for the organization, and `contract_wallet` write permission on the API key.",
+      "description": "Updates a wallet of a contract. Send only the fields to change. `tax_codes`, `scope` and `metadata` replace their current values. The code, currency and tax application cannot change. The contract must be in `draft`, `pending` or `active` status, or the request returns a 403 `contract_not_live` error.\n\nRequires the product catalog and catalog wallets to be enabled for the organization, and `contract_wallet` write permission on the API key.",
       "parameters": [
         {
           "name": "contract_external_id",
@@ -4911,16 +5778,6 @@
       "body": {
         "wrapper": "contract_wallet",
         "fields": [
-          {
-            "path": [
-              "applies_to"
-            ],
-            "flag": "applies-to",
-            "type": "string",
-            "required": false,
-            "complex": false,
-            "description": "Complete set of selectors. It replaces the current selectors, and an empty object or empty `include` list removes them all. When `null` or omitted, the selectors stay."
-          },
           {
             "path": [
               "code"
@@ -4986,6 +5843,17 @@
           },
           {
             "path": [
+              "scope"
+            ],
+            "flag": "scope",
+            "type": "array",
+            "required": false,
+            "nullable": true,
+            "complex": true,
+            "description": "Complete list of the fees that the wallet can pay. It replaces the current scope, and an empty list removes it. When `null` or omitted, the scope stays."
+          },
+          {
+            "path": [
               "tax_application"
             ],
             "flag": "tax-application",
@@ -5018,7 +5886,7 @@
             "required": false,
             "nullable": true,
             "complex": false,
-            "description": "Maximum amount of a paid top-up, in cents of the wallet currency, or `null` for no maximum. Must be at least `top_up_min_amount_cents` when both are set."
+            "description": "Maximum `purchase_amount_cents` of a top-up, in cents of the wallet currency, or `null` for no maximum. Must be at least `top_up_min_amount_cents` when both are set. Credit added by credit allocations is not limited."
           },
           {
             "path": [
@@ -5029,7 +5897,7 @@
             "required": false,
             "nullable": true,
             "complex": false,
-            "description": "Minimum amount of a paid top-up, in cents of the wallet currency, or `null` for no minimum."
+            "description": "Minimum `purchase_amount_cents` of a top-up, in cents of the wallet currency, or `null` for no minimum. Free credit counts as 0, so a wallet with a minimum refuses it unless the top-up sets `ignore_top_up_limits` to `true`. Credit added by credit allocations is not limited."
           }
         ],
         "required": true
@@ -5047,7 +5915,7 @@
       "method": "PUT",
       "path": "/contracts/{contract_external_id}/wallets/{code}",
       "summary": "Update a wallet",
-      "description": "Updates a wallet of a contract. Send only the fields to change. `tax_codes`, `applies_to` and `metadata` replace their current values. The code, currency and tax application cannot change. The contract must be in `draft`, `pending` or `active` status, or the request returns a 403 `contract_not_live` error.\n\nRequires the product catalog and catalog wallets to be enabled for the organization, and `contract_wallet` write permission on the API key.",
+      "description": "Updates a wallet of a contract. Send only the fields to change. `tax_codes`, `scope` and `metadata` replace their current values. The code, currency and tax application cannot change. The contract must be in `draft`, `pending` or `active` status, or the request returns a 403 `contract_not_live` error.\n\nRequires the product catalog and catalog wallets to be enabled for the organization, and `contract_wallet` write permission on the API key.",
       "parameters": [
         {
           "name": "contract_external_id",
@@ -5077,16 +5945,6 @@
       "body": {
         "wrapper": "contract_wallet",
         "fields": [
-          {
-            "path": [
-              "applies_to"
-            ],
-            "flag": "applies-to",
-            "type": "string",
-            "required": false,
-            "complex": false,
-            "description": "Complete set of selectors. It replaces the current selectors, and an empty object or empty `include` list removes them all. When `null` or omitted, the selectors stay."
-          },
           {
             "path": [
               "code"
@@ -5152,6 +6010,17 @@
           },
           {
             "path": [
+              "scope"
+            ],
+            "flag": "scope",
+            "type": "array",
+            "required": false,
+            "nullable": true,
+            "complex": true,
+            "description": "Complete list of the fees that the wallet can pay. It replaces the current scope, and an empty list removes it. When `null` or omitted, the scope stays."
+          },
+          {
+            "path": [
               "tax_application"
             ],
             "flag": "tax-application",
@@ -5184,7 +6053,7 @@
             "required": false,
             "nullable": true,
             "complex": false,
-            "description": "Maximum amount of a paid top-up, in cents of the wallet currency, or `null` for no maximum. Must be at least `top_up_min_amount_cents` when both are set."
+            "description": "Maximum `purchase_amount_cents` of a top-up, in cents of the wallet currency, or `null` for no maximum. Must be at least `top_up_min_amount_cents` when both are set. Credit added by credit allocations is not limited."
           },
           {
             "path": [
@@ -5195,7 +6064,7 @@
             "required": false,
             "nullable": true,
             "complex": false,
-            "description": "Minimum amount of a paid top-up, in cents of the wallet currency, or `null` for no minimum."
+            "description": "Minimum `purchase_amount_cents` of a top-up, in cents of the wallet currency, or `null` for no minimum. Free credit counts as 0, so a wallet with a minimum refuses it unless the top-up sets `ignore_top_up_limits` to `true`. Credit added by credit allocations is not limited."
           }
         ],
         "required": true
@@ -11581,7 +12450,7 @@
       "method": "POST",
       "path": "/payments",
       "summary": "Create payment",
-      "description": "Records a payment received outside Lago, such as a bank transfer, on an invoice. Lago adds the amount to the invoice's paid amount. Once payments and credit notes cover the invoice total, the invoice `payment_status` becomes `succeeded` and Lago sends the `invoice.payment_status_updated` webhook. When the organization issues payment receipts, Lago creates one in the background.\n\nThe invoice must be `finalized` or `open`, and the organization needs a premium license: otherwise the request returns a 403 error. An `advance_fees` invoice skips these two checks, unless it was regenerated from a voided invoice. The amount cannot exceed the amount still due on the invoice, and an invoice of type `credit` must be paid in full in one payment.\n\nRequires the product catalog to be enabled and `payment` write permission on the API key.",
+      "description": "Records a payment received outside Lago, such as a bank transfer, on an invoice. Lago adds the amount to the invoice's paid amount. Once payments and credit notes cover the invoice total, the invoice `payment_status` becomes `succeeded` and Lago sends the `invoice.payment_status_updated` webhook. When the organization issues payment receipts, Lago creates one in the background.\n\nThe invoice must be `finalized` or `open`, and the organization needs a premium license: otherwise the request returns a 403 error. An `advance_fees` invoice skips these two checks, unless it was regenerated from a voided invoice. The amount cannot exceed the amount still due on the invoice, and an invoice of type `credit` must be paid in full in one payment. A `credit_purchase` invoice accepts a payment only once it is `finalized`: before that, the request returns a 404 error.\n\nRequires the product catalog to be enabled and `payment` write permission on the API key.",
       "body": {
         "wrapper": "payment",
         "fields": [
@@ -11809,7 +12678,7 @@
       "method": "DELETE",
       "path": "/plans/{plan_code}/applied_rate_cards/{code}",
       "summary": "Delete applied rate card",
-      "description": "Removes a rate card from a catalog plan, with its phases and their rate overrides. The rate card itself stays in the catalog. Lago sends a `plan_rate_card.deleted` webhook and returns the removed card with its `deleted_at`.\n\nReturns a 422 `plan_locked` error while the plan has a contract that is not canceled.\n\nRequires the product catalog to be enabled and `plan_rate_card` write permission on the API key.",
+      "description": "Removes a rate card from a catalog plan, with its phases and their rate overrides. The rate card itself stays in the catalog. Lago sends a `plan_rate_card.deleted` webhook and returns the removed card with its `deleted_at`.\n\nReturns a 422 `plan_locked` error while the plan has a contract that is not canceled. Returns a 422 `attached_to_credit_allocations` error while a `billing_cycle` credit allocation of the plan's wallets uses the product or product filter of the rate card: delete the allocation first.\n\nRequires the product catalog to be enabled and `plan_rate_card` write permission on the API key.",
       "parameters": [
         {
           "name": "plan_code",
@@ -13047,13 +13916,513 @@
       "api_version": "v2"
     },
     {
+      "resource": "plan-wallet-credit-allocations",
+      "action": "create",
+      "operation_id": "createPlanWalletCreditAllocation",
+      "method": "POST",
+      "path": "/plans/{plan_code}/wallets/{wallet_code}/credit_allocations",
+      "summary": "Create a credit allocation",
+      "description": "Adds a credit allocation to a plan wallet. Contract wallets already copied from the template do not change.\n\nRequires the product catalog and catalog wallets to be enabled for the organization, and `plan_wallet` write permission on the API key.",
+      "parameters": [
+        {
+          "name": "plan_code",
+          "flag": "plan-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the catalog plan."
+        },
+        {
+          "name": "wallet_code",
+          "flag": "wallet-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the wallet template, unique within the plan."
+        }
+      ],
+      "body": {
+        "wrapper": "credit_allocation",
+        "fields": [
+          {
+            "path": [
+              "billing_cycles"
+            ],
+            "flag": "billing-cycles",
+            "type": "integer",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Number of billing cycles that grant the credit. When `null` or omitted, there is no limit. Refused for an `ongoing_balance` allocation."
+          },
+          {
+            "path": [
+              "code"
+            ],
+            "flag": "code",
+            "type": "string",
+            "required": true,
+            "complex": false,
+            "description": "Code of the credit allocation, unique within the wallet. Letters, digits, `_`, `-` and `.` are allowed, and a code made only of dots is refused."
+          },
+          {
+            "path": [
+              "credit_amount"
+            ],
+            "flag": "credit-amount",
+            "type": "string",
+            "required": true,
+            "complex": false,
+            "description": "Credit to add each time, in units of the wallet currency, sent as a decimal string. It must be above 0 and have no more decimals than the currency."
+          },
+          {
+            "path": [
+              "invoice_requires_successful_payment"
+            ],
+            "flag": "invoice-requires-successful-payment",
+            "type": "boolean",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Whether the invoice of each purchase waits for its payment before it is finalized. In both cases, the credit is added only once the invoice is paid. Required for an `ongoing_balance` allocation. Refused for a `billing_cycle` allocation."
+          },
+          {
+            "path": [
+              "priority"
+            ],
+            "flag": "priority",
+            "type": "integer",
+            "required": true,
+            "complex": false,
+            "description": "Spending priority of the credit within the wallet, from 1 (highest) to 50 (lowest)."
+          },
+          {
+            "path": [
+              "product_code"
+            ],
+            "flag": "product-code",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Code of the product whose billing cycles grant the credit. Required for a `billing_cycle` allocation and refused for the other. A rate card of the plan or contract must price the product (422 `product_not_priced` otherwise). It cannot change later."
+          },
+          {
+            "path": [
+              "product_filter_code"
+            ],
+            "flag": "product-filter-code",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Code of a filter of `product_code`, to follow the billing cycles of this filter. Accepted only for a `billing_cycle` allocation. A rate card of the plan or contract must price the filter (422 `product_filter_not_priced` otherwise). It cannot change later."
+          },
+          {
+            "path": [
+              "purchase_amount_cents"
+            ],
+            "flag": "purchase-amount-cents",
+            "type": "integer",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Price of the credit added each time, in cents of the wallet currency. When 0, the credit is free. Required for an `ongoing_balance` allocation. Refused for a `billing_cycle` allocation."
+          },
+          {
+            "path": [
+              "threshold_credits"
+            ],
+            "flag": "threshold-credits",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Ongoing balance at which Lago adds the credit, in units of the wallet currency, sent as a decimal string of 0 or more. Required for an `ongoing_balance` allocation. Refused for a `billing_cycle` allocation."
+          },
+          {
+            "path": [
+              "trigger"
+            ],
+            "flag": "trigger",
+            "type": "string",
+            "required": true,
+            "complex": false,
+            "description": "When Lago adds the credit. `billing_cycle` grants free credit at each billing cycle of `product_code`, and `ongoing_balance` adds credit when the ongoing balance falls to `threshold_credits`. A wallet holds at most one `ongoing_balance` allocation. It cannot change later.",
+            "enum": [
+              "billing_cycle",
+              "ongoing_balance"
+            ]
+          }
+        ],
+        "required": true
+      },
+      "idempotent": false,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "plan-wallet-credit-allocations",
+      "action": "delete",
+      "operation_id": "destroyPlanWalletCreditAllocation",
+      "method": "DELETE",
+      "path": "/plans/{plan_code}/wallets/{wallet_code}/credit_allocations/{code}",
+      "summary": "Delete a credit allocation",
+      "description": "Deletes a credit allocation of a plan wallet. Returns it with its `deleted_at`. Credit allocations already copied to contract wallets stay.\n\nRequires the product catalog and catalog wallets to be enabled for the organization, and `plan_wallet` write permission on the API key.",
+      "parameters": [
+        {
+          "name": "plan_code",
+          "flag": "plan-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the catalog plan."
+        },
+        {
+          "name": "wallet_code",
+          "flag": "wallet-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the wallet template, unique within the plan."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the credit allocation, unique within the wallet."
+        }
+      ],
+      "idempotent": false,
+      "dangerous": true,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "plan-wallet-credit-allocations",
+      "action": "get",
+      "operation_id": "findPlanWalletCreditAllocation",
+      "method": "GET",
+      "path": "/plans/{plan_code}/wallets/{wallet_code}/credit_allocations/{code}",
+      "summary": "Retrieve a credit allocation",
+      "description": "Retrieves a credit allocation of a plan wallet.\n\nRequires the product catalog and catalog wallets to be enabled for the organization, and `plan_wallet` read permission on the API key.",
+      "parameters": [
+        {
+          "name": "plan_code",
+          "flag": "plan-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the catalog plan."
+        },
+        {
+          "name": "wallet_code",
+          "flag": "wallet-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the wallet template, unique within the plan."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the credit allocation, unique within the wallet."
+        }
+      ],
+      "idempotent": true,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": false,
+      "api_version": "v2"
+    },
+    {
+      "resource": "plan-wallet-credit-allocations",
+      "action": "list",
+      "operation_id": "findAllPlanWalletCreditAllocations",
+      "method": "GET",
+      "path": "/plans/{plan_code}/wallets/{wallet_code}/credit_allocations",
+      "summary": "List all credit allocations",
+      "description": "Lists all the credit allocations of a plan wallet, newest first. The list is not paginated, and pagination parameters are rejected.\n\nRequires the product catalog and catalog wallets to be enabled for the organization, and `plan_wallet` read permission on the API key.",
+      "parameters": [
+        {
+          "name": "plan_code",
+          "flag": "plan-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the catalog plan."
+        },
+        {
+          "name": "wallet_code",
+          "flag": "wallet-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the wallet template, unique within the plan."
+        }
+      ],
+      "idempotent": true,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": false,
+      "api_version": "v2"
+    },
+    {
+      "resource": "plan-wallet-credit-allocations",
+      "action": "patch",
+      "operation_id": "patchPlanWalletCreditAllocation",
+      "method": "PATCH",
+      "path": "/plans/{plan_code}/wallets/{wallet_code}/credit_allocations/{code}",
+      "summary": "Update a credit allocation",
+      "description": "Updates a credit allocation of a plan wallet. Send only the fields to change. Credit allocations already copied to contract wallets do not change.\n\nRequires the product catalog and catalog wallets to be enabled for the organization, and `plan_wallet` write permission on the API key.",
+      "parameters": [
+        {
+          "name": "plan_code",
+          "flag": "plan-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the catalog plan."
+        },
+        {
+          "name": "wallet_code",
+          "flag": "wallet-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the wallet template, unique within the plan."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the credit allocation, unique within the wallet."
+        }
+      ],
+      "body": {
+        "wrapper": "credit_allocation",
+        "fields": [
+          {
+            "path": [
+              "billing_cycles"
+            ],
+            "flag": "billing-cycles",
+            "type": "integer",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Number of billing cycles that grant the credit. When `null`, there is no limit. Refused for an `ongoing_balance` allocation."
+          },
+          {
+            "path": [
+              "code"
+            ],
+            "flag": "code",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Code of the credit allocation. On a plan wallet, it cannot change while the plan has a contract that is not canceled (422 `plan_locked`). On a contract wallet, a value other than the current one returns a 422 `value_cannot_be_changed` error."
+          },
+          {
+            "path": [
+              "credit_amount"
+            ],
+            "flag": "credit-amount",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Credit to add each time, in units of the wallet currency, sent as a decimal string. It must be above 0 and have no more decimals than the currency."
+          },
+          {
+            "path": [
+              "invoice_requires_successful_payment"
+            ],
+            "flag": "invoice-requires-successful-payment",
+            "type": "boolean",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Whether the invoice of each purchase waits for its payment before it is finalized. In both cases, the credit is added only once the invoice is paid. Refused for a `billing_cycle` allocation."
+          },
+          {
+            "path": [
+              "priority"
+            ],
+            "flag": "priority",
+            "type": "integer",
+            "required": false,
+            "complex": false,
+            "description": "Spending priority of the credit within the wallet, from 1 (highest) to 50 (lowest)."
+          },
+          {
+            "path": [
+              "purchase_amount_cents"
+            ],
+            "flag": "purchase-amount-cents",
+            "type": "integer",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Price of the credit added each time, in cents of the wallet currency. When 0, the credit is free. Refused for a `billing_cycle` allocation."
+          },
+          {
+            "path": [
+              "threshold_credits"
+            ],
+            "flag": "threshold-credits",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Ongoing balance at which Lago adds the credit, in units of the wallet currency, sent as a decimal string of 0 or more. Refused for a `billing_cycle` allocation."
+          }
+        ],
+        "required": true
+      },
+      "idempotent": false,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
+      "resource": "plan-wallet-credit-allocations",
+      "action": "update",
+      "operation_id": "updatePlanWalletCreditAllocation",
+      "method": "PUT",
+      "path": "/plans/{plan_code}/wallets/{wallet_code}/credit_allocations/{code}",
+      "summary": "Update a credit allocation",
+      "description": "Updates a credit allocation of a plan wallet. Send only the fields to change. Credit allocations already copied to contract wallets do not change.\n\nRequires the product catalog and catalog wallets to be enabled for the organization, and `plan_wallet` write permission on the API key.",
+      "parameters": [
+        {
+          "name": "plan_code",
+          "flag": "plan-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the catalog plan."
+        },
+        {
+          "name": "wallet_code",
+          "flag": "wallet-code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the wallet template, unique within the plan."
+        },
+        {
+          "name": "code",
+          "flag": "code",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "description": "Code of the credit allocation, unique within the wallet."
+        }
+      ],
+      "body": {
+        "wrapper": "credit_allocation",
+        "fields": [
+          {
+            "path": [
+              "billing_cycles"
+            ],
+            "flag": "billing-cycles",
+            "type": "integer",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Number of billing cycles that grant the credit. When `null`, there is no limit. Refused for an `ongoing_balance` allocation."
+          },
+          {
+            "path": [
+              "code"
+            ],
+            "flag": "code",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Code of the credit allocation. On a plan wallet, it cannot change while the plan has a contract that is not canceled (422 `plan_locked`). On a contract wallet, a value other than the current one returns a 422 `value_cannot_be_changed` error."
+          },
+          {
+            "path": [
+              "credit_amount"
+            ],
+            "flag": "credit-amount",
+            "type": "string",
+            "required": false,
+            "complex": false,
+            "description": "Credit to add each time, in units of the wallet currency, sent as a decimal string. It must be above 0 and have no more decimals than the currency."
+          },
+          {
+            "path": [
+              "invoice_requires_successful_payment"
+            ],
+            "flag": "invoice-requires-successful-payment",
+            "type": "boolean",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Whether the invoice of each purchase waits for its payment before it is finalized. In both cases, the credit is added only once the invoice is paid. Refused for a `billing_cycle` allocation."
+          },
+          {
+            "path": [
+              "priority"
+            ],
+            "flag": "priority",
+            "type": "integer",
+            "required": false,
+            "complex": false,
+            "description": "Spending priority of the credit within the wallet, from 1 (highest) to 50 (lowest)."
+          },
+          {
+            "path": [
+              "purchase_amount_cents"
+            ],
+            "flag": "purchase-amount-cents",
+            "type": "integer",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Price of the credit added each time, in cents of the wallet currency. When 0, the credit is free. Refused for a `billing_cycle` allocation."
+          },
+          {
+            "path": [
+              "threshold_credits"
+            ],
+            "flag": "threshold-credits",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Ongoing balance at which Lago adds the credit, in units of the wallet currency, sent as a decimal string of 0 or more. Refused for a `billing_cycle` allocation."
+          }
+        ],
+        "required": true
+      },
+      "idempotent": false,
+      "dangerous": false,
+      "paginated": false,
+      "mutation": true,
+      "api_version": "v2"
+    },
+    {
       "resource": "plan-wallets",
       "action": "create",
       "operation_id": "createPlanWallet",
       "method": "POST",
       "path": "/plans/{plan_code}/wallets",
       "summary": "Create a wallet",
-      "description": "Adds a wallet template to a catalog plan. Each contract created on the plan, or moved to it, gets its own wallet copied from the template, with its taxes, selectors, metadata and alerts. The wallet currency must be the plan currency.\n\nRequires the product catalog and catalog wallets to be enabled for the organization, and `plan_wallet` write permission on the API key.",
+      "description": "Adds a wallet template to a catalog plan. Each contract created on the plan, or moved to it, gets its own wallet copied from the template, with its taxes, scope, metadata, credit allocations and alerts. The wallet currency must be the plan currency.\n\nRequires the product catalog and catalog wallets to be enabled for the organization, and `plan_wallet` write permission on the API key.",
       "parameters": [
         {
           "name": "plan_code",
@@ -13069,16 +14438,6 @@
         "fields": [
           {
             "path": [
-              "applies_to"
-            ],
-            "flag": "applies-to",
-            "type": "string",
-            "required": false,
-            "complex": false,
-            "description": "Selectors that limit the fees the wallet can pay. When `null`, omitted or empty, the wallet has no selector."
-          },
-          {
-            "path": [
               "code"
             ],
             "flag": "code",
@@ -13086,6 +14445,17 @@
             "required": true,
             "complex": false,
             "description": "Code of the wallet template, unique within the plan. Contract wallets copied from it keep this code. Letters, digits, `_`, `-` and `.` are allowed, and a code made only of dots is refused."
+          },
+          {
+            "path": [
+              "credit_allocations"
+            ],
+            "flag": "credit-allocations",
+            "type": "array",
+            "required": false,
+            "nullable": true,
+            "complex": true,
+            "description": "Credit allocations to create with the wallet. When one is invalid, neither the wallet nor any allocation is created. When `null` or omitted, the wallet has none."
           },
           {
             "path": [
@@ -13143,6 +14513,17 @@
           },
           {
             "path": [
+              "scope"
+            ],
+            "flag": "scope",
+            "type": "array",
+            "required": false,
+            "nullable": true,
+            "complex": true,
+            "description": "Fees that the wallet can pay. When `null`, omitted or empty, the wallet is not limited to some fees. Two entries for the same target are saved once."
+          },
+          {
+            "path": [
               "tax_application"
             ],
             "flag": "tax-application",
@@ -13177,7 +14558,7 @@
             "required": false,
             "nullable": true,
             "complex": false,
-            "description": "Maximum amount of a paid top-up, in cents of the wallet currency, or `null` for no maximum. Must be at least `top_up_min_amount_cents` when both are set."
+            "description": "Maximum `purchase_amount_cents` of a top-up, in cents of the wallet currency, or `null` for no maximum. Must be at least `top_up_min_amount_cents` when both are set. Credit added by credit allocations is not limited."
           },
           {
             "path": [
@@ -13188,7 +14569,7 @@
             "required": false,
             "nullable": true,
             "complex": false,
-            "description": "Minimum amount of a paid top-up, in cents of the wallet currency, or `null` for no minimum."
+            "description": "Minimum `purchase_amount_cents` of a top-up, in cents of the wallet currency, or `null` for no minimum. Free credit counts as 0, so a wallet with a minimum refuses it unless the top-up sets `ignore_top_up_limits` to `true`. Credit added by credit allocations is not limited."
           }
         ],
         "required": true
@@ -13238,7 +14619,7 @@
       "method": "GET",
       "path": "/plans/{plan_code}/wallets/{code}",
       "summary": "Retrieve a wallet",
-      "description": "Retrieves a wallet template of a catalog plan. Request `expands[]=taxes` to include its taxes and `expands[]=metadata` to include its metadata.\n\nRequires the product catalog and catalog wallets to be enabled for the organization, and `plan_wallet` read permission on the API key.",
+      "description": "Retrieves a wallet template of a catalog plan. Request `expands[]=taxes` to include its taxes, `expands[]=metadata` its metadata and `expands[]=credit_allocations` its credit allocations.\n\nRequires the product catalog and catalog wallets to be enabled for the organization, and `plan_wallet` read permission on the API key.",
       "parameters": [
         {
           "name": "plan_code",
@@ -13351,7 +14732,7 @@
       "method": "PATCH",
       "path": "/plans/{plan_code}/wallets/{code}",
       "summary": "Update a wallet",
-      "description": "Updates a wallet template of a catalog plan. Send only the fields to change. `tax_codes`, `applies_to` and `metadata` replace their current values. Contracts hold their own copy of the wallet, so the change reaches only contracts created on the plan or moved to it afterwards. The code cannot change while the plan has a contract that is not canceled.\n\nRequires the product catalog and catalog wallets to be enabled for the organization, and `plan_wallet` write permission on the API key.",
+      "description": "Updates a wallet template of a catalog plan. Send only the fields to change. `tax_codes`, `scope` and `metadata` replace their current values. Contracts hold their own copy of the wallet, so the change reaches only contracts created on the plan or moved to it afterwards. The code cannot change while the plan has a contract that is not canceled.\n\nRequires the product catalog and catalog wallets to be enabled for the organization, and `plan_wallet` write permission on the API key.",
       "parameters": [
         {
           "name": "plan_code",
@@ -13373,16 +14754,6 @@
       "body": {
         "wrapper": "plan_wallet",
         "fields": [
-          {
-            "path": [
-              "applies_to"
-            ],
-            "flag": "applies-to",
-            "type": "string",
-            "required": false,
-            "complex": false,
-            "description": "Complete set of selectors. It replaces the current selectors, and an empty object or empty `include` list removes them all. When `null` or omitted, the selectors stay."
-          },
           {
             "path": [
               "code"
@@ -13448,6 +14819,17 @@
           },
           {
             "path": [
+              "scope"
+            ],
+            "flag": "scope",
+            "type": "array",
+            "required": false,
+            "nullable": true,
+            "complex": true,
+            "description": "Complete list of the fees that the wallet can pay. It replaces the current scope, and an empty list removes it. When `null` or omitted, the scope stays."
+          },
+          {
+            "path": [
               "tax_application"
             ],
             "flag": "tax-application",
@@ -13480,7 +14862,7 @@
             "required": false,
             "nullable": true,
             "complex": false,
-            "description": "Maximum amount of a paid top-up, in cents of the wallet currency, or `null` for no maximum. Must be at least `top_up_min_amount_cents` when both are set."
+            "description": "Maximum `purchase_amount_cents` of a top-up, in cents of the wallet currency, or `null` for no maximum. Must be at least `top_up_min_amount_cents` when both are set. Credit added by credit allocations is not limited."
           },
           {
             "path": [
@@ -13491,7 +14873,7 @@
             "required": false,
             "nullable": true,
             "complex": false,
-            "description": "Minimum amount of a paid top-up, in cents of the wallet currency, or `null` for no minimum."
+            "description": "Minimum `purchase_amount_cents` of a top-up, in cents of the wallet currency, or `null` for no minimum. Free credit counts as 0, so a wallet with a minimum refuses it unless the top-up sets `ignore_top_up_limits` to `true`. Credit added by credit allocations is not limited."
           }
         ],
         "required": true
@@ -13509,7 +14891,7 @@
       "method": "PUT",
       "path": "/plans/{plan_code}/wallets/{code}",
       "summary": "Update a wallet",
-      "description": "Updates a wallet template of a catalog plan. Send only the fields to change. `tax_codes`, `applies_to` and `metadata` replace their current values. Contracts hold their own copy of the wallet, so the change reaches only contracts created on the plan or moved to it afterwards. The code cannot change while the plan has a contract that is not canceled.\n\nRequires the product catalog and catalog wallets to be enabled for the organization, and `plan_wallet` write permission on the API key.",
+      "description": "Updates a wallet template of a catalog plan. Send only the fields to change. `tax_codes`, `scope` and `metadata` replace their current values. Contracts hold their own copy of the wallet, so the change reaches only contracts created on the plan or moved to it afterwards. The code cannot change while the plan has a contract that is not canceled.\n\nRequires the product catalog and catalog wallets to be enabled for the organization, and `plan_wallet` write permission on the API key.",
       "parameters": [
         {
           "name": "plan_code",
@@ -13531,16 +14913,6 @@
       "body": {
         "wrapper": "plan_wallet",
         "fields": [
-          {
-            "path": [
-              "applies_to"
-            ],
-            "flag": "applies-to",
-            "type": "string",
-            "required": false,
-            "complex": false,
-            "description": "Complete set of selectors. It replaces the current selectors, and an empty object or empty `include` list removes them all. When `null` or omitted, the selectors stay."
-          },
           {
             "path": [
               "code"
@@ -13606,6 +14978,17 @@
           },
           {
             "path": [
+              "scope"
+            ],
+            "flag": "scope",
+            "type": "array",
+            "required": false,
+            "nullable": true,
+            "complex": true,
+            "description": "Complete list of the fees that the wallet can pay. It replaces the current scope, and an empty list removes it. When `null` or omitted, the scope stays."
+          },
+          {
+            "path": [
               "tax_application"
             ],
             "flag": "tax-application",
@@ -13638,7 +15021,7 @@
             "required": false,
             "nullable": true,
             "complex": false,
-            "description": "Maximum amount of a paid top-up, in cents of the wallet currency, or `null` for no maximum. Must be at least `top_up_min_amount_cents` when both are set."
+            "description": "Maximum `purchase_amount_cents` of a top-up, in cents of the wallet currency, or `null` for no maximum. Must be at least `top_up_min_amount_cents` when both are set. Credit added by credit allocations is not limited."
           },
           {
             "path": [
@@ -13649,7 +15032,7 @@
             "required": false,
             "nullable": true,
             "complex": false,
-            "description": "Minimum amount of a paid top-up, in cents of the wallet currency, or `null` for no minimum."
+            "description": "Minimum `purchase_amount_cents` of a top-up, in cents of the wallet currency, or `null` for no minimum. Free credit counts as 0, so a wallet with a minimum refuses it unless the top-up sets `ignore_top_up_limits` to `true`. Credit added by credit allocations is not limited."
           }
         ],
         "required": true
@@ -16712,6 +18095,6 @@
       "api_version": "v2"
     }
   ],
-  "spec_sha256": "9032085f621849b3ee62790640e70f3deadf93b759d54845cd05579892f0022c",
+  "spec_sha256": "db6c8a0a5fb510f94eb69ea46216bd584d69dccb877219d3af274575f93e6fbe",
   "spec_version": "2.0.0-beta"
 }

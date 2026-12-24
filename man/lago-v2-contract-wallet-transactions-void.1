@@ -1,0 +1,107 @@
+.nh
+.TH "LAGO" "1" "Sep 2026" "Lago CLI" "Lago CLI Manual"
+
+.SH NAME
+lago-v2-contract-wallet-transactions-void - Void a contract wallet transaction
+
+
+.SH SYNOPSIS
+\fBlago v2 contract-wallet-transactions void    [flags]\fP
+
+
+.SH DESCRIPTION
+Removes the credit that an inbound transaction has left, or the part of it set by \fBcredit_amount\fR\&. Returns the new outbound transaction with the reason \fBvoid\fR\&.
+
+.PP
+\fBexternal_id\fR makes the request safe to retry: the same request returns the first void, and another request with the same \fBexternal_id\fR returns a 422 \fBvalue_already_exists\fR error.
+
+.PP
+A transaction that is not inbound and settled returns a 403 \fBwallet_transaction_not_spendable\fR error, one with no credit left a 403 \fBwallet_transaction_empty\fR error, and a terminated wallet a 403 \fBwallet_terminated\fR error. A \fBcredit_amount\fR above the credit left returns a 422 \fBexceeds_remaining_credit\fR error.
+
+.PP
+Requires the product catalog and catalog wallets to be enabled for the organization, and \fBcontract_wallet\fR write permission on the API key.
+
+
+.SH OPTIONS
+\fB--contract-code\fP=""
+	Code of the contract to use when several contracts share the external ID, counting contracts of every status. Required in that case, and optional otherwise. Without it, an ambiguous external ID returns a 422 'value_is_mandatory' error on 'contract_code'. A blank value returns a 422 'value_is_invalid' error.
+
+.PP
+\fB--credit-amount\fP=""
+	Credit to remove, in units of the wallet currency, sent as a decimal string. It must be above 0 and have no more decimals than the currency. When omitted, all the credit left is removed.
+
+.PP
+\fB--external-id\fP=""
+	Your ID for the void, unique among the transactions of the wallet. Send the same value to retry a request safely.
+
+.PP
+\fB-h\fP, \fB--help\fP[=false]
+	help for void
+
+.PP
+\fB--input\fP=""
+	Complete JSON request body or @file.json
+
+
+.SH OPTIONS INHERITED FROM PARENT COMMANDS
+\fB--api-key\fP=""
+	Override the Lago API key
+
+.PP
+\fB--api-url\fP=""
+	Override the Lago API URL
+
+.PP
+\fB--confirm\fP=""
+	Confirm a dangerous operation with its resource identifier
+
+.PP
+\fB--dry-run\fP[=false]
+	Print mutating requests without sending them
+
+.PP
+\fB--insecure\fP[=false]
+	Allow insecure HTTP or TLS for self-hosted Lago
+
+.PP
+\fB--mode\fP=""
+	Environment mode: live or test
+
+.PP
+\fB--no-retry\fP[=false]
+	Disable automatic retries
+
+.PP
+\fB-o\fP, \fB--output\fP="table"
+	Output format: table, json, or yaml
+
+.PP
+\fB--profile\fP=""
+	Named profile to use
+
+.PP
+\fB--query\fP=""
+	JMESPath expression applied to the response
+
+.PP
+\fB--timeout\fP=30s
+	Total request timeout
+
+.PP
+\fB--timing\fP[=false]
+	Print request latency breakdown
+
+.PP
+\fB--verbose\fP[=false]
+	Print redacted request and response details
+
+
+.SH EXAMPLE
+.EX
+  lago v2 contract-wallet-transactions void <contract_external_id> <wallet_code> <id> --input @payload.json
+  lago v2 contract-wallet-transactions void <contract_external_id> <wallet_code> <id> --input @payload.json --output json  # full resource
+.EE
+
+
+.SH SEE ALSO
+\fBlago-v2-contract-wallet-transactions(1)\fP

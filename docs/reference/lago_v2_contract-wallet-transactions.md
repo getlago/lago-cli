@@ -29,5 +29,7 @@ Manage Lago contract wallet transactions
 ### SEE ALSO
 
 * [lago v2](lago_v2)	 - Lago API v2 (beta): product catalog, contracts and v2 resources
+* [lago v2 contract-wallet-transactions create](lago_v2_contract-wallet-transactions_create)	 - Create a top-up
 * [lago v2 contract-wallet-transactions get](lago_v2_contract-wallet-transactions_get)	 - Retrieve a contract wallet transaction
 * [lago v2 contract-wallet-transactions list](lago_v2_contract-wallet-transactions_list)	 - List all contract wallet transactions
+* [lago v2 contract-wallet-transactions void](lago_v2_contract-wallet-transactions_void)	 - Void a contract wallet transaction
