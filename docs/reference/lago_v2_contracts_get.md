@@ -6,7 +6,7 @@ Retrieve contract
 
 Returns the contract with this `external_id`, whatever its status. When several contracts share the `external_id`, including canceled and terminated ones, send `contract_code` to pick one.
 
-Use `expands[]` to include the applied rate cards, the plan, the customer or the invoice custom sections of the contract.
+Use `expands[]` to include the applied rate cards, the plan, the customer, the invoice custom sections or the taxes of the contract.
 
 Requires the product catalog to be enabled and `contract` read permission on the API key.
 

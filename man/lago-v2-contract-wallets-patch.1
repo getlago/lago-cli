@@ -10,17 +10,13 @@ lago-v2-contract-wallets-patch - Update a wallet
 
 
 .SH DESCRIPTION
-Updates a wallet of a contract. Send only the fields to change. \fBtax_codes\fR, \fBapplies_to\fR and \fBmetadata\fR replace their current values. The code, currency and tax application cannot change. The contract must be in \fBdraft\fR, \fBpending\fR or \fBactive\fR status, or the request returns a 403 \fBcontract_not_live\fR error.
+Updates a wallet of a contract. Send only the fields to change. \fBtax_codes\fR, \fBscope\fR and \fBmetadata\fR replace their current values. The code, currency and tax application cannot change. The contract must be in \fBdraft\fR, \fBpending\fR or \fBactive\fR status, or the request returns a 403 \fBcontract_not_live\fR error.
 
 .PP
 Requires the product catalog and catalog wallets to be enabled for the organization, and \fBcontract_wallet\fR write permission on the API key.
 
 
 .SH OPTIONS
-\fB--applies-to\fP=""
-	Complete set of selectors. It replaces the current selectors, and an empty object or empty 'include' list removes them all. When 'null' or omitted, the selectors stay.
-
-.PP
 \fB--code\fP=""
 	Code of the wallet. It cannot change: a value other than the current one returns a 422 'value_cannot_be_changed' error.
 
@@ -57,20 +53,24 @@ Requires the product catalog and catalog wallets to be enabled for the organizat
 	Spending priority of the wallet, from 1 (highest) to 50 (lowest).
 
 .PP
+\fB--scope\fP=""
+	Complete list of the fees that the wallet can pay. It replaces the current scope, and an empty list removes it. When 'null' or omitted, the scope stays.
+
+.PP
 \fB--tax-application\fP=""
 	When credit purchases are taxed. It cannot change: a value other than the current one returns a 422 'value_cannot_be_changed' error.; one of: tax_on_consumption, tax_on_purchase
 
 .PP
 \fB--tax-codes\fP=""
-	Complete list of tax codes for credit purchases of a 'tax_on_purchase' wallet. It replaces the current taxes, and an empty list removes them, so purchases use the taxes of the contract plan, then of the customer, then of the billing entity. When 'null' or omitted, the taxes stay. An unknown code returns a 404 error.
+	Complete list of tax codes for credit purchases of a 'tax_on_purchase' wallet. It replaces the current taxes, and an empty list removes them, so purchases use the taxes of the contract, then of its plan, then of the customer, then of the billing entity. When 'null' or omitted, the taxes stay. An unknown code returns a 404 error.
 
 .PP
 \fB--top-up-max-amount-cents\fP=""
-	Maximum amount of a paid top-up, in cents of the wallet currency, or 'null' for no maximum. Must be at least 'top_up_min_amount_cents' when both are set.
+	Maximum 'purchase_amount_cents' of a top-up, in cents of the wallet currency, or 'null' for no maximum. Must be at least 'top_up_min_amount_cents' when both are set. Credit added by credit allocations is not limited.
 
 .PP
 \fB--top-up-min-amount-cents\fP=""
-	Minimum amount of a paid top-up, in cents of the wallet currency, or 'null' for no minimum.
+	Minimum 'purchase_amount_cents' of a top-up, in cents of the wallet currency, or 'null' for no minimum. Free credit counts as 0, so a wallet with a minimum refuses it unless the top-up sets 'ignore_top_up_limits' to 'true'. Credit added by credit allocations is not limited.
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS

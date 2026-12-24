@@ -12,14 +12,14 @@ lago-v2-contracts-update - Update contract
 .SH DESCRIPTION
 Updates the supplied contract fields. PUT and PATCH accept the same partial update.
 .IP \(bu 2
-For a draft or pending contract, you can change the name, plan, billing dates, and invoice settings. Changing \fBplan_code\fR replaces its rate cards and wallets, including those attached directly. Changing the start or billing anchor updates the schedule for rate cards that follow it. A pending contract activates if its new start time has arrived. A draft stays a draft until published.
+For a draft or pending contract, you can change the name, plan, billing dates, taxes, and invoice settings. Changing \fBplan_code\fR replaces its rate cards and wallets, including those attached directly, and gives the contract the currency of the new plan. Changing the start or billing anchor updates the schedule for rate cards that follow it. A pending contract activates if its new start time has arrived. A draft stays a draft until published.
 .IP \(bu 2
-For an active contract, you can change \fBname\fR, \fBended_at\fR, \fBpurchase_order_number\fR, \fBconsolidate_invoice\fR, and \fBinvoice_custom_section\fR\&. Changing the plan, start time, or billing anchor returns 422 with \fBcontract_locked\fR\&.
+For an active contract, you can change \fBname\fR, \fBended_at\fR, \fBpurchase_order_number\fR, \fBconsolidate_invoice\fR, \fBinvoice_custom_section\fR, and \fBtax_codes\fR\&. Changing the plan, start time, or billing anchor returns 422 with \fBcontract_locked\fR\&.
 .IP \(bu 2
 A terminated or canceled contract returns 422 with \fBcontract_locked\fR\&.
 
 .PP
-The external ID, contract code, and customer are fixed. If you send \fBstatus\fR, use the current value. Lago sends the \fBcontract.updated\fR webhook after a successful update.
+The external ID, contract code, and customer are fixed. If you send \fBstatus\fR or \fBcurrency\fR, use the current value. When you change the plan, \fBcurrency\fR must be that of the new plan. Lago sends the \fBcontract.updated\fR webhook after a successful update.
 
 .PP
 Requires the product catalog to be enabled and \fBcontract\fR write permission on the API key.
@@ -36,6 +36,10 @@ Requires the product catalog to be enabled and \fBcontract\fR write permission o
 .PP
 \fB--contract-code\fP=""
 	Code of the contract to use when several contracts share the external ID, counting contracts of every status. Required in that case, and optional otherwise. Without it, an ambiguous external ID returns a 422 'value_is_mandatory' error on 'contract_code'. A blank value returns a 422 'value_is_invalid' error.
+
+.PP
+\fB--currency\fP=""
+	Omit this field or send the current currency, which cannot be edited. Another currency or 'null' returns 422 with 'value_is_invalid' on 'currency'. When 'plan_code' changes the plan, send the currency of the new plan instead: any other one returns 422 with 'currency_does_not_match'.
 
 .PP
 \fB--ended-at\fP=""
@@ -63,7 +67,7 @@ Requires the product catalog to be enabled and \fBcontract\fR write permission o
 
 .PP
 \fB--plan-code\fP=""
-	Code of the new plan of the contract. A new plan, or 'null' to remove it, replaces all the applied rate cards and wallets of the contract with those of the new plan, if any. Only for a draft or pending contract.
+	Code of the new plan of the contract. A new plan, or 'null' to remove it, replaces all the applied rate cards and wallets of the contract with those of the new plan, if any. The contract takes the currency of the new plan, and keeps its currency when the plan is removed. Only for a draft or pending contract.
 
 .PP
 \fB--purchase-order-number\fP=""
@@ -76,6 +80,10 @@ Requires the product catalog to be enabled and \fBcontract\fR write permission o
 .PP
 \fB--status\fP=""
 	Omit this field or send the current status. Sending a different status or null returns 422 with 'value_is_invalid' on 'status'. Publish a draft to start billing it. Lago activates a pending contract when its start time arrives. Versions before v1.58.0 ignore this field.; one of: draft, pending, active
+
+.PP
+\fB--tax-codes\fP=""
+	Complete list of tax codes of the contract. It replaces the current taxes, and an empty list removes them, so fees use the taxes of the plan, then of the customer, then of the billing entity. When 'null' or omitted, the taxes stay. Lago refreshes the draft invoices that hold fees of the contract. An unknown code returns a 404 error, and a value that is not a list of strings returns 422 'value_is_invalid'. Can change on an active contract.
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS

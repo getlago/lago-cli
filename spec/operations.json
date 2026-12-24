@@ -4537,7 +4537,7 @@
       "method": "POST",
       "path": "/applied_coupons",
       "summary": "Apply a coupon to a customer",
-      "description": "This endpoint is used to apply a specific coupon to a customer, before or during a subscription.",
+      "description": "This endpoint is used to apply a specific coupon to a customer, before or during a subscription.\n\nA customer's active coupons cannot mix limitation kinds. Applying a coupon returns a `405` error with the code `plan_overlapping` when:\n- it is limited to fee types and the customer has an active coupon limited to plans or billable metrics, or the reverse;\n- it shares a fee type with an active coupon of the customer limited to fee types;\n- its plans or billable metrics overlap those of an active coupon of the customer.",
       "docs_url": "https://getlago.com/docs/api-reference/coupons/coupon-object",
       "body": {
         "wrapper": "applied_coupon",
@@ -4970,6 +4970,17 @@
             "nullable": true,
             "complex": true,
             "description": "An array of billable metric codes to which the coupon is applicable. By specifying the billable metric codes in this field, you can restrict the coupon's usage to specific metrics only."
+          },
+          {
+            "path": [
+              "applies_to",
+              "fee_types"
+            ],
+            "flag": "applies-to-fee-types",
+            "type": "array",
+            "required": false,
+            "complex": true,
+            "description": "An array of fee types to which the coupon is applicable. When set, the coupon only discounts the invoice fees of these types. It cannot be combined with `plan_codes` or `billable_metric_codes`. When omitted, the existing limitation is kept; an empty array removes the limitation. Unlike the other limitation fields, it cannot be `null`. On update, a non-empty `fee_types` removes a plan or billable metric limitation, and a non-empty `plan_codes` or `billable_metric_codes` removes the fee types. An invoice with no fee of these types is skipped and does not consume a coupon period."
           },
           {
             "path": [
@@ -5482,6 +5493,17 @@
             "nullable": true,
             "complex": true,
             "description": "An array of billable metric codes to which the coupon is applicable. By specifying the billable metric codes in this field, you can restrict the coupon's usage to specific metrics only."
+          },
+          {
+            "path": [
+              "applies_to",
+              "fee_types"
+            ],
+            "flag": "applies-to-fee-types",
+            "type": "array",
+            "required": false,
+            "complex": true,
+            "description": "An array of fee types to which the coupon is applicable. When set, the coupon only discounts the invoice fees of these types. It cannot be combined with `plan_codes` or `billable_metric_codes`. When omitted, the existing limitation is kept; an empty array removes the limitation. Unlike the other limitation fields, it cannot be `null`. On update, a non-empty `fee_types` removes a plan or billable metric limitation, and a non-empty `plan_codes` or `billable_metric_codes` removes the fee types. An invoice with no fee of these types is skipped and does not consume a coupon period."
           },
           {
             "path": [
@@ -23747,6 +23769,6 @@
       "mutation": false
     }
   ],
-  "spec_sha256": "95e2970391b77929f6f15432b7c0c1ee5f2373e147e1f2cb166f82271728c23c",
-  "spec_version": "1.58.0"
+  "spec_sha256": "f8fddec02091838e3fd5aad80c7bae1d75e09bdbcb9559726f1ecf7acfd4bb9c",
+  "spec_version": "1.59.0"
 }

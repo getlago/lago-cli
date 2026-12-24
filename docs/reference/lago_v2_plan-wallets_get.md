@@ -4,7 +4,7 @@ Retrieve a wallet
 
 ### Synopsis
 
-Retrieves a wallet template of a catalog plan. Request `expands[]=taxes` to include its taxes and `expands[]=metadata` to include its metadata.
+Retrieves a wallet template of a catalog plan. Request `expands[]=taxes` to include its taxes, `expands[]=metadata` its metadata and `expands[]=credit_allocations` its credit allocations.
 
 Requires the product catalog and catalog wallets to be enabled for the organization, and `plan_wallet` read permission on the API key.
 

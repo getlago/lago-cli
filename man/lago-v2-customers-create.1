@@ -45,7 +45,7 @@ Requires the product catalog to be enabled and \fBcustomer\fR write permission o
 
 .PP
 \fB--currency\fP=""
-	Default currency of the customer, as a three-letter ISO 4217 code. An unsupported code returns a 422 error. When it is 'null', the first subscription, wallet, one-off invoice or fixed amount coupon of the customer sets it.
+	Default currency of the customer, as a three-letter ISO 4217 code. An unsupported code returns a 422 error. When it is 'null', the first subscription, contract, wallet, one-off invoice or fixed amount coupon of the customer sets it. A change does not affect the existing contracts of the customer.
 
 .PP
 \fB--customer-type\fP=""
@@ -189,7 +189,7 @@ Requires the product catalog to be enabled and \fBcustomer\fR write permission o
 
 .PP
 \fB--tax-codes\fP=""
-	Codes of the taxes of the customer, which replace the taxes already assigned. On update, an empty array removes them. Lago applies them to fees that get no taxes from their rate card, plan or wallet, in place of the taxes of the billing entity. An unknown code returns a 404 error. When the billing entity manages EU taxes, Lago can add an EU VAT tax to the list.
+	Codes of the taxes of the customer, which replace the taxes already assigned. On update, an empty array removes them. Lago applies them to fees that get no taxes from their rate card, contract, plan or wallet, in place of the taxes of the billing entity. An unknown code returns a 404 error. When the billing entity manages EU taxes, Lago can add an EU VAT tax to the list.
 
 .PP
 \fB--tax-identification-number\fP=""

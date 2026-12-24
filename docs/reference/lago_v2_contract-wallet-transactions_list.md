@@ -6,7 +6,7 @@ List all contract wallet transactions
 
 Lists the transactions of a contract wallet, newest first. Pass `after` or `before` to move between pages. Offset parameters `page` and `per_page` are rejected. Filters combine, and an unknown filter value returns a 422 error.
 
-Requires the product catalog and catalog wallets to be enabled for the organization, and `wallet_transaction` read permission on the API key.
+Requires the product catalog and catalog wallets to be enabled for the organization, and `contract_wallet` read permission on the API key.
 
 ```
 lago v2 contract-wallet-transactions list <contract_external_id> <wallet_code> [flags]

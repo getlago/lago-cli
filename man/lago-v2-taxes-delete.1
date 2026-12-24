@@ -10,7 +10,7 @@ lago-v2-taxes-delete - Delete a tax
 
 
 .SH DESCRIPTION
-Deletes the tax and removes it from every billing entity, customer, plan, rate card and wallet that applied it. Lago removes it from draft invoices and refreshes them. Finalized invoices keep it. The response returns the tax with its \fBdeleted_at\fR\&. A deleted tax returns 404, and its code can be used again.
+Deletes the tax and removes it from every billing entity, customer, plan, rate card, contract and wallet that applied it. Lago removes it from draft invoices and refreshes them. Finalized invoices keep it. The response returns the tax with its \fBdeleted_at\fR\&. A deleted tax returns 404, and its code can be used again.
 
 .PP
 Requires the product catalog to be enabled and \fBtax\fR write permission on the API key.

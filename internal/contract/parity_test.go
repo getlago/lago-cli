@@ -199,7 +199,7 @@ func TestEveryOpenAPIV2OperationHasExactlyOneCommand(t *testing.T) {
 	if count != len(generated.OperationsV2) {
 		t.Fatalf("OpenAPI v2 has %d operations but command manifest has %d", count, len(generated.OperationsV2))
 	}
-	if count != 214 {
-		t.Fatalf("review the pinned v2 spec operation-count change: got %d, previous contract is 214", count)
+	if count != 229 {
+		t.Fatalf("review the pinned v2 spec operation-count change: got %d, previous contract is 229", count)
 	}
 }

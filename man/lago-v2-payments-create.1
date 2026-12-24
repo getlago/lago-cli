@@ -13,7 +13,7 @@ lago-v2-payments-create - Create payment
 Records a payment received outside Lago, such as a bank transfer, on an invoice. Lago adds the amount to the invoice's paid amount. Once payments and credit notes cover the invoice total, the invoice \fBpayment_status\fR becomes \fBsucceeded\fR and Lago sends the \fBinvoice.payment_status_updated\fR webhook. When the organization issues payment receipts, Lago creates one in the background.
 
 .PP
-The invoice must be \fBfinalized\fR or \fBopen\fR, and the organization needs a premium license: otherwise the request returns a 403 error. An \fBadvance_fees\fR invoice skips these two checks, unless it was regenerated from a voided invoice. The amount cannot exceed the amount still due on the invoice, and an invoice of type \fBcredit\fR must be paid in full in one payment.
+The invoice must be \fBfinalized\fR or \fBopen\fR, and the organization needs a premium license: otherwise the request returns a 403 error. An \fBadvance_fees\fR invoice skips these two checks, unless it was regenerated from a voided invoice. The amount cannot exceed the amount still due on the invoice, and an invoice of type \fBcredit\fR must be paid in full in one payment. A \fBcredit_purchase\fR invoice accepts a payment only once it is \fBfinalized\fR: before that, the request returns a 404 error.
 
 .PP
 Requires the product catalog to be enabled and \fBpayment\fR write permission on the API key.

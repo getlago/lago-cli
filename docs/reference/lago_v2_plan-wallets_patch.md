@@ -4,7 +4,7 @@ Update a wallet
 
 ### Synopsis
 
-Updates a wallet template of a catalog plan. Send only the fields to change. `tax_codes`, `applies_to` and `metadata` replace their current values. Contracts hold their own copy of the wallet, so the change reaches only contracts created on the plan or moved to it afterwards. The code cannot change while the plan has a contract that is not canceled.
+Updates a wallet template of a catalog plan. Send only the fields to change. `tax_codes`, `scope` and `metadata` replace their current values. Contracts hold their own copy of the wallet, so the change reaches only contracts created on the plan or moved to it afterwards. The code cannot change while the plan has a contract that is not canceled.
 
 Requires the product catalog and catalog wallets to be enabled for the organization, and `plan_wallet` write permission on the API key.
 
@@ -22,7 +22,6 @@ lago v2 plan-wallets patch <plan_code> <code> [flags]
 ### Options
 
 ```
-      --applies-to string                Complete set of selectors. It replaces the current selectors, and an empty object or empty 'include' list removes them all. When 'null' or omitted, the selectors stay.
       --code string                      Code of the wallet template, unique within the plan. Cannot change while the plan has a contract that is not canceled.
       --currency string                  Currency of the wallet, as a three-letter ISO 4217 code. Must be the currency of the plan.
   -h, --help                             help for patch
@@ -31,10 +30,11 @@ lago v2 plan-wallets patch <plan_code> <code> [flags]
       --metadata string                  Metadata of the wallet template, as key and value pairs. Up to 50 keys of at most 100 characters each. An object replaces all current keys, and 'null' removes the metadata. Omit it to keep the current keys.
       --name string                      Name of the wallet. Credit purchase invoices show it when 'invoice_display_name' is empty.
       --priority string                  Spending priority of the wallet, from 1 (highest) to 50 (lowest).
+      --scope string                     Complete list of the fees that the wallet can pay. It replaces the current scope, and an empty list removes it. When 'null' or omitted, the scope stays.
       --tax-application string           When credit purchases are taxed. 'tax_on_purchase' taxes the invoice of each credit purchase. 'tax_on_consumption' bills credit purchases without tax.; one of: tax_on_consumption, tax_on_purchase
-      --tax-codes string                 Complete list of tax codes for credit purchases of a 'tax_on_purchase' wallet. It replaces the current taxes, and an empty list removes them, so purchases use the taxes of the plan, then of the customer, then of the billing entity. When 'null' or omitted, the taxes stay. An unknown code returns a 404 error.
-      --top-up-max-amount-cents string   Maximum amount of a paid top-up, in cents of the wallet currency, or 'null' for no maximum. Must be at least 'top_up_min_amount_cents' when both are set.
-      --top-up-min-amount-cents string   Minimum amount of a paid top-up, in cents of the wallet currency, or 'null' for no minimum.
+      --tax-codes string                 Complete list of tax codes for credit purchases of a 'tax_on_purchase' wallet. It replaces the current taxes, and an empty list removes them, so purchases use the taxes of the contract, then of the plan, then of the customer, then of the billing entity. When 'null' or omitted, the taxes stay. An unknown code returns a 404 error.
+      --top-up-max-amount-cents string   Maximum 'purchase_amount_cents' of a top-up, in cents of the wallet currency, or 'null' for no maximum. Must be at least 'top_up_min_amount_cents' when both are set. Credit added by credit allocations is not limited.
+      --top-up-min-amount-cents string   Minimum 'purchase_amount_cents' of a top-up, in cents of the wallet currency, or 'null' for no minimum. Free credit counts as 0, so a wallet with a minimum refuses it unless the top-up sets 'ignore_top_up_limits' to 'true'. Credit added by credit allocations is not limited.
 ```
 
 ### Options inherited from parent commands
