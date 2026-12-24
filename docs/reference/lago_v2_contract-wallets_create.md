@@ -33,7 +33,7 @@ lago v2 contract-wallets create <contract_external_id> [flags]
       --name string                      Name of the wallet. Credit purchase invoices show it when 'invoice_display_name' is empty.
       --priority string                  Spending priority of the wallet, from 1 (highest) to 50 (lowest). When 'null' or omitted, defaults to 50.
       --tax-application string           When credit purchases are taxed. 'tax_on_purchase' taxes the invoice of each credit purchase. 'tax_on_consumption' bills credit purchases without tax. When 'null' or omitted, defaults to 'tax_on_consumption'. Cannot change later.; one of: tax_on_consumption, tax_on_purchase,
-      --tax-codes string                 Codes of the taxes for credit purchases of a 'tax_on_purchase' wallet. Without them, purchases use the taxes of the contract plan, then of the customer, then of the billing entity. An unknown code returns a 404 error.
+      --tax-codes string                 Codes of the taxes for credit purchases of a 'tax_on_purchase' wallet. Without them, purchases use the taxes of the contract, then of its plan, then of the customer, then of the billing entity. An unknown code returns a 404 error.
       --top-up-max-amount-cents string   Maximum amount of a paid top-up, in cents of the wallet currency, or 'null' for no maximum. Must be at least 'top_up_min_amount_cents' when both are set.
       --top-up-min-amount-cents string   Minimum amount of a paid top-up, in cents of the wallet currency, or 'null' for no minimum.
 ```

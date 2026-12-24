@@ -22,7 +22,7 @@ lago v2 taxes patch <code> [flags]
 ### Options
 
 ```
-      --code string          Unique code of the tax among the organization's taxes that are not deleted. Billing entities, customers, plans and rate cards apply the tax by listing this code in 'tax_codes'. Required on creation and cannot be blank.
+      --code string          Unique code of the tax among the organization's taxes that are not deleted. Billing entities, customers, plans, rate cards, contracts and wallets apply the tax by listing this code in 'tax_codes'. Required on creation and cannot be blank.
       --description string   Free-text description of the tax. Send 'null' to remove it.
   -h, --help                 help for patch
       --input string         Complete JSON request body or @file.json
