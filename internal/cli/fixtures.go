@@ -5,11 +5,13 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/getlago/lago-cli/internal/apperr"
@@ -38,6 +40,7 @@ type fixtureStep struct {
 	Query   map[string]string `yaml:"query"`
 	Body    any               `yaml:"body"`
 	Capture map[string]string `yaml:"capture"`
+	Expect  map[string]any    `yaml:"expect"`
 }
 
 var fixtureVariable = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)\}`)
@@ -105,7 +108,7 @@ func runFixture(cmd *cobra.Command, app *App, data []byte, overrides map[string]
 	decoder := yaml.NewDecoder(bytes.NewReader(data))
 	decoder.KnownFields(true)
 	if err := decoder.Decode(&scenario); err != nil {
-		return apperr.New(apperr.ExitUsage, fmt.Sprintf("invalid fixture: %v", err), "Use version 1 with id, method, path, body, and capture fields.")
+		return apperr.New(apperr.ExitUsage, fmt.Sprintf("invalid fixture: %v", err), "Use version 1 with id, method, path, body, capture, and expect fields.")
 	}
 	if scenario.Version != 1 || len(scenario.Steps) == 0 {
 		return apperr.New(apperr.ExitUsage, "fixture must use version 1 and contain at least one step", "See the bundled `lago seed demo` fixture format.")
@@ -120,13 +123,21 @@ func runFixture(cmd *cobra.Command, app *App, data []byte, overrides map[string]
 	if err := confirmDestructiveSteps(app, scenario); err != nil {
 		return err
 	}
+	expectations := make(map[string][]fixtureExpectation)
 	seen := map[string]bool{}
-	results := make([]any, 0, len(scenario.Steps))
 	for index, step := range scenario.Steps {
 		if step.ID == "" || seen[step.ID] {
 			return apperr.New(apperr.ExitUsage, fmt.Sprintf("fixture step %d has a missing or duplicate id", index+1), "Give every fixture step a unique id.")
 		}
 		seen[step.ID] = true
+		checks, err := fixtureExpectations(step.Expect)
+		if err != nil {
+			return apperr.New(apperr.ExitUsage, fmt.Sprintf("fixture step %s: %v", step.ID, err), "Use JMESPath expressions and literal strings, integers, or booleans in expect.")
+		}
+		expectations[step.ID] = checks
+	}
+	results := make([]any, 0, len(scenario.Steps))
+	for _, step := range scenario.Steps {
 		method := strings.ToUpper(firstNonBlank(step.Method, http.MethodPost))
 		pathValue, err := interpolateString(step.Path, variables)
 		if err != nil {
@@ -159,6 +170,13 @@ func runFixture(cmd *cobra.Command, app *App, data []byte, overrides map[string]
 			}
 			return fixtureStepError(step.ID, err)
 		}
+		if !app.dryRun {
+			for _, check := range expectations[step.ID] {
+				if err := check.match(value); err != nil {
+					return fixtureStepError(step.ID, err)
+				}
+			}
+		}
 		results = append(results, map[string]any{"id": step.ID, "response": value})
 		for name, expression := range step.Capture {
 			if app.dryRun {
@@ -176,6 +194,52 @@ func runFixture(cmd *cobra.Command, app *App, data []byte, overrides map[string]
 		}
 	}
 	return app.Renderer().Render(map[string]any{"fixture": scenario.Name, "steps": results, "variables": variables, "dry_run": app.dryRun})
+}
+
+type fixtureExpectation struct {
+	expression *jmespath.JMESPath
+	path       string
+	expected   []byte
+}
+
+func fixtureExpectations(values map[string]any) ([]fixtureExpectation, error) {
+	checks := make([]fixtureExpectation, 0, len(values))
+	for _, path := range slices.Sorted(maps.Keys(values)) {
+		expression, err := jmespath.Compile(path)
+		if err != nil {
+			return nil, fmt.Errorf("invalid expectation expression %q: %w", path, err)
+		}
+		value := values[path]
+		switch value.(type) {
+		case string, bool, int, int64, uint64:
+		default:
+			return nil, fmt.Errorf("expectation %q must be a string, integer, or boolean", path)
+		}
+		expected, err := json.Marshal(value)
+		if err != nil {
+			return nil, err
+		}
+		checks = append(checks, fixtureExpectation{expression: expression, path: path, expected: expected})
+	}
+	return checks, nil
+}
+
+func (check fixtureExpectation) match(response any) error {
+	actual, err := check.expression.Search(response)
+	if err != nil {
+		return fmt.Errorf("expectation %q could not be evaluated: %w", check.path, err)
+	}
+	if actual == nil {
+		return fmt.Errorf("expectation %q returned no value", check.path)
+	}
+	encoded, err := json.Marshal(actual)
+	if err != nil {
+		return fmt.Errorf("expectation %q could not be encoded: %w", check.path, err)
+	}
+	if !bytes.Equal(encoded, check.expected) {
+		return fmt.Errorf("expectation %q did not match: expected %s, got %s", check.path, check.expected, encoded)
+	}
+	return nil
 }
 
 // requireTestProfile refuses to run scripted writes against anything but a test

@@ -403,6 +403,24 @@ apply deletes nothing unless you pass `--prune`. It records the objects it manag
 
 Global scripting controls: `--output table|json|yaml`, `--query`, `--dry-run`, `--timing`, `--verbose`, `--timeout`, `--no-retry`. `--timing` separates API round-trip, retry wait, and CLI overhead, and prints on failure too, including network errors, so retry behaviour is visible when it matters. The API key is redacted from dry runs, errors, and verbose logs.
 
+### Check billing results in test fixtures
+
+Add an optional `expect` map to a fixture step to check the API response before the next step runs. Use JMESPath field expressions and literal YAML strings, integers, or booleans.
+
+```yaml
+version: 1
+name: inspect-test-invoice
+steps:
+  - id: invoice
+    method: GET
+    path: /invoices/${invoice_id}
+    expect:
+      invoice.currency: USD
+      invoice.total_amount_cents: 100
+```
+
+Run `lago fixtures run invoice-check.yaml --var invoice_id=INVOICE_ID` with a test profile and a known synthetic invoice. The fixture fails if an expected field is missing, has the wrong type, or differs; the error shows the expected and actual values. `--dry-run` skips response checks.
+
 ## Stable exit codes
 
 | Code | Meaning |

@@ -668,3 +668,61 @@ func TestQA_F12_RawAPIAndFixturesAndImportSendNoIdempotencyKey(t *testing.T) {
 		t.Errorf("Idempotency-Key was sent on: %v", headers)
 	}
 }
+
+func TestFixtureExpectsInvoiceResponse(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		expect   string
+		want     string
+		requests int
+		dryRun   bool
+	}{
+		{"pass", "invoice.total_amount_cents: 9007199254740993\n      invoice.currency: USD", "", 2, false},
+		{"one-cent drift", "invoice.total_amount_cents: 9007199254740992", `expectation "invoice.total_amount_cents" did not match: expected 9007199254740992, got 9007199254740993`, 1, false},
+		{"wrong currency type", "invoice.currency: 1", `expectation "invoice.currency" did not match: expected 1, got "USD"`, 1, false},
+		{"missing field", "invoice.missing: 100", "returned no value", 1, false},
+		{"invalid path", "'invoice.[': USD", "invalid expectation expression", 0, false},
+		{"dry run", "invoice.total_amount_cents: 1", "", 0, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var mutex sync.Mutex
+			var requests int
+			server := jsonAPI(t, func(response http.ResponseWriter, request *http.Request) {
+				mutex.Lock()
+				requests++
+				mutex.Unlock()
+				_, _ = response.Write([]byte(`{"invoice":{"total_amount_cents":9007199254740993,"currency":"USD"}}`))
+			})
+			profileAt(t, server.URL)
+			path := writeFixture(t, fmt.Sprintf(`
+version: 1
+name: invoice-check
+steps:
+  - id: invoice-preview
+    method: POST
+    path: /invoices/preview
+    expect:
+      %s
+  - id: next-step
+    method: POST
+    path: /preview
+`, tc.expect))
+			args := []string{"fixtures", "run", path}
+			if tc.dryRun {
+				args = append(args, "--dry-run")
+			}
+			_, _, err := execute(t, "", args...)
+			if tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
+				t.Fatalf("expected %q, got %v", tc.want, err)
+			}
+			if tc.want == "" && err != nil {
+				t.Fatal(err)
+			}
+			mutex.Lock()
+			defer mutex.Unlock()
+			if requests != tc.requests {
+				t.Fatalf("requests = %d, want %d", requests, tc.requests)
+			}
+		})
+	}
+}
