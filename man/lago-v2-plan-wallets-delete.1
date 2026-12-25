@@ -10,7 +10,7 @@ lago-v2-plan-wallets-delete - Delete a wallet
 
 
 .SH DESCRIPTION
-Deletes a wallet template of a catalog plan, with its alerts and credit allocations. Wallets already copied to contracts stay. Returns the deleted template with its \fBdeleted_at\fR\&.
+Deletes a wallet template of a catalog plan, with its alerts and credit allocations. Wallets already copied to contracts stay. Returns the deleted template with its \fBdeleted_at\fR\&. Lago sends the \fBplan_wallet.deleted\fR webhook.
 
 .PP
 Requires the product catalog and catalog wallets to be enabled for the organization, and \fBplan_wallet\fR write permission on the API key.

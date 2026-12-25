@@ -10,7 +10,7 @@ lago-v2-contract-wallets-update - Update a wallet
 
 
 .SH DESCRIPTION
-Updates a wallet of a contract. Send only the fields to change. \fBtax_codes\fR, \fBscope\fR and \fBmetadata\fR replace their current values. The code, currency and tax application cannot change. The contract must be in \fBdraft\fR, \fBpending\fR or \fBactive\fR status, or the request returns a 403 \fBcontract_not_live\fR error.
+Updates a wallet of a contract. Send only the fields to change. \fBtax_codes\fR, \fBscope\fR and \fBmetadata\fR replace their current values. The code, currency and tax application cannot change. The contract must be in \fBdraft\fR, \fBpending\fR or \fBactive\fR status, or the request returns a 403 \fBcontract_not_live\fR error. Lago sends the \fBcontract_wallet.updated\fR webhook when a setting changes.
 
 .PP
 Requires the product catalog and catalog wallets to be enabled for the organization, and \fBcontract_wallet\fR write permission on the API key.

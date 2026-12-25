@@ -4,7 +4,7 @@ Delete a wallet
 
 ### Synopsis
 
-Deletes a wallet template of a catalog plan, with its alerts and credit allocations. Wallets already copied to contracts stay. Returns the deleted template with its `deleted_at`.
+Deletes a wallet template of a catalog plan, with its alerts and credit allocations. Wallets already copied to contracts stay. Returns the deleted template with its `deleted_at`. Lago sends the `plan_wallet.deleted` webhook.
 
 Requires the product catalog and catalog wallets to be enabled for the organization, and `plan_wallet` write permission on the API key.
 
