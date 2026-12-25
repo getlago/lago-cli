@@ -4,7 +4,7 @@ Update a wallet
 
 ### Synopsis
 
-Updates a wallet of a contract. Send only the fields to change. `tax_codes`, `scope` and `metadata` replace their current values. The code, currency and tax application cannot change. The contract must be in `draft`, `pending` or `active` status, or the request returns a 403 `contract_not_live` error.
+Updates a wallet of a contract. Send only the fields to change. `tax_codes`, `scope` and `metadata` replace their current values. The code, currency and tax application cannot change. The contract must be in `draft`, `pending` or `active` status, or the request returns a 403 `contract_not_live` error. Lago sends the `contract_wallet.updated` webhook when a setting changes.
 
 Requires the product catalog and catalog wallets to be enabled for the organization, and `contract_wallet` write permission on the API key.
 

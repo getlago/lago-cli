@@ -10,7 +10,7 @@ lago-v2-plan-wallets-update - Update a wallet
 
 
 .SH DESCRIPTION
-Updates a wallet template of a catalog plan. Send only the fields to change. \fBtax_codes\fR, \fBscope\fR and \fBmetadata\fR replace their current values. Contracts hold their own copy of the wallet, so the change reaches only contracts created on the plan or moved to it afterwards. The code cannot change while the plan has a contract that is not canceled.
+Updates a wallet template of a catalog plan. Send only the fields to change. \fBtax_codes\fR, \fBscope\fR and \fBmetadata\fR replace their current values. Contracts hold their own copy of the wallet, so the change reaches only contracts created on the plan or moved to it afterwards. The code cannot change while the plan has a contract that is not canceled. Lago sends the \fBplan_wallet.updated\fR webhook when a setting changes.
 
 .PP
 Requires the product catalog and catalog wallets to be enabled for the organization, and \fBplan_wallet\fR write permission on the API key.
