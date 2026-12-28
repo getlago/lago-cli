@@ -28,8 +28,8 @@ import (
 
 // `lago v2 apply DIR` reconciles the product catalog of one organization with a folder
 // of YAML files: billable metrics, product categories, products, rate cards with their
-// rates, and plans with their applied rate cards. Every object is identified by its
-// code. See DECISIONS.md, "lago v2 apply".
+// rates, and plans with their applied rate cards and wallets. Every object is identified
+// by its code. See DECISIONS.md, "lago v2 apply".
 
 // applyKind describes one top-level catalog collection. The field lists mirror the
 // strong parameters of the lago-api v2 controllers, not the OpenAPI document: the
@@ -45,20 +45,34 @@ type applyKind struct {
 	updateFields []string
 	// deletable is false when the API has no DELETE route for the kind.
 	deletable bool
-	// child names the nested collection reconciled with each object, if any.
-	child *applyChildKind
+	// children are the nested collections reconciled with each object. They are written
+	// in this order and deleted in reverse.
+	children []*applyChildKind
 }
 
 // applyChildKind is a collection that lives under one parent object: the rates of a
-// rate card, the applied rate cards of a plan.
+// rate card, the applied rate cards and wallets of a plan, the credit allocations of a
+// wallet.
 type applyChildKind struct {
-	key          string // YAML key inside the parent, and list response key
+	key          string // YAML key inside the parent
+	listKey      string // list response key, when it is not key
 	label        string
 	wrapper      string
 	segment      string // path segment under the parent
 	identity     string // field that identifies the child within its parent
 	createFields []string
 	updateFields []string
+	// nullIgnored are the fields a declared null leaves undeclared, as applyNullIgnored.
+	nullIgnored []string
+	// expands maps the fields the list leaves out to the expands[] name that returns them.
+	expands map[string]string
+	// onlyWhenDeclared skips reading the collection of a parent that does not declare it.
+	onlyWhenDeclared bool
+	// deleteFirst runs the --prune deletes before the writes, for a collection where the
+	// API refuses the replacement while the replaced child exists.
+	deleteFirst bool
+	// children are the collections under each child.
+	children []*applyChildKind
 	// sentWithParent is true when the children are part of the parent's create body,
 	// as rates are part of POST /rate_cards.
 	sentWithParent bool
@@ -76,6 +90,8 @@ var (
 		createFields:   []string{"code", "effective_from", "rate_model", "rate_properties", "min_amount_cents", "billing_interval_count", "billing_interval_unit", "applied_pricing_unit_conversion_rate"},
 		updateFields:   []string{"effective_from", "rate_model", "rate_properties", "min_amount_cents", "billing_interval_count", "billing_interval_unit", "applied_pricing_unit_conversion_rate"},
 		sentWithParent: true,
+		// lago-api refuses a second rate on the same effective_from (value_already_exist).
+		deleteFirst: true,
 		deletable: func(existing map[string]any) bool {
 			status, _ := existing["status"].(string)
 			return status == "pending"
@@ -90,6 +106,31 @@ var (
 		updateFields: []string{"units"},
 		deletable:    func(map[string]any) bool { return true },
 		paginated:    true,
+	}
+	applyCreditAllocations = &applyChildKind{
+		key: "credit_allocations", label: "credit allocation", wrapper: "credit_allocation", segment: "credit_allocations", identity: "code",
+		createFields:   []string{"code", "trigger", "product_code", "product_filter_code", "credit_amount", "threshold_credits", "purchase_amount_cents", "invoice_requires_successful_payment", "billing_cycles", "priority"},
+		updateFields:   []string{"credit_amount", "threshold_credits", "purchase_amount_cents", "invoice_requires_successful_payment", "billing_cycles", "priority"},
+		sentWithParent: true,
+		// A wallet holds one ongoing_balance allocation at most.
+		deleteFirst: true,
+		deletable:   func(map[string]any) bool { return true },
+		// lago-api returns the list whole and refuses pagination parameters.
+		paginated: false,
+	}
+	applyWallets = &applyChildKind{
+		key: "wallets", listKey: "plan_wallets", label: "wallet", wrapper: "plan_wallet", segment: "wallets", identity: "code",
+		createFields: []string{"code", "name", "invoice_display_name", "currency", "tax_application", "priority", "top_up_min_amount_cents", "top_up_max_amount_cents", "tax_codes", "scope", "metadata"},
+		updateFields: []string{"name", "invoice_display_name", "currency", "tax_application", "priority", "top_up_min_amount_cents", "top_up_max_amount_cents", "tax_codes", "scope", "metadata"},
+		// On create a null takes the default; on update lago-api skips or refuses it.
+		nullIgnored: []string{"tax_codes", "scope", "tax_application", "priority"},
+		expands:     map[string]string{"tax_codes": "taxes", "metadata": "metadata"},
+		// The endpoints answer 403 without the catalog_wallets feature flag: a folder
+		// without wallets must not need it.
+		onlyWhenDeclared: true,
+		deletable:        func(map[string]any) bool { return true },
+		paginated:        true,
+		children:         []*applyChildKind{applyCreditAllocations},
 	}
 
 	// applyKinds is in dependency order: an object only references objects of an
@@ -118,14 +159,14 @@ var (
 			createFields: []string{"code", "product_code", "product_filter_code", "name", "description", "currency", "billing_timing", "proration", "display_on_invoice", "regroup_paid_fees", "applied_pricing_unit_code", "tax_codes"},
 			updateFields: []string{"name", "description", "currency", "billing_timing", "proration", "display_on_invoice", "regroup_paid_fees", "applied_pricing_unit_code", "tax_codes"},
 			deletable:    true,
-			child:        applyRates,
+			children:     []*applyChildKind{applyRates},
 		},
 		{
 			key: "plans", label: "plan", wrapper: "plan", path: "/plans",
 			createFields: []string{"code", "name", "description", "invoice_display_name", "currency", "tax_codes"},
 			updateFields: []string{"name", "description", "invoice_display_name", "currency", "tax_codes"},
 			deletable:    false,
-			child:        applyAppliedRateCards,
+			children:     []*applyChildKind{applyAppliedRateCards, applyWallets},
 		},
 	}
 )
@@ -165,24 +206,26 @@ type applyState struct {
 type applyObject struct {
 	code     string
 	fields   map[string]any
-	children []applyChild
-	// childrenDeclared is true when the files list the children key, even empty. Only
-	// then do the children match the files: an object declared without the key keeps
-	// the applied rate cards or pending rates it has.
-	childrenDeclared bool
-	source           string
+	children applyChildren
+	source   string
 }
+
+// applyChildren holds the declared children by YAML key. A key is present when the files
+// list it, even empty. Only then do the children match the files: an object declared
+// without the key keeps the applied rate cards, wallets or pending rates it has.
+type applyChildren map[string][]applyChild
 
 type applyChild struct {
 	identity string
 	fields   map[string]any
+	children applyChildren
 }
 
 type applyDesired map[string][]*applyObject
 
 type applyRemote struct {
 	objects  map[string]map[string]map[string]any            // kind -> code -> object
-	children map[string]map[string]map[string]map[string]any // kind -> parent code -> identity -> child
+	children map[string]map[string]map[string]map[string]any // child key -> parent -> identity -> child; see applyChildParent
 	// expanded holds the fields the lists leave out, read with expands[] on the
 	// declared objects that declare them: tax_codes and billable metric filters.
 	expanded map[string]map[string]map[string]any // kind -> code -> field -> value
@@ -232,20 +275,20 @@ func newV2ApplyCommand(app *App) *cobra.Command {
 		Use:   "apply DIR",
 		Short: "Reconcile the product catalog with a folder of YAML files",
 		Long: "Read every .yml and .yaml file under DIR and make the organization's product catalog match it: " +
-			"billable metrics, product categories, products, rate cards with their rates, and plans with their applied rate cards. " +
+			"billable metrics, product categories, products, rate cards with their rates, and plans with their applied rate cards and wallets. " +
 			"Objects are matched by code. apply prints the plan first, then creates and updates in dependency order.\n\n" +
 			"Pass --dry-run to print the plan without changing anything.\n\n" +
 			"Nothing is deleted unless you pass --prune. apply records the objects it manages in a state file, " +
 			"DIR/.lago-state/ORG_ID.json by default, where ORG_ID is the organization's lago_id (a single file FILE gets its own, ORG_ID.FILE.json, beside it); " +
 			"commit it with the YAML. A run holds a .lock file next to the state while it writes. --prune deletes the managed objects " +
 			"the files no longer declare, and never touches an object the folder did not create or adopt. " +
-			"When a declared plan lists applied_rate_cards, or a declared rate card lists rates (even empty), they belong to that object, " +
+			"When a declared plan lists applied_rate_cards or wallets, a declared wallet lists credit_allocations, or a declared rate card lists rates (even empty), they belong to that object, " +
 			"so --prune also removes the ones the files dropped; without the key, they are left alone. Active and terminated rates are history and are kept. " +
 			"--prune refuses, before any write, a delete that Lago would cascade to objects the run keeps: the products of a category, " +
 			"the rate cards and filters of a product, the v1 charges on a billable metric, or a rate card a plan still applies. " +
 			"Deleting asks for confirmation; pass --confirm prune in scripts.\n\n" +
 			"A change Lago refuses in the object's current state is refused in the plan too: the fields locked on a rate card that has rates, " +
-			"on an active or terminated rate, on the currency of a plan with applied rate cards, and on a billable metric a v1 plan charges.",
+			"on an active or terminated rate, on the currency of a plan with applied rate cards or wallets, and on a billable metric a v1 plan charges.",
 		Example: "  lago v2 apply billing/ --dry-run\n  lago v2 apply billing/\n  lago v2 apply billing/ --prune --confirm prune",
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -525,18 +568,18 @@ func parseApplyObject(kind *applyKind, raw any) (*applyObject, error) {
 	if code == "" {
 		return nil, errors.New("code is required and must be a string")
 	}
-	object := &applyObject{code: code, fields: map[string]any{}}
+	object := &applyObject{code: code, fields: map[string]any{}, children: applyChildren{}}
 	for key, value := range fields {
-		if kind.child != nil && key == kind.child.key {
-			children, err := parseApplyChildren(kind.child, value)
+		if child := findApplyChildKind(kind.children, key); child != nil {
+			children, err := parseApplyChildren(child, value)
 			if err != nil {
 				return nil, fmt.Errorf("%s %q: %w", kind.label, code, err)
 			}
-			object.children, object.childrenDeclared = children, true
+			object.children[key] = children
 			continue
 		}
 		if !contains(kind.createFields, key) {
-			return nil, fmt.Errorf("%s %q: unknown field %q (allowed: %s)", kind.label, code, key, strings.Join(allowedApplyFields(kind), ", "))
+			return nil, fmt.Errorf("%s %q: unknown field %q (allowed: %s)", kind.label, code, key, strings.Join(allowedApplyFields(kind.createFields, kind.children), ", "))
 		}
 		if value == nil && applyNullIgnored[key] {
 			continue
@@ -551,12 +594,21 @@ func parseApplyObject(kind *applyKind, raw any) (*applyObject, error) {
 // the [] Lago returns would plan the same update on every run.
 var applyNullIgnored = map[string]bool{"tax_codes": true, "filters": true}
 
-func allowedApplyFields(kind *applyKind) []string {
-	fields := append([]string{}, kind.createFields...)
-	if kind.child != nil {
-		fields = append(fields, kind.child.key)
+func allowedApplyFields(createFields []string, children []*applyChildKind) []string {
+	fields := append([]string{}, createFields...)
+	for _, child := range children {
+		fields = append(fields, child.key)
 	}
 	return fields
+}
+
+func findApplyChildKind(children []*applyChildKind, key string) *applyChildKind {
+	for _, child := range children {
+		if child.key == key {
+			return child
+		}
+	}
+	return nil
 }
 
 func parseApplyChildren(child *applyChildKind, raw any) ([]applyChild, error) {
@@ -579,17 +631,30 @@ func parseApplyChildren(child *applyChildKind, raw any) ([]applyChild, error) {
 			return nil, fmt.Errorf("%s %q is declared twice", child.label, identity)
 		}
 		seen[identity] = true
-		for key := range fields {
-			if !contains(child.createFields, key) {
-				return nil, fmt.Errorf("%s %q: unknown field %q (allowed: %s)", child.label, identity, key, strings.Join(child.createFields, ", "))
+		declared := applyChild{identity: identity, fields: map[string]any{}, children: applyChildren{}}
+		for key, value := range fields {
+			if nested := findApplyChildKind(child.children, key); nested != nil {
+				items, err := parseApplyChildren(nested, value)
+				if err != nil {
+					return nil, fmt.Errorf("%s %q: %w", child.label, identity, err)
+				}
+				declared.children[key] = items
+				continue
 			}
+			if !contains(child.createFields, key) {
+				return nil, fmt.Errorf("%s %q: unknown field %q (allowed: %s)", child.label, identity, key, strings.Join(allowedApplyFields(child.createFields, child.children), ", "))
+			}
+			if value == nil && contains(child.nullIgnored, key) {
+				continue
+			}
+			declared.fields[key] = value
 		}
 		if value, declared := fields["effective_from"]; declared {
 			if _, ok := applyTime(value); !ok {
 				return nil, fmt.Errorf("%s %q: effective_from %s is not a timestamp (use 2026-12-01, 2026-12-01T00:00:00Z or 2026-12-01T00:00:00, read as UTC)", child.label, identity, applyValueText(value))
 			}
 		}
-		children = append(children, applyChild{identity: identity, fields: fields})
+		children = append(children, declared)
 	}
 	return children, nil
 }
@@ -746,21 +811,17 @@ func fetchApplyRemote(ctx context.Context, client *transport.Client, desired app
 				remote.expanded[kind.key][object.code] = expanded
 			}
 		}
-		if kind.child == nil {
-			continue
-		}
-		remote.children[kind.key] = map[string]map[string]map[string]any{}
 		for _, object := range desired[kind.key] {
-			if _, exists := objects[object.code]; !exists {
-				continue
+			_, exists := objects[object.code]
+			path := kind.path + "/" + url.PathEscape(object.code)
+			if err := fetchApplyChildren(ctx, client, remote, kind.children, object.children, path, "", object.code, exists); err != nil {
+				return nil, fmt.Errorf("%s %q: %w", kind.label, object.code, err)
 			}
-			path := kind.path + "/" + url.PathEscape(object.code) + "/" + kind.child.segment
-			children, err := applyList(ctx, client, path, nil, kind.child.paginated, kind.child.key, kind.child.identity)
-			if err != nil {
-				return nil, fmt.Errorf("list %s of %s %q: %w", kind.child.key, kind.label, object.code, err)
-			}
-			remote.children[kind.key][object.code] = children
 		}
+	}
+
+	if err := fetchApplyPricingRates(ctx, client, desired, remote); err != nil {
+		return nil, err
 	}
 
 	pruned := applyPruneSet{}
@@ -795,6 +856,115 @@ func fetchApplyRemote(ctx context.Context, client *transport.Client, desired app
 	return remote, nil
 }
 
+// applyChildParent is the parent a nested child is keyed by in applyRemote.children and
+// shown under in the plan: the code of the object, then of the child that holds it. Two
+// parents cannot share a key: lago-api refuses a / in a catalog code (CatalogCodeFormat).
+func applyChildParent(parent, identity string) string {
+	if parent == "" {
+		return identity
+	}
+	return parent + "/" + identity
+}
+
+// fetchApplyChildren reads the child collections of one declared object, and the
+// collections under each of its declared children.
+func fetchApplyChildren(ctx context.Context, client *transport.Client, remote *applyRemote, kinds []*applyChildKind, declared applyChildren, path, grandparent, identity string, exists bool) error {
+	parent := applyChildParent(grandparent, identity)
+	for _, child := range kinds {
+		items, isDeclared := declared[child.key]
+		if child.onlyWhenDeclared && !isDeclared {
+			continue
+		}
+		if !exists && child != applyWallets {
+			continue
+		}
+		base := path + "/" + child.segment
+		listKey := child.listKey
+		if listKey == "" {
+			listKey = child.key
+		}
+		children, err := applyList(ctx, client, base, nil, child.paginated, listKey, child.identity)
+		if err != nil {
+			var appErr *apperr.Error
+			if child == applyWallets && errors.As(err, &appErr) {
+				// The wallets of a plan this run creates are read too: lago-api checks the
+				// feature flag first, so a 404 means wallets can be written, and a 403
+				// stops the run before the plan is created.
+				if !exists && appErr.ExitCode == apperr.ExitNotFound {
+					continue
+				}
+				if appErr.ExitCode == apperr.ExitAuth {
+					copied := *appErr
+					copied.Message = "list wallets: " + appErr.Message
+					copied.Suggestion = "Plan wallets need the catalog_wallets feature flag on the organization, and an API key that can read plans."
+					return &copied
+				}
+			}
+			return fmt.Errorf("list %s: %w", child.key, err)
+		}
+		if remote.children[child.key] == nil {
+			remote.children[child.key] = map[string]map[string]map[string]any{}
+		}
+		remote.children[child.key][parent] = children
+		for _, item := range items {
+			current, itemExists := children[item.identity]
+			if !itemExists {
+				continue
+			}
+			itemPath := base + "/" + url.PathEscape(item.identity)
+			var expands []string
+			for _, field := range sortedKeysOf(child.expands) {
+				if _, isSet := item.fields[field]; isSet {
+					expands = append(expands, child.expands[field])
+				}
+			}
+			expanded, err := readApplyExpands(ctx, client, itemPath, child.wrapper, expands)
+			if err != nil {
+				return fmt.Errorf("read %s %q: %w", child.label, item.identity, err)
+			}
+			for field, value := range expanded {
+				current[field] = value
+			}
+			if err := fetchApplyChildren(ctx, client, remote, child.children, item.children, itemPath, parent, item.identity, true); err != nil {
+				return fmt.Errorf("%s %q: %w", child.label, item.identity, err)
+			}
+		}
+	}
+	return nil
+}
+
+// fetchApplyPricingRates reads the rates of the rate cards that a plan with declared
+// wallets applies and the files do not declare: a credit allocation needs a rate card with
+// a rate, and only the rates of declared rate cards are read otherwise.
+func fetchApplyPricingRates(ctx context.Context, client *transport.Client, desired applyDesired, remote *applyRemote) error {
+	declared := map[string]bool{}
+	for _, object := range desired["rate_cards"] {
+		declared[object.code] = true
+	}
+	cards := map[string]bool{}
+	for _, plan := range desired["plans"] {
+		if len(plan.children[applyWallets.key]) == 0 {
+			continue
+		}
+		for card := range applyChildrenAfterRun(remote, applyAppliedRateCards, plan.code, plan.children, false) {
+			if _, exists := remote.objects["rate_cards"][card]; exists && !declared[card] {
+				cards[card] = true
+			}
+		}
+	}
+	for _, card := range sortedStrings(cards) {
+		rates, err := applyList(ctx, client, "/rate_cards/"+url.PathEscape(card)+"/"+applyRates.segment, nil, applyRates.paginated, applyRates.key, applyRates.identity)
+		if err != nil {
+			return fmt.Errorf("list the rates of rate card %q: %w", card, err)
+		}
+		if remote.children[applyRates.key] == nil {
+			remote.children[applyRates.key] = map[string]map[string]map[string]any{}
+		}
+		remote.children[applyRates.key][card] = rates
+	}
+	return nil
+}
+
 // fetchApplyExpanded reads the fields of a declared object that the lists leave out:
 // the taxes of rate cards and plans, the filters of billable metrics. The lists cannot
 // expand them, so this is one GET per object, and only when the files declare the field.
@@ -806,21 +976,36 @@ func fetchApplyExpanded(ctx context.Context, client *transport.Client, kind *app
 	if _, declared := object.fields["filters"]; declared && kind.key == "billable_metrics" {
 		expands = append(expands, "filters")
 	}
+	expanded, err := readApplyExpands(ctx, client, kind.path+"/"+url.PathEscape(object.code), kind.wrapper, expands)
+	if err != nil {
+		return nil, fmt.Errorf("read %s %q: %w", kind.label, object.code, err)
+	}
+	return expanded, nil
+}
+
+// readApplyExpands reads one object with expands[] and returns the expanded values under
+// the names the files declare them.
+func readApplyExpands(ctx context.Context, client *transport.Client, path, wrapper string, expands []string) (map[string]any, error) {
 	if len(expands) == 0 {
 		return nil, nil
 	}
-	path := kind.path + "/" + url.PathEscape(object.code)
 	response, err := client.Do(ctx, transport.Request{Method: http.MethodGet, Path: path, Query: url.Values{"expands[]": expands}, Idempotent: true, APIVersion: "v2"})
 	if err != nil {
-		return nil, fmt.Errorf("read %s %q: %w", kind.label, object.code, err)
+		return nil, err
 	}
 	value, err := transport.DecodeJSON(response.Body)
 	if err != nil {
 		return nil, apperr.Wrap(apperr.ExitGeneral, "decode Lago API response", err)
 	}
-	current := unwrapNamedObject(value, kind.wrapper)
+	current := unwrapNamedObject(value, wrapper)
 	expanded := map[string]any{}
 	for _, name := range expands {
+		if name == "metadata" {
+			if metadata, returned := current[name]; returned {
+				expanded[name] = metadata // null without metadata
+			}
+			continue
+		}
 		list, ok := current[name].([]any)
 		if !ok {
 			continue // not returned: left uncompared, as before
@@ -950,6 +1135,9 @@ func planApply(desired applyDesired, remote *applyRemote, state *applyState, pru
 			return nil, err
 		}
 	}
+	if err := checkApplyWallets(desired, remote, pruned, prune); err != nil {
+		return nil, err
+	}
 	var upserts, childUpserts, childDeletes, deletes []*applyChange
 	for _, kind := range applyKinds {
 		var kindChildDeletes []*applyChange
@@ -961,21 +1149,13 @@ func planApply(desired applyDesired, remote *applyRemote, state *applyState, pru
 			current, exists := existing[object.code]
 			path := kind.path + "/" + url.PathEscape(object.code)
 			if !exists {
-				body := copyFields(object.fields)
-				change := &applyChange{Action: applyCreate, Kind: kind.label, Code: object.code, kind: kind, method: http.MethodPost, path: kind.path, body: body}
-				if kind.child != nil && kind.child.sentWithParent {
+				if findApplyChildKind(kind.children, applyRates.key) != nil {
 					if err := checkApplyRateDates(object, nil, applyArrears(object, nil), prune); err != nil {
 						return nil, err
 					}
-					rates := make([]any, 0, len(object.children))
-					for _, child := range object.children {
-						rates = append(rates, child.fields)
-					}
-					body[kind.child.key] = rates
-					if len(rates) > 0 {
-						change.Note = fmt.Sprintf("with %d %s(s)", len(rates), kind.child.label)
-					}
 				}
+				body, note := applyCreateBody(object.fields, kind.children, object.children)
+				change := &applyChange{Action: applyCreate, Kind: kind.label, Code: object.code, Note: note, kind: kind, method: http.MethodPost, path: kind.path, body: body}
 				upserts = append(upserts, change)
 			} else {
 				observed := copyFields(current)
@@ -997,15 +1177,28 @@ func planApply(desired applyDesired, remote *applyRemote, state *applyState, pru
 				}
 				upserts = append(upserts, change)
 			}
-			if kind.child == nil || (!exists && kind.child.sentWithParent) {
-				continue
+			var objectDeletes []*applyChange
+			for _, child := range kind.children {
+				if !exists && child.sentWithParent {
+					continue
+				}
+				items, isDeclared := object.children[child.key]
+				arrears := child == applyRates && applyArrears(object, current)
+				if child == applyRates {
+					if err := checkApplyRateDates(object, remote.children[child.key][object.code], arrears, prune); err != nil {
+						return nil, err
+					}
+				}
+				created, removed, err := planApplyChildren(remote, child, object.code, path+"/"+child.segment, items, isDeclared, arrears, prune)
+				if err != nil {
+					return nil, err
+				}
+				childUpserts = append(childUpserts, created...)
+				// Reverse order: an applied rate card can only go once no credit
+				// allocation names its product.
+				objectDeletes = append(removed, objectDeletes...)
 			}
-			created, removed, err := planApplyChildren(kind, object, current, remote.children[kind.key][object.code], exists, prune)
-			if err != nil {
-				return nil, err
-			}
-			childUpserts = append(childUpserts, created...)
-			kindChildDeletes = append(kindChildDeletes, removed...)
+			kindChildDeletes = append(kindChildDeletes, objectDeletes...)
 		}
 		// Children go in reverse kind order too: applied rate cards before rates.
 		childDeletes = append(kindChildDeletes, childDeletes...)
@@ -1057,19 +1250,21 @@ func applyLockedFields(kind *applyKind, code string, remote *applyRemote) map[st
 			}
 		}
 	case "rate_cards":
-		if len(remote.children["rate_cards"][code]) > 0 {
+		if len(remote.children["rates"][code]) > 0 {
 			for _, field := range applyRateCardLockedWithRates {
 				locked[field] = "the rate card has rates"
 			}
 		}
-		for _, plan := range sortedKeysOf(remote.children["plans"]) {
-			if _, applied := remote.children["plans"][plan][code]; applied && locked["currency"] == "" {
+		for _, plan := range sortedKeysOf(remote.children["applied_rate_cards"]) {
+			if _, applied := remote.children["applied_rate_cards"][plan][code]; applied && locked["currency"] == "" {
 				locked["currency"] = fmt.Sprintf("plan %q applies the rate card", plan)
 			}
 		}
 	case "plans":
-		if len(remote.children["plans"][code]) > 0 {
+		if len(remote.children["applied_rate_cards"][code]) > 0 {
 			locked["currency"] = "the plan has applied rate cards"
+		} else if len(remote.children["wallets"][code]) > 0 {
+			locked["currency"] = "the plan has wallets"
 		}
 	}
 	return locked
@@ -1092,68 +1287,206 @@ func applyRateLockedFields(current map[string]any) map[string]string {
 	return locked
 }
 
-func planApplyChildren(kind *applyKind, object *applyObject, parent map[string]any, existing map[string]map[string]any, parentExists, prune bool) ([]*applyChange, []*applyChange, error) {
-	child := kind.child
-	base := kind.path + "/" + url.PathEscape(object.code) + "/" + child.segment
-	isRates := child == applyRates
-	arrears := isRates && applyArrears(object, parent)
-	if isRates {
-		if err := checkApplyRateDates(object, existing, arrears, prune); err != nil {
-			return nil, nil, err
+// applyCreateBody is the body that creates an object with the children sent along, and
+// the note that counts them in the plan.
+func applyCreateBody(fields map[string]any, kinds []*applyChildKind, children applyChildren) (map[string]any, string) {
+	body := copyFields(fields)
+	note := ""
+	for _, child := range kinds {
+		if !child.sentWithParent {
+			continue
+		}
+		items := make([]any, 0, len(children[child.key]))
+		for _, item := range children[child.key] {
+			items = append(items, item.fields)
+		}
+		body[child.key] = items
+		if len(items) > 0 {
+			note = fmt.Sprintf("with %d %s(s)", len(items), child.label)
 		}
 	}
-	var updates, creates, deletes []*applyChange
+	return body, note
+}
+
+// planApplyChildren reconciles one collection under parent, then the collections under
+// each child that already exists. It returns the writes and, apart, the deletes that run
+// after every write.
+func planApplyChildren(remote *applyRemote, child *applyChildKind, parent, base string, items []applyChild, isDeclared, arrears, prune bool) ([]*applyChange, []*applyChange, error) {
+	existing := remote.children[child.key][parent]
+	var updates, creates, deletes, nestedDeletes []*applyChange
 	declared := map[string]bool{}
-	for _, item := range object.children {
+	for _, item := range items {
 		declared[item.identity] = true
-	}
-	for _, item := range object.children {
 		compared := item.fields
 		if arrears {
 			compared = applyStartOfDay(item.fields)
 		}
 		current, exists := existing[item.identity]
 		if !exists {
-			creates = append(creates, &applyChange{Action: applyCreate, Kind: child.label, Code: item.identity, Parent: object.code, child: child, method: http.MethodPost, path: base, body: copyFields(item.fields)})
+			body, note := applyCreateBody(item.fields, child.children, item.children)
+			creates = append(creates, &applyChange{Action: applyCreate, Kind: child.label, Code: item.identity, Parent: parent, Note: note, child: child, method: http.MethodPost, path: base, body: body})
 			continue
 		}
 		var locked map[string]string
-		if isRates {
+		if child == applyRates {
 			locked = applyRateLockedFields(current)
 		}
 		fields, err := diffApplyFields(child.label, item.identity, current, compared, child.updateFields, locked)
 		if err != nil {
 			return nil, nil, err
 		}
-		change := &applyChange{Kind: child.label, Code: item.identity, Parent: object.code, child: child, Fields: fields}
+		path := base + "/" + url.PathEscape(item.identity)
+		change := &applyChange{Kind: child.label, Code: item.identity, Parent: parent, child: child, Fields: fields}
 		if len(fields) == 0 {
 			change.Action = applyUnchanged
 		} else {
-			change.Action, change.method, change.path, change.body = applyUpdate, http.MethodPut, base+"/"+url.PathEscape(item.identity), pickFields(item.fields, fields)
+			change.Action, change.method, change.path, change.body = applyUpdate, http.MethodPut, path, pickFields(item.fields, fields)
 		}
 		updates = append(updates, change)
+		for _, nested := range child.children {
+			nestedItems, nestedDeclared := item.children[nested.key]
+			written, removed, err := planApplyChildren(remote, nested, applyChildParent(parent, item.identity), path+"/"+nested.segment, nestedItems, nestedDeclared, false, prune)
+			if err != nil {
+				return nil, nil, err
+			}
+			updates = append(updates, written...)
+			nestedDeletes = append(nestedDeletes, removed...)
+		}
 	}
 	// Updates before creates: a pending rate moved off a date frees it for a new one.
 	upserts := append(updates, creates...)
-	if !parentExists || !object.childrenDeclared {
-		return upserts, nil, nil
+	if !isDeclared {
+		return upserts, nestedDeletes, nil
 	}
 	for _, identity := range sortedKeysOf(existing) {
 		if declared[identity] || !child.deletable(existing[identity]) {
 			continue
 		}
-		change := &applyChange{Action: applyDelete, Kind: child.label, Code: identity, Parent: object.code, child: child, method: http.MethodDelete, path: base + "/" + url.PathEscape(identity)}
+		change := &applyChange{Action: applyDelete, Kind: child.label, Code: identity, Parent: parent, child: child, method: http.MethodDelete, path: base + "/" + url.PathEscape(identity)}
 		if !prune {
 			change.skipped, change.Note = true, "skipped: pass --prune to delete"
 		}
 		deletes = append(deletes, change)
 	}
-	if isRates && prune {
-		// A replaced pending rate goes before the writes: lago-api refuses a second rate
-		// on the same effective_from (value_already_exist).
-		return append(deletes, upserts...), nil, nil
+	if child.deleteFirst && prune {
+		return append(deletes, upserts...), nestedDeletes, nil
 	}
-	return upserts, deletes, nil
+	return upserts, append(nestedDeletes, deletes...), nil
+}
+
+// applyChildrenAfterRun returns a collection as it will be once the run is over: the
+// declared children over what Lago has, without those --prune deletes.
+func applyChildrenAfterRun(remote *applyRemote, child *applyChildKind, parent string, declared applyChildren, prune bool) map[string]map[string]any {
+	items, isDeclared := declared[child.key]
+	after := map[string]map[string]any{}
+	for identity, current := range remote.children[child.key][parent] {
+		if !isDeclared || !prune || !child.deletable(current) {
+			after[identity] = current
+		}
+	}
+	for _, item := range items {
+		merged := copyFields(remote.children[child.key][parent][item.identity])
+		for field, value := range item.fields {
+			merged[field] = value
+		}
+		after[item.identity] = merged
+	}
+	return after
+}
+
+// checkApplyWallets checks the wallets of the declared plans against the rules lago-api
+// enforces on write, so a run cannot fail on them after earlier writes:
+//   - a wallet has the currency of its plan (currency_does_not_match);
+//   - a scope or a credit allocation names a product that exists (product_not_found);
+//   - the product, or product filter, of a credit allocation is priced by a rate card the
+//     plan applies (product_not_priced), which also covers removing that rate card
+//     (attached_to_credit_allocations);
+//   - a wallet holds one ongoing_balance credit allocation at most.
+//
+// Product filter codes are not read, so an unknown one in a scope still fails on write.
+func checkApplyWallets(desired applyDesired, remote *applyRemote, pruned applyPruneSet, prune bool) error {
+	declared := map[string]map[string]*applyObject{}
+	for _, key := range []string{"products", "rate_cards"} {
+		declared[key] = map[string]*applyObject{}
+		for _, object := range desired[key] {
+			declared[key][object.code] = object
+		}
+	}
+	productExists := func(code string) bool {
+		return declared["products"][code] != nil || (remote.objects["products"][code] != nil && !pruned["products"][code])
+	}
+	// field is a rate card field as declared, or as in Lago.
+	field := func(card, name string) string {
+		if object := declared["rate_cards"][card]; object != nil {
+			if value, isSet := object.fields[name]; isSet {
+				text, _ := value.(string)
+				return text
+			}
+		}
+		text, _ := remote.objects["rate_cards"][card][name].(string)
+		return text
+	}
+	for _, plan := range desired["plans"] {
+		wallets, isDeclared := plan.children[applyWallets.key]
+		if !isDeclared {
+			continue
+		}
+		currency, isSet := plan.fields["currency"].(string)
+		if !isSet {
+			currency, _ = remote.objects["plans"][plan.code]["currency"].(string)
+		}
+		priced := map[[2]string]bool{}
+		for card := range applyChildrenAfterRun(remote, applyAppliedRateCards, plan.code, plan.children, prune) {
+			var rates applyChildren
+			if object := declared["rate_cards"][card]; object != nil {
+				rates = object.children
+			}
+			if len(applyChildrenAfterRun(remote, applyRates, card, rates, prune)) == 0 {
+				continue // a rate card without a rate prices nothing
+			}
+			priced[[2]string{field(card, "product_code"), field(card, "product_filter_code")}] = true
+		}
+		for _, wallet := range wallets {
+			where := fmt.Sprintf("wallet %q of plan %q (%s)", wallet.identity, plan.code, plan.source)
+			if declaredCurrency, isSet := wallet.fields["currency"].(string); isSet && currency != "" && declaredCurrency != currency {
+				return apperr.New(apperr.ExitUsage, fmt.Sprintf("%s: currency %s is not the currency of the plan, %s", where, declaredCurrency, currency), "A wallet has the currency of its plan.")
+			}
+			scope, _ := wallet.fields["scope"].([]any)
+			for _, raw := range scope {
+				entry, _ := raw.(map[string]any)
+				if product, _ := entry["product_code"].(string); product != "" && !productExists(product) {
+					return apperr.New(apperr.ExitUsage, fmt.Sprintf("%s: scope product_code %q is neither declared nor in Lago", where, product), "Declare it in the folder or fix the code.")
+				}
+			}
+			ongoing := 0
+			allocations := applyChildrenAfterRun(remote, applyCreditAllocations, applyChildParent(plan.code, wallet.identity), wallet.children, prune)
+			for _, code := range sortedKeysOf(allocations) {
+				allocation := allocations[code]
+				if allocation["trigger"] == "ongoing_balance" {
+					ongoing++
+				}
+				product, _ := allocation["product_code"].(string)
+				if product == "" {
+					continue
+				}
+				if !productExists(product) {
+					return apperr.New(apperr.ExitUsage, fmt.Sprintf("%s: credit allocation %q: product_code %q is neither declared nor in Lago", where, code, product), "Declare it in the folder or fix the code.")
+				}
+				filter, _ := allocation["product_filter_code"].(string)
+				if !priced[[2]string{product, filter}] {
+					target := fmt.Sprintf("product %q", product)
+					if filter != "" {
+						target = fmt.Sprintf("filter %q of product %q", filter, product)
+					}
+					return apperr.New(apperr.ExitUsage, fmt.Sprintf("%s: credit allocation %q follows the billing cycles of %s, which no rate card of the plan prices", where, code, target), "Apply a rate card with a rate for it to the plan, or change the credit allocation.")
+				}
+			}
+			if ongoing > 1 {
+				return apperr.New(apperr.ExitUsage, fmt.Sprintf("%s: %d ongoing_balance credit allocations, Lago accepts one", where, ongoing), "Keep one, or pass --prune to replace the one in Lago.")
+			}
+		}
+	}
+	return nil
 }
 
 // applyNow is the clock the rate checks read; tests replace it.
@@ -1171,8 +1504,9 @@ var applyNow = time.Now
 //
 // existing is nil for a card created in this run.
 func checkApplyRateDates(object *applyObject, existing map[string]map[string]any, arrears, prune bool) error {
+	rates, ratesDeclared := object.children[applyRates.key]
 	declared := map[string]bool{}
-	for _, item := range object.children {
+	for _, item := range rates {
 		declared[item.identity] = true
 	}
 	now := applyNow()
@@ -1188,14 +1522,14 @@ func checkApplyRateDates(object *applyObject, existing map[string]map[string]any
 	}
 	var slots []slot
 	for _, identity := range sortedKeysOf(existing) {
-		if declared[identity] || (prune && object.childrenDeclared && applyRates.deletable(existing[identity])) {
+		if declared[identity] || (prune && ratesDeclared && applyRates.deletable(existing[identity])) {
 			continue // declared: counted below; pending and pruned: deleted first
 		}
 		if start, ok := applyTime(existing[identity]["effective_from"]); ok {
 			slots = append(slots, slot{identity, start})
 		}
 	}
-	for _, item := range object.children {
+	for _, item := range rates {
 		fields := item.fields
 		if arrears {
 			fields = applyStartOfDay(fields)
@@ -1315,6 +1649,12 @@ func applyComparable(key string, value any) any {
 			sorted = append(sorted, code)
 		}
 		return sorted
+	case "scope":
+		list, ok := value.([]any)
+		if !ok {
+			return value
+		}
+		return applyScopeTargets(list)
 	case "filters":
 		list, ok := value.([]any)
 		if !ok {
@@ -1330,6 +1670,36 @@ func applyComparable(key string, value any) any {
 		return filters
 	}
 	return value
+}
+
+// applyScopeTargets turns a wallet scope into the set of targets lago-api stores
+// (CatalogWalletSelectors): it fills in with_product_filters, merges the entries that name
+// the same target and groups product filters and fee types in one entry, so the entries it
+// returns can differ from the declared ones that produced them.
+func applyScopeTargets(scope []any) map[string]any {
+	targets := map[string]any{}
+	for _, raw := range scope {
+		entry, _ := raw.(map[string]any)
+		product := fmt.Sprint(entry["product_code"])
+		filters, _ := entry["product_filter_codes"].([]any)
+		feeTypes, _ := entry["fee_types"].([]any)
+		switch {
+		case len(feeTypes) > 0:
+			for _, feeType := range feeTypes {
+				targets[fmt.Sprintf("fee type %v", feeType)] = true
+			}
+		case len(filters) > 0:
+			for _, filter := range filters {
+				targets[fmt.Sprintf("product %q filter %q", product, fmt.Sprint(filter))] = true
+			}
+		default:
+			target := fmt.Sprintf("product %q", product)
+			withFilters, _ := entry["with_product_filters"].(bool)
+			covered, _ := targets[target].(bool)
+			targets[target] = withFilters || covered
+		}
+	}
+	return targets
 }
 
 // checkApplyPrune refuses a --prune whose deletes would take more with them than the
@@ -1400,7 +1770,7 @@ func checkApplyPrune(desired applyDesired, remote *applyRemote, pruned applyPrun
 			users[plan] = true
 		}
 		for plan, object := range declaredObject["plans"] {
-			for _, child := range object.children {
+			for _, child := range object.children[applyAppliedRateCards.key] {
 				if child.identity == code {
 					users[plan] = true
 				}
@@ -1411,7 +1781,7 @@ func checkApplyPrune(desired applyDesired, remote *applyRemote, pruned applyPrun
 			object := declaredObject["plans"][plan]
 			removed := object != nil
 			if object != nil {
-				for _, child := range object.children {
+				for _, child := range object.children[applyAppliedRateCards.key] {
 					if child.identity == code {
 						removed = false
 					}
@@ -1456,11 +1826,9 @@ func checkApplyReferences(desired applyDesired, remote *applyRemote) error {
 					return apperr.New(apperr.ExitUsage, fmt.Sprintf("%s %q (%s): %s %q is neither declared nor in Lago", kind.label, object.code, object.source, field, code), "Declare it in the folder or fix the code.")
 				}
 			}
-			if kind.child == applyAppliedRateCards {
-				for _, child := range object.children {
-					if !known("rate_cards", child.identity) {
-						return apperr.New(apperr.ExitUsage, fmt.Sprintf("plan %q (%s): rate card %q is neither declared nor in Lago", object.code, object.source, child.identity), "Declare it in the folder or fix the code.")
-					}
+			for _, child := range object.children[applyAppliedRateCards.key] {
+				if !known("rate_cards", child.identity) {
+					return apperr.New(apperr.ExitUsage, fmt.Sprintf("plan %q (%s): rate card %q is neither declared nor in Lago", object.code, object.source, child.identity), "Declare it in the folder or fix the code.")
 				}
 			}
 		}
