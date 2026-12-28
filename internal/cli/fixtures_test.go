@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/getlago/lago-cli/internal/apperr"
@@ -666,5 +667,172 @@ func TestQA_F12_RawAPIAndFixturesAndImportSendNoIdempotencyKey(t *testing.T) {
 	}
 	if len(headers) != 0 {
 		t.Errorf("Idempotency-Key was sent on: %v", headers)
+	}
+}
+
+func TestFixtureExpectsInvoiceResponse(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		expect   string
+		want     string
+		requests int
+		dryRun   bool
+	}{
+		{"pass", "invoice.total_amount_cents: 9007199254740993\n      invoice.currency: USD", "", 2, false},
+		{"one-cent drift", "invoice.total_amount_cents: 9007199254740992", `expectation "invoice.total_amount_cents" did not match: expected 9007199254740992, got 9007199254740993`, 1, false},
+		{"wrong currency type", "invoice.currency: 1", `expectation "invoice.currency" did not match: expected 1, got "USD"`, 1, false},
+		{"missing field", "invoice.missing: 100", "returned no value", 1, false},
+		{"invalid path", "'invoice.[': USD", "invalid expectation expression", 0, false},
+		{"dry run", "invoice.total_amount_cents: 1", "", 0, true},
+		{"not a literal", "invoice.currency: [USD]", "must be a string, number, or boolean", 0, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var mutex sync.Mutex
+			var requests int
+			server := jsonAPI(t, func(response http.ResponseWriter, request *http.Request) {
+				mutex.Lock()
+				requests++
+				mutex.Unlock()
+				_, _ = response.Write([]byte(`{"invoice":{"total_amount_cents":9007199254740993,"currency":"USD"}}`))
+			})
+			profileAt(t, server.URL)
+			path := writeFixture(t, fmt.Sprintf(`
+version: 1
+name: invoice-check
+steps:
+  - id: invoice-preview
+    method: POST
+    path: /invoices/preview
+    expect:
+      %s
+  - id: next-step
+    method: POST
+    path: /preview
+`, tc.expect))
+			args := []string{"fixtures", "run", path}
+			if tc.dryRun {
+				args = append(args, "--dry-run")
+			}
+			_, _, err := execute(t, "", args...)
+			if tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
+				t.Fatalf("expected %q, got %v", tc.want, err)
+			}
+			if tc.want == "" && err != nil {
+				t.Fatal(err)
+			}
+			mutex.Lock()
+			defer mutex.Unlock()
+			if requests != tc.requests {
+				t.Fatalf("requests = %d, want %d", requests, tc.requests)
+			}
+		})
+	}
+}
+
+func TestFixtureExpectationsOnNumbersAndVariables(t *testing.T) {
+	const small = `{"invoice":{"number":"INV-1","taxes_rate":20.0,"precise":"20.0","paid":true,"fees":[{"code":"seats","amount_cents":100},{"code":"api","amount_cents":250}]}}`
+	const large = `{"invoice":{"fees":[{"amount_cents":9007199254740991},{"amount_cents":2}]}}`
+	const beyond = `{"invoice":{"total":9007199254740993,"fees":[{"amount_cents":100}]}}`
+	for _, tc := range []struct {
+		name     string
+		response string
+		expect   string
+		want     string
+		requests int
+	}{
+		{"a filter finds the fee", small, "'length(invoice.fees[?amount_cents == `100`])': 1", "", 2},
+		{"a filter that finds a fee is not none", small, "'length(invoice.fees[?amount_cents == `100`])': 0", "expected 0, got 1", 1},
+		{"a comparison", small, "'length(invoice.fees[?amount_cents > `0`])': 2", "", 2},
+		{"a sum", small, "'sum(invoice.fees[].amount_cents)': 350", "", 2},
+		{"a wrong sum", small, "'sum(invoice.fees[].amount_cents)': 351", "expected 351, got 350", 1},
+		{"a filter by code", small, "\"invoice.fees[?code == 'api'].amount_cents | [0]\": 250", "", 2},
+		{"a position", small, "'invoice.fees[-1].amount_cents': 250", "", 2},
+		{"a sum no float holds", large, "'sum(invoice.fees[].amount_cents)': 9007199254740992", "too large to compare exactly", 1},
+		{"a filter beside a number no float holds", beyond, "'length(invoice.fees[?amount_cents > `0`])': 1", "losing precision", 1},
+		{"a quoted field stays exact", beyond, "'invoice.\"total\"': 9007199254740993", "", 2},
+		{"a quoted field one cent off", beyond, "'invoice.\"total\"': 9007199254740992", "expected 9007199254740992, got 9007199254740993", 1},
+		{"an integer for a decimal", small, "invoice.taxes_rate: 20", "", 2},
+		{"the decimal itself", small, "invoice.taxes_rate: 20.0", "", 2},
+		{"another decimal", small, "invoice.taxes_rate: 20.000000000000000001", "expected 20.000000000000000001, got 20.0", 1},
+		{"text for a number", small, "invoice.taxes_rate: '20.0'", `expected "20.0", got 20.0`, 1},
+		{"a number for text", small, "invoice.precise: 20.0", `expected 20.0, got "20.0"`, 1},
+		{"a boolean", small, "invoice.paid: true", "", 2},
+		{"another boolean", small, "invoice.paid: false", "expected false, got true", 1},
+		{"no number", small, "invoice.taxes_rate: .nan", "must be a string, number, or boolean", 0},
+		{"a variable in text", small, "invoice.number: ${prefix}-1", "", 2},
+		{"another value of a variable", small, "invoice.precise: ${prefix}-1", `expected "INV-1", got "20.0"`, 1},
+		{"a variable that is a number", small, "'invoice.fees[0].amount_cents': ${amount}", "", 2},
+		{"a variable that is a decimal", small, "invoice.taxes_rate: ${rate}", "", 2},
+		{"an undefined variable", small, "invoice.number: ${missing}", `undefined variable "missing"`, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var requests atomic.Int64
+			server := jsonAPI(t, func(response http.ResponseWriter, request *http.Request) {
+				requests.Add(1)
+				_, _ = response.Write([]byte(tc.response))
+			})
+			profileAt(t, server.URL)
+			path := writeFixture(t, fmt.Sprintf(`
+version: 1
+name: invoice-check
+vars:
+  prefix: INV
+  amount: 100
+  rate: 20.0
+steps:
+  - id: invoice-preview
+    method: POST
+    path: /invoices/preview
+    expect:
+      %s
+  - id: next-step
+    method: POST
+    path: /preview
+`, tc.expect))
+			_, _, err := execute(t, "", "fixtures", "run", path)
+			if tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
+				t.Fatalf("expected %q, got %v", tc.want, err)
+			}
+			if tc.want == "" && err != nil {
+				t.Fatal(err)
+			}
+			if got := int(requests.Load()); got != tc.requests {
+				t.Fatalf("requests = %d, want %d", got, tc.requests)
+			}
+		})
+	}
+}
+
+func TestFixtureExpectsACapturedValue(t *testing.T) {
+	for body, want := range map[string]string{`{"invoice":{"total":9007199254740993}}`: "", `{"invoice":{"total":9007199254740992}}`: "expected 9007199254740993, got 9007199254740992"} {
+		server := jsonAPI(t, func(response http.ResponseWriter, request *http.Request) {
+			if request.Method == http.MethodGet {
+				_, _ = response.Write([]byte(body))
+				return
+			}
+			_, _ = response.Write([]byte(`{"invoice":{"total":9007199254740993}}`))
+		})
+		profileAt(t, server.URL)
+		path := writeFixture(t, `
+version: 1
+name: invoice-check
+steps:
+  - id: create
+    path: /invoices
+    capture:
+      total: invoice.total
+  - id: read
+    method: GET
+    path: /invoices/1
+    expect:
+      invoice.total: ${total}
+`)
+		_, _, err := execute(t, "", "fixtures", "run", path)
+		if want == "" && err != nil {
+			t.Fatal(err)
+		}
+		if want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
+			t.Fatalf("expected %q, got %v", want, err)
+		}
 	}
 }

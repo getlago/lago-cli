@@ -428,6 +428,25 @@ plans:
 
 Global scripting controls: `--output table|json|yaml`, `--query`, `--dry-run`, `--timing`, `--verbose`, `--timeout`, `--no-retry`. `--timing` separates API round-trip, retry wait, and CLI overhead, and prints on failure too, including network errors, so retry behaviour is visible when it matters. The API key is redacted from dry runs, errors, and verbose logs.
 
+### Check billing results in test fixtures
+
+Add an optional `expect` map to a fixture step to check the API response before the next step runs. Use JMESPath expressions and YAML strings, numbers, or booleans. `${var}` is replaced as it is in `path` and `body`.
+
+```yaml
+version: 1
+name: inspect-test-invoice
+steps:
+  - id: invoice
+    method: GET
+    path: /invoices/${invoice_id}
+    expect:
+      invoice.currency: USD
+      invoice.total_amount_cents: 100
+      "length(invoice.fees[?amount_cents > `0`])": 1
+```
+
+Run `lago fixtures run invoice-check.yaml --var invoice_id=INVOICE_ID` with a test profile and a known synthetic invoice. The fixture fails if an expected field is missing, has the wrong type, or differs; the error shows the expected and actual values. Numbers are compared by value, so `20` matches `20.0`, but not the text `"20"`; a value passed with `--var` is text. A plain field path compares integers of any size exactly; a filter or function stops with an error when the response holds an integer too large for it. `--dry-run` skips response checks.
+
 ## Stable exit codes
 
 | Code | Meaning |

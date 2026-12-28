@@ -5,15 +5,21 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"math"
+	"math/big"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/getlago/lago-cli/internal/apperr"
 	"github.com/getlago/lago-cli/internal/config"
+	"github.com/getlago/lago-cli/internal/output"
 	"github.com/getlago/lago-cli/internal/transport"
 	"github.com/google/uuid"
 	"github.com/jmespath/go-jmespath"
@@ -32,12 +38,13 @@ type fixture struct {
 }
 
 type fixtureStep struct {
-	ID      string            `yaml:"id"`
-	Method  string            `yaml:"method"`
-	Path    string            `yaml:"path"`
-	Query   map[string]string `yaml:"query"`
-	Body    any               `yaml:"body"`
-	Capture map[string]string `yaml:"capture"`
+	ID      string               `yaml:"id"`
+	Method  string               `yaml:"method"`
+	Path    string               `yaml:"path"`
+	Query   map[string]string    `yaml:"query"`
+	Body    any                  `yaml:"body"`
+	Capture map[string]string    `yaml:"capture"`
+	Expect  map[string]yaml.Node `yaml:"expect"`
 }
 
 var fixtureVariable = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)\}`)
@@ -105,7 +112,7 @@ func runFixture(cmd *cobra.Command, app *App, data []byte, overrides map[string]
 	decoder := yaml.NewDecoder(bytes.NewReader(data))
 	decoder.KnownFields(true)
 	if err := decoder.Decode(&scenario); err != nil {
-		return apperr.New(apperr.ExitUsage, fmt.Sprintf("invalid fixture: %v", err), "Use version 1 with id, method, path, body, and capture fields.")
+		return apperr.New(apperr.ExitUsage, fmt.Sprintf("invalid fixture: %v", err), "Use version 1 with id, method, path, body, capture, and expect fields.")
 	}
 	if scenario.Version != 1 || len(scenario.Steps) == 0 {
 		return apperr.New(apperr.ExitUsage, "fixture must use version 1 and contain at least one step", "See the bundled `lago seed demo` fixture format.")
@@ -120,13 +127,21 @@ func runFixture(cmd *cobra.Command, app *App, data []byte, overrides map[string]
 	if err := confirmDestructiveSteps(app, scenario); err != nil {
 		return err
 	}
+	expectations := make(map[string][]fixtureExpectation)
 	seen := map[string]bool{}
-	results := make([]any, 0, len(scenario.Steps))
 	for index, step := range scenario.Steps {
 		if step.ID == "" || seen[step.ID] {
 			return apperr.New(apperr.ExitUsage, fmt.Sprintf("fixture step %d has a missing or duplicate id", index+1), "Give every fixture step a unique id.")
 		}
 		seen[step.ID] = true
+		checks, err := fixtureExpectations(step.Expect)
+		if err != nil {
+			return apperr.New(apperr.ExitUsage, fmt.Sprintf("fixture step %s: %v", step.ID, err), "Use JMESPath expressions and literal strings, numbers, or booleans in expect.")
+		}
+		expectations[step.ID] = checks
+	}
+	results := make([]any, 0, len(scenario.Steps))
+	for _, step := range scenario.Steps {
 		method := strings.ToUpper(firstNonBlank(step.Method, http.MethodPost))
 		pathValue, err := interpolateString(step.Path, variables)
 		if err != nil {
@@ -151,6 +166,14 @@ func runFixture(cmd *cobra.Command, app *App, data []byte, overrides map[string]
 				return fixtureStepError(step.ID, err)
 			}
 		}
+		// Resolved before the request, so an undefined variable leaves nothing half-created.
+		checks := make([]fixtureExpectation, 0, len(expectations[step.ID]))
+		for _, check := range expectations[step.ID] {
+			if check.expected, err = interpolateFixtureValue(check.expected, variables); err != nil {
+				return fixtureStepError(step.ID, fmt.Errorf("expectation %q: %w", check.path, err))
+			}
+			checks = append(checks, check)
+		}
 		fmt.Fprintf(app.Err, "fixture: %s (%s %s)\n", step.ID, method, pathValue)
 		value, response, err := app.Request(cmd.Context(), transport.Request{Method: method, Path: pathValue, Query: query, Body: body, Idempotent: isIdempotentMethod(method)})
 		if err != nil {
@@ -158,6 +181,13 @@ func runFixture(cmd *cobra.Command, app *App, data []byte, overrides map[string]
 				fmt.Fprintf(app.Err, "fixture: %s attempts=%d total=%s (failed)\n", step.ID, response.Attempts, response.Timing.Total)
 			}
 			return fixtureStepError(step.ID, err)
+		}
+		if !app.dryRun {
+			for _, check := range checks {
+				if err := check.match(value); err != nil {
+					return fixtureStepError(step.ID, err)
+				}
+			}
 		}
 		results = append(results, map[string]any{"id": step.ID, "response": value})
 		for name, expression := range step.Capture {
@@ -176,6 +206,116 @@ func runFixture(cmd *cobra.Command, app *App, data []byte, overrides map[string]
 		}
 	}
 	return app.Renderer().Render(map[string]any{"fixture": scenario.Name, "steps": results, "variables": variables, "dry_run": app.dryRun})
+}
+
+type fixtureExpectation struct {
+	expression *jmespath.JMESPath
+	path       string
+	expected   any
+}
+
+// fixtureFieldPath matches an expression that only names fields and list positions.
+// Such a path is read from the raw response, where every number is still the literal
+// the API returned. Anything else is evaluated on output.QueryValue's copy, because
+// go-jmespath treats a json.Number as text in filters, comparisons and functions.
+var fixtureFieldPath = regexp.MustCompile(`^(?:[A-Za-z_][A-Za-z0-9_]*|"(?:[^"\\]|\\.)+")(?:\.(?:[A-Za-z_][A-Za-z0-9_]*|"(?:[^"\\]|\\.)+")|\[-?[0-9]+\])*$`)
+
+func fixtureExpectations(values map[string]yaml.Node) ([]fixtureExpectation, error) {
+	checks := make([]fixtureExpectation, 0, len(values))
+	for _, path := range slices.Sorted(maps.Keys(values)) {
+		expression, err := jmespath.Compile(path)
+		if err != nil {
+			return nil, fmt.Errorf("invalid expectation expression %q: %w", path, err)
+		}
+		expected, err := fixtureLiteral(values[path])
+		if err != nil {
+			return nil, fmt.Errorf("expectation %q must be a string, number, or boolean", path)
+		}
+		checks = append(checks, fixtureExpectation{expression: expression, path: path, expected: expected})
+	}
+	return checks, nil
+}
+
+// fixtureLiteral reads an expected value. A decimal keeps its source text, since
+// decoding it to a float64 could round it.
+func fixtureLiteral(node yaml.Node) (any, error) {
+	if node.Kind == yaml.AliasNode {
+		node = *node.Alias
+	}
+	if node.Kind == yaml.ScalarNode && node.ShortTag() == "!!float" {
+		if _, ok := new(big.Rat).SetString(node.Value); ok {
+			return json.Number(node.Value), nil
+		}
+	}
+	var value any
+	if err := node.Decode(&value); err != nil {
+		return nil, err
+	}
+	switch value.(type) {
+	case string, bool, int, int64, uint64:
+		return value, nil
+	}
+	return nil, fmt.Errorf("unsupported value %q", node.Value)
+}
+
+func (check fixtureExpectation) match(response any) error {
+	exact := fixtureFieldPath.MatchString(check.path)
+	if !exact {
+		searchable, err := output.QueryValue(response)
+		if err != nil {
+			return fmt.Errorf("expectation %q could not be evaluated: %w", check.path, err)
+		}
+		response = searchable
+	}
+	actual, err := check.expression.Search(response)
+	if err != nil {
+		return fmt.Errorf("expectation %q could not be evaluated: %w", check.path, err)
+	}
+	if actual == nil {
+		return fmt.Errorf("expectation %q returned no value", check.path)
+	}
+	if total, ok := actual.(float64); ok && math.Abs(total) >= firstInexactInteger {
+		return fmt.Errorf("expectation %q could not be evaluated: %s is too large to compare exactly", check.path, fixtureText(total))
+	}
+	if !sameFixtureValue(check.expected, actual) {
+		return fmt.Errorf("expectation %q did not match: expected %s, got %s", check.path, fixtureText(check.expected), fixtureText(actual))
+	}
+	return nil
+}
+
+// firstInexactInteger is where float64 starts to skip integers: a sum that reaches it
+// may have been rounded.
+const firstInexactInteger = 1 << 53
+
+// sameFixtureValue compares numbers by value, so 20 matches 20.0, and everything else
+// by type and value, so "20" does not match 20.
+func sameFixtureValue(expected, actual any) bool {
+	left, leftIsNumber := fixtureNumber(expected)
+	right, rightIsNumber := fixtureNumber(actual)
+	if leftIsNumber && rightIsNumber {
+		return left.Cmp(right) == 0
+	}
+	switch expected.(type) {
+	case string, bool:
+		return reflect.DeepEqual(expected, actual)
+	}
+	return false
+}
+
+func fixtureNumber(value any) (*big.Rat, bool) {
+	switch value.(type) {
+	case json.Number, int, int64, uint64, float64:
+		return new(big.Rat).SetString(fmt.Sprint(value))
+	}
+	return nil, false
+}
+
+func fixtureText(value any) string {
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		return fmt.Sprint(value)
+	}
+	return string(encoded)
 }
 
 // requireTestProfile refuses to run scripted writes against anything but a test

@@ -43,7 +43,7 @@ func (r Renderer) Render(value any) error {
 		r.Out = io.Discard
 	}
 	if r.Query != "" {
-		searchable, err := queryValue(value)
+		searchable, err := QueryValue(value)
 		if err != nil {
 			return queryError(err)
 		}
