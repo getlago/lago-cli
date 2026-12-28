@@ -137,7 +137,7 @@ func TestNumberConversionReachesNestedValues(t *testing.T) {
 	t.Parallel()
 	value := decodeExact(t, `{"a":{"b":[{"cents":1},{"cents":2}]},"list":[3,4]}`)
 
-	converted, err := queryValue(value)
+	converted, err := QueryValue(value)
 	if err != nil {
 		t.Fatalf("nested conversion failed: %v", err)
 	}
@@ -160,7 +160,7 @@ func TestNumberConversionReachesNestedValues(t *testing.T) {
 func TestUnrepresentableNumberNamesItsField(t *testing.T) {
 	t.Parallel()
 	value := decodeExact(t, `{"invoice":{"total_amount_cents":9007199254740993}}`)
-	_, err := queryValue(value)
+	_, err := QueryValue(value)
 	if err == nil {
 		t.Fatal("an unrepresentable number was silently converted")
 	}

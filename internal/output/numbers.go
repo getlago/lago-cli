@@ -20,19 +20,19 @@ import (
 //   - gopkg.in/yaml.v3 marshals json.Number as the string type it is, so `--output yaml`
 //     emitted amount_cents: "150000" where --output json emitted 150000.
 
-// queryValue returns a copy of value with every json.Number converted to float64 so
+// QueryValue returns a copy of value with every json.Number converted to float64 so
 // JMESPath numeric filters and aggregations work.
 //
 // A number that cannot round-trip through float64 is refused rather than silently
 // rounded: returning a slightly wrong invoice total is worse than declining to filter.
-func queryValue(value any) (any, error) {
+func QueryValue(value any) (any, error) {
 	switch typed := value.(type) {
 	case json.Number:
 		return exactFloat(typed)
 	case map[string]any:
 		result := make(map[string]any, len(typed))
 		for key, nested := range typed {
-			converted, err := queryValue(nested)
+			converted, err := QueryValue(nested)
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", key, err)
 			}
@@ -42,7 +42,7 @@ func queryValue(value any) (any, error) {
 	case []any:
 		result := make([]any, len(typed))
 		for index, nested := range typed {
-			converted, err := queryValue(nested)
+			converted, err := QueryValue(nested)
 			if err != nil {
 				return nil, err
 			}
