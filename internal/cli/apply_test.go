@@ -30,6 +30,8 @@ type fakeCatalog struct {
 	// v1Plans is what GET /api/v1/plans answers: the v1 plans with their charges.
 	v1Plans []any
 	reads   []string
+	// walletsOff answers 403 to every plan wallet request, as without catalog_wallets.
+	walletsOff bool
 }
 
 // The fixtures date rates from 2026-11-01: pin the clock the rate checks read before it.
@@ -40,6 +42,7 @@ func init() {
 var fakeWrappers = map[string]string{
 	"billable_metrics": "billable_metric", "product_categories": "product_category", "products": "product",
 	"rate_cards": "rate_card", "plans": "plan", "rates": "rate", "applied_rate_cards": "applied_rate_card", "contracts": "contract",
+	"wallets": "plan_wallet", "credit_allocations": "credit_allocation",
 }
 
 func newFakeCatalog(t *testing.T) *fakeCatalog {
@@ -61,7 +64,7 @@ func (c *fakeCatalog) put(collection, code string, object map[string]any) {
 
 // fakeHidden are fields lago-api only returns through expands[]: they are stored, left
 // out of every response, and expanded on a show.
-var fakeHidden = map[string]string{"tax_codes": "taxes", "filters": "filters"}
+var fakeHidden = map[string]string{"tax_codes": "taxes", "filters": "filters", "metadata": "metadata"}
 
 func fakeView(object map[string]any, expands []string) map[string]any {
 	view := map[string]any{}
@@ -79,6 +82,8 @@ func fakeView(object map[string]any, expands []string) map[string]any {
 				taxes = append(taxes, map[string]any{"code": code})
 			}
 			view["taxes"] = taxes
+		case "metadata":
+			view["metadata"] = object["metadata"]
 		case "filters":
 			filters, _ := object["filters"].([]any)
 			if filters == nil {
@@ -100,8 +105,10 @@ func (c *fakeCatalog) putChild(parentCollection, parent, collection, identity st
 		if object["status"] == nil {
 			object["status"] = "active"
 		}
-	} else {
+	} else if collection == "applied_rate_cards" {
 		object["rate_card_code"] = identity
+	} else {
+		object["code"] = identity
 	}
 	c.children[key][identity] = object
 }
@@ -142,6 +149,16 @@ func (c *fakeCatalog) server() string {
 			return
 		}
 		parts := strings.Split(path, "/")
+		if c.walletsOff && len(parts) > 2 && parts[2] == "wallets" {
+			response.WriteHeader(http.StatusForbidden)
+			_, _ = io.WriteString(response, `{"status":403,"error":"Forbidden","code":"feature_unavailable"}`)
+			return
+		}
+		if len(parts) > 2 && parts[2] == "wallets" && c.objects["plans"][parts[1]] == nil {
+			response.WriteHeader(http.StatusNotFound)
+			_, _ = io.WriteString(response, `{"status":404,"error":"Not Found","code":"plan_not_found"}`)
+			return
+		}
 		var store map[string]map[string]any
 		var collection string
 		var identity string
@@ -161,6 +178,16 @@ func (c *fakeCatalog) server() string {
 			store = c.children[key]
 			if len(parts) == 4 {
 				identity = parts[3]
+			}
+		case 5, 6:
+			collection = parts[4]
+			key := strings.Join(parts[:5], "/")
+			if c.children[key] == nil {
+				c.children[key] = map[string]map[string]any{}
+			}
+			store = c.children[key]
+			if len(parts) == 6 {
+				identity = parts[5]
 			}
 		}
 		if store == nil {
@@ -187,7 +214,7 @@ func (c *fakeCatalog) server() string {
 				c.t.Errorf("%s: lago-api refuses expands on a list", line)
 			}
 			// lago-api returns the rates of a card whole and refuses pagination.
-			if collection == "rates" && (query.Has("limit") || query.Has("after") || query.Has("before")) {
+			if (collection == "rates" || collection == "credit_allocations") && (query.Has("limit") || query.Has("after") || query.Has("before")) {
 				response.WriteHeader(http.StatusBadRequest)
 				_, _ = io.WriteString(response, `{"status":400,"error":"Bad Request","code":"invalid_pagination_parameter"}`)
 				return
@@ -214,15 +241,22 @@ func (c *fakeCatalog) server() string {
 				_, _ = fmt.Sscan(after, &start)
 			}
 			end := min(start+2, len(codes))
+			if collection == "credit_allocations" {
+				end = len(codes)
+			}
 			items := make([]any, 0, 2)
 			for _, code := range codes[start:end] {
 				items = append(items, fakeView(store[code], nil))
+			}
+			listKey := collection
+			if collection == "wallets" {
+				listKey = "plan_wallets"
 			}
 			var next any
 			if end < len(codes) {
 				next = fmt.Sprint(end)
 			}
-			encoded, _ := json.Marshal(map[string]any{collection: items, "meta": map[string]any{"next_cursor": next}})
+			encoded, _ := json.Marshal(map[string]any{listKey: items, "meta": map[string]any{"next_cursor": next}})
 			_, _ = response.Write(encoded)
 		case http.MethodPost:
 			recorded, _ := c.bodies[line][wrapper].(map[string]any)
@@ -238,6 +272,14 @@ func (c *fakeCatalog) server() string {
 				for _, raw := range rates {
 					rate := raw.(map[string]any)
 					c.putChild("rate_cards", code, "rates", rate["code"].(string), rate)
+				}
+			}
+			if collection == "wallets" {
+				allocations, _ := fields["credit_allocations"].([]any)
+				delete(fields, "credit_allocations")
+				for _, raw := range allocations {
+					allocation := raw.(map[string]any)
+					c.putChild(path, code, "credit_allocations", allocation["code"].(string), allocation)
 				}
 			}
 			if collection == "rates" {
@@ -1314,5 +1356,251 @@ func TestApplyLocksTheState(t *testing.T) {
 	}
 	if _, err := os.Stat(lock); !os.IsNotExist(err) {
 		t.Fatalf("lock left behind: %v", err)
+	}
+}
+
+const catalogWalletPlan = catalogPlans + `    wallets:
+      - code: free_credits
+        name: "Free credits: billing volume"
+        currency: USD
+        tax_application: tax_on_purchase
+        scope:
+          - type: contract
+            product_code: billing_volume
+        credit_allocations:
+          - code: welcome_grant
+            trigger: billing_cycle
+            product_code: billing_volume
+            billing_cycles: 1
+            credit_amount: "50.00"
+            priority: 50
+`
+
+func walletFiles() map[string]string {
+	files := catalogFiles()
+	files["plans.yml"] = catalogWalletPlan
+	return files
+}
+
+const (
+	walletPath     = "plans/launch/wallets/free_credits"
+	allocationsKey = walletPath + "/credit_allocations"
+)
+
+// A wallet is created after the rate cards of its plan, with its credit allocations in
+// the same request, and a second apply finds nothing to do on what lago-api answers.
+func TestApplyCreatesPlanWalletsThenConverges(t *testing.T) {
+	catalog := newFakeCatalog(t)
+	catalog.server()
+	dir := writeCatalogFiles(t, walletFiles())
+	stdout, stderr, err := execute(t, "", "v2", "apply", dir)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, stderr)
+	}
+	writes := catalog.takeWrites()
+	if got := strings.Join(writes[len(writes)-3:], ","); got != "POST /plans,POST /plans/launch/applied_rate_cards,POST /plans/launch/wallets" {
+		t.Fatalf("writes = %v", writes)
+	}
+	if !strings.Contains(stdout, "with 1 credit allocation(s)") {
+		t.Fatalf("plan output:\n%s", stdout)
+	}
+	wallet := catalog.bodies["POST /plans/launch/wallets"]["plan_wallet"].(map[string]any)
+	allocation := wallet["credit_allocations"].([]any)[0].(map[string]any)
+	if wallet["tax_application"] != "tax_on_purchase" || allocation["credit_amount"] != "50.00" || fmt.Sprint(allocation["billing_cycles"]) != "1" {
+		t.Fatalf("wallet body = %v", wallet)
+	}
+
+	stored := catalog.children["plans/launch/wallets"]["free_credits"]
+	stored["plan_code"], stored["priority"], stored["invoice_display_name"] = "launch", 50, nil
+	stored["scope"] = []any{map[string]any{"type": "contract", "product_code": "billing_volume", "with_product_filters": false}}
+	saved := catalog.children[allocationsKey]["welcome_grant"]
+	saved["credit_amount"], saved["threshold_credits"], saved["product_filter_code"] = "50.0", nil, nil
+	if _, stderr, err = execute(t, "", "v2", "apply", dir); err != nil {
+		t.Fatal(err)
+	}
+	if writes := catalog.takeWrites(); len(writes) != 0 || !strings.Contains(stderr, "Nothing to apply.") {
+		t.Fatalf("second apply wrote %v, stderr %s", writes, stderr)
+	}
+}
+
+// Wallets and credit allocations are updated in place with the changed fields only; the
+// fields Lago freezes on a credit allocation are refused before any write.
+func TestApplyUpdatesPlanWallets(t *testing.T) {
+	catalog := newFakeCatalog(t)
+	catalog.server()
+	dir := applyOnce(t, catalog, walletFiles())
+	changed := strings.NewReplacer(`"50.00"`, `"60.00"`, "tax_on_purchase", "tax_on_consumption").Replace(catalogWalletPlan)
+	rewriteCatalogFile(t, dir, "plans.yml", changed)
+	stdout, stderr, err := execute(t, "", "v2", "apply", dir)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, stderr)
+	}
+	if got := strings.Join(catalog.takeWrites(), ","); got != "PUT /"+walletPath+",PUT /"+allocationsKey+"/welcome_grant" {
+		t.Fatalf("writes = %v", got)
+	}
+	if got := fmt.Sprint(catalog.bodies["PUT /"+walletPath]); got != "map[plan_wallet:map[tax_application:tax_on_consumption]]" {
+		t.Fatalf("wallet body = %v", got)
+	}
+	if got := fmt.Sprint(catalog.bodies["PUT /"+allocationsKey+"/welcome_grant"]); got != "map[credit_allocation:map[credit_amount:60.00]]" {
+		t.Fatalf("credit allocation body = %v", got)
+	}
+	if !strings.Contains(stdout, "launch/free_credits") {
+		t.Fatalf("the plan does not show the wallet of a credit allocation:\n%s", stdout)
+	}
+
+	catalog.children[allocationsKey]["welcome_grant"]["trigger"] = "ongoing_balance"
+	_, _, err = execute(t, "", "v2", "apply", dir)
+	if err == nil || !strings.Contains(err.Error(), `credit allocation "welcome_grant": trigger cannot change in place`) {
+		t.Fatalf("err = %v", err)
+	}
+	if writes := catalog.takeWrites(); len(writes) != 0 {
+		t.Fatalf("refused plan wrote %v", writes)
+	}
+}
+
+// The taxes and metadata of a wallet are not in the list: they are read on the wallet.
+func TestApplyComparesWalletTaxesAndMetadata(t *testing.T) {
+	catalog := newFakeCatalog(t)
+	catalog.server()
+	files := walletFiles()
+	files["plans.yml"] += "        tax_codes: [vat]\n        metadata: {team: billing}\n"
+	dir := applyOnce(t, catalog, files)
+	if _, _, err := execute(t, "", "v2", "apply", dir); err != nil {
+		t.Fatal(err)
+	}
+	if writes := catalog.takeWrites(); len(writes) != 0 {
+		t.Fatalf("unchanged wallet wrote %v", writes)
+	}
+	stored := catalog.children["plans/launch/wallets"]["free_credits"]
+	stored["tax_codes"], stored["metadata"] = []any{}, nil
+	if _, _, err := execute(t, "", "v2", "apply", dir); err != nil {
+		t.Fatal(err)
+	}
+	if got := fmt.Sprint(catalog.bodies["PUT /"+walletPath]); got != "map[plan_wallet:map[metadata:map[team:billing] tax_codes:[vat]]]" {
+		t.Fatalf("body = %v", got)
+	}
+}
+
+// --prune deletes the wallets and credit allocations a declared list dropped, before the
+// applied rate cards they depend on. Without the key, or without --prune, they stay.
+func TestApplyPrunesPlanWallets(t *testing.T) {
+	catalog := newFakeCatalog(t)
+	catalog.server()
+	dir := applyOnce(t, catalog, walletFiles())
+	catalog.putChild(walletPath[:len("plans/launch/wallets")], "free_credits", "credit_allocations", "extra", map[string]any{"trigger": "billing_cycle", "product_code": "billing_volume"})
+	prune := func() string {
+		t.Helper()
+		if _, stderr, err := execute(t, "", "--confirm", "prune", "v2", "apply", dir, "--prune"); err != nil {
+			t.Fatalf("%v\n%s", err, stderr)
+		}
+		return strings.Join(catalog.takeWrites(), ",")
+	}
+	if _, _, err := execute(t, "", "v2", "apply", dir); err != nil {
+		t.Fatal(err)
+	}
+	if writes := catalog.takeWrites(); len(writes) != 0 {
+		t.Fatalf("wrote %v without --prune", writes)
+	}
+	if got := prune(); got != "DELETE /"+allocationsKey+"/extra" {
+		t.Fatalf("writes = %v", got)
+	}
+	rewriteCatalogFile(t, dir, "plans.yml", catalogPlans)
+	if got := prune(); got != "" {
+		t.Fatalf("a plan without the wallets key wrote %v", got)
+	}
+	rewriteCatalogFile(t, dir, "plans.yml", "plans:\n  - code: launch\n    name: Launch\n    currency: USD\n    applied_rate_cards: []\n    wallets: []\n")
+	if got := prune(); got != "DELETE /"+walletPath+",DELETE /plans/launch/applied_rate_cards/billing_volume_usd" {
+		t.Fatalf("writes = %v", got)
+	}
+}
+
+// A wallet holds one ongoing_balance credit allocation: a second one is refused in the
+// plan, and --prune deletes the replaced one first.
+func TestApplyReplacesOngoingBalanceAllocation(t *testing.T) {
+	catalog := newFakeCatalog(t)
+	catalog.server()
+	ongoing := func(code string) string {
+		return strings.SplitN(catalogWalletPlan, "          - code: welcome_grant", 2)[0] +
+			"          - code: " + code + "\n            trigger: ongoing_balance\n            credit_amount: \"10\"\n            threshold_credits: \"1\"\n            purchase_amount_cents: 1000\n            invoice_requires_successful_payment: true\n            priority: 50\n"
+	}
+	files := walletFiles()
+	files["plans.yml"] = ongoing("old")
+	dir := applyOnce(t, catalog, files)
+	rewriteCatalogFile(t, dir, "plans.yml", ongoing("new"))
+	_, _, err := execute(t, "", "v2", "apply", dir)
+	if err == nil || !strings.Contains(err.Error(), "2 ongoing_balance credit allocations, Lago accepts one") {
+		t.Fatalf("err = %v", err)
+	}
+	if _, stderr, err := execute(t, "", "--confirm", "prune", "v2", "apply", dir, "--prune"); err != nil {
+		t.Fatalf("%v\n%s", err, stderr)
+	}
+	if got := strings.Join(catalog.takeWrites(), ","); got != "DELETE /"+allocationsKey+"/old,POST /"+allocationsKey {
+		t.Fatalf("writes = %v", got)
+	}
+}
+
+func TestApplyRefusesInvalidPlanWallets(t *testing.T) {
+	for name, test := range map[string]struct{ old, new, want string }{
+		"unknown wallet field":      {"tax_application:", "tax_aplication:", `unknown field "tax_aplication"`},
+		"unknown allocation field":  {"billing_cycles:", "cycles:", `unknown field "cycles"`},
+		"wallet currency":           {"volume\"\n        currency: USD", "volume\"\n        currency: EUR", "currency EUR is not the currency of the plan, USD"},
+		"unknown scope product":     {"type: contract\n            product_code: billing_volume", "type: contract\n            product_code: nope", `scope product_code "nope" is neither declared nor in Lago`},
+		"unknown granting product":  {"billing_cycle\n            product_code: billing_volume", "billing_cycle\n            product_code: nope", `product_code "nope" is neither declared nor in Lago`},
+		"unpriced granting product": {"      - rate_card_code: billing_volume_usd\n        units: \"1\"\n", "      []\n", `follows the billing cycles of product "billing_volume", which no rate card of the plan prices`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			catalog := newFakeCatalog(t)
+			catalog.server()
+			files := walletFiles()
+			files["plans.yml"] = strings.Replace(catalogWalletPlan, test.old, test.new, 1)
+			if files["plans.yml"] == catalogWalletPlan {
+				t.Fatal("the case changes nothing")
+			}
+			_, _, err := execute(t, "", "v2", "apply", writeCatalogFiles(t, files))
+			if err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Fatalf("err = %v, want %q", err, test.want)
+			}
+			if writes := catalog.takeWrites(); len(writes) != 0 {
+				t.Fatalf("refused plan wrote %v", writes)
+			}
+		})
+	}
+}
+
+// Without the catalog_wallets flag a folder with wallets stops before any write, even
+// when the plan does not exist yet; a folder without wallets does not read them.
+func TestApplyPlanWalletsNeedTheFeatureFlag(t *testing.T) {
+	catalog := newFakeCatalog(t)
+	catalog.walletsOff = true
+	catalog.server()
+	_, _, err := execute(t, "", "v2", "apply", writeCatalogFiles(t, walletFiles()))
+	var appErr *apperr.Error
+	if !errors.As(err, &appErr) || !strings.Contains(appErr.Suggestion, "catalog_wallets") {
+		t.Fatalf("err = %v", err)
+	}
+	if writes := catalog.takeWrites(); len(writes) != 0 {
+		t.Fatalf("wrote %v", writes)
+	}
+	dir := applyOnce(t, catalog, catalogFiles())
+	if _, _, err := execute(t, "", "v2", "apply", dir); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestApplyScopeTargets(t *testing.T) {
+	entry := func(fields map[string]any) any { return fields }
+	for name, test := range map[string]struct {
+		lago, declared []any
+		equal          bool
+	}{
+		"default with_product_filters": {[]any{entry(map[string]any{"product_code": "a", "with_product_filters": false})}, []any{entry(map[string]any{"product_code": "a"})}, true},
+		"with_product_filters differs": {[]any{entry(map[string]any{"product_code": "a", "with_product_filters": false})}, []any{entry(map[string]any{"product_code": "a", "with_product_filters": true})}, false},
+		"grouped filters in any order": {[]any{entry(map[string]any{"product_code": "a", "product_filter_codes": []any{"x", "y"}})}, []any{entry(map[string]any{"product_code": "a", "product_filter_codes": []any{"y"}}), entry(map[string]any{"product_code": "a", "product_filter_codes": []any{"x"}})}, true},
+		"fee types":                    {[]any{entry(map[string]any{"fee_types": []any{"fixed", "metered"}})}, []any{entry(map[string]any{"fee_types": []any{"metered"}})}, false},
+		"emptied scope":                {[]any{entry(map[string]any{"product_code": "a"})}, []any{}, false},
+	} {
+		if got := applyValuesEqual(applyComparable("scope", test.lago), applyComparable("scope", test.declared)); got != test.equal {
+			t.Errorf("%s: equal = %v", name, got)
+		}
 	}
 }
