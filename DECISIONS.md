@@ -10,6 +10,18 @@ Lago publishes API v2 as a separate OpenAPI document (`openapi-v2.yaml`, version
 
 Both documents follow the same rules: one pinned snapshot each, the same generator, `x-lago-cli-action` as the only naming escape hatch, and the same danger and retry classification. `lago api` routes a path starting with `/api/v2` to v2 and classifies it against the v2 table. If v2 becomes the default API, promoting its commands to the top level is a separate breaking change.
 
+## 2026-12-28 — `lago v2 apply`: plan wallets
+
+A plan declares its `wallets`, each with its `credit_allocations`, so free or prepaid credits are reviewed in git with the prices they pay for. Children became a list per kind and can nest one level more; the ownership rule is the same at each level: a declared key makes the collection match the files under `--prune`, and without the key it is left alone.
+
+**Wallets are read only when declared.** The endpoints answer 403 without the `catalog_wallets` feature flag, and a folder without wallets must keep working there. When a declared plan does not exist yet, apply still reads its wallets: lago-api checks the flag before the plan, so a 404 means the flag is on and a 403 stops the run before the plan is created. The cost is that `--prune` removing an applied rate card, or a plan currency change, on a plan whose wallets are in Lago but not in the files still fails at write time.
+
+**Order matters.** Wallets are written after the applied rate cards and deleted before them, because a credit allocation needs a rate card that prices its product. Under `--prune` the credit allocations of a wallet are deleted before the new ones are created, since a wallet holds one `ongoing_balance` allocation at most.
+
+**`scope` compares as a set of targets.** lago-api stores one selector per product, product filter or fee type, and answers them regrouped with `with_product_filters` filled in, so comparing the entries as written would update on every run. `tax_codes` and `metadata` need one `expands[]` GET per wallet that declares them. Product filter codes are not read, so an unknown one in a scope fails at write time.
+
+A plan with contracts does not lock its wallets, unlike its applied rate cards: contracts hold their own copy. Wallet alerts are not managed.
+
 ## 2026-11-11 — `lago v2 apply`: catalog as code, pruning from a state file
 
 `lago v2 apply DIR` reconciles the v2 product catalog with a folder of YAML files. It covers what a catalog needs to be reviewed in git: billable metrics, product categories, products, rate cards with their rates, and plans with their applied rate cards. Everything is matched by code, which every one of these objects already has.

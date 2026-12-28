@@ -4,7 +4,7 @@ Update a wallet
 
 ### Synopsis
 
-Updates a wallet template of a catalog plan. Send only the fields to change. `tax_codes`, `scope` and `metadata` replace their current values. Contracts hold their own copy of the wallet, so the change reaches only contracts created on the plan or moved to it afterwards. The code cannot change while the plan has a contract that is not canceled.
+Updates a wallet template of a catalog plan. Send only the fields to change. `tax_codes`, `scope` and `metadata` replace their current values. Contracts hold their own copy of the wallet, so the change reaches only contracts created on the plan or moved to it afterwards. The code cannot change while the plan has a contract that is not canceled. Lago sends the `plan_wallet.updated` webhook when a setting changes.
 
 Requires the product catalog and catalog wallets to be enabled for the organization, and `plan_wallet` write permission on the API key.
 

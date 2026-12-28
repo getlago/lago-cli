@@ -10,7 +10,7 @@ lago-v2-contract-wallet-transactions-create - Create a top-up
 
 
 .SH DESCRIPTION
-Adds credit to a contract wallet. With a \fBpurchase_amount_cents\fR above 0, Lago invoices the purchase, and the transaction stays \fBpending\fR until the invoice is paid. Otherwise the credit is free and available at once.
+Adds credit to a contract wallet. With a \fBpurchase_amount_cents\fR above 0, Lago invoices the purchase, and the transaction stays \fBpending\fR until the invoice is paid. Otherwise the credit is free and available at once. Lago sends the \fBcontract_wallet_transaction.created\fR webhook. It also sends \fBcontract_wallet.updated\fR when the credit reaches the balance: at once for free credit, or after payment for a purchase.
 
 .PP
 \fBexternal_id\fR makes the request safe to retry: the same request returns the first transaction, and another request with the same \fBexternal_id\fR returns a 422 \fBvalue_already_exists\fR error.

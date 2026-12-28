@@ -361,7 +361,7 @@ v2 lists use cursor pagination. `--limit` sets the page size (up to 100). `--aft
 
 #### Catalog as code: `lago v2 apply`
 
-`lago v2 apply DIR` makes the organization's product catalog match a folder of YAML files, so the catalog can live in git and be reviewed like code. A file is a map whose keys are among `billable_metrics`, `product_categories`, `products`, `rate_cards` (with their `rates`) and `plans` (with their `applied_rate_cards`). Each object takes the fields of its v2 create request and is matched by `code`. Files can be split and nested however you like; every `.yml` and `.yaml` file under `DIR` is read.
+`lago v2 apply DIR` makes the organization's product catalog match a folder of YAML files, so the catalog can live in git and be reviewed like code. A file is a map whose keys are among `billable_metrics`, `product_categories`, `products`, `rate_cards` (with their `rates`) and `plans` (with their `applied_rate_cards` and their `wallets`, each with its `credit_allocations`). Each object takes the fields of its v2 create request and is matched by `code`. Files can be split and nested however you like; every `.yml` and `.yaml` file under `DIR` is read.
 
 ```yaml
 rate_cards:
@@ -399,7 +399,32 @@ $ lago v2 apply billing/
 
 apply prints the plan, then creates and updates in dependency order, sending only the fields that changed. Numbers are sent exactly as written and compared as decimals, so `"0.7"` and `0.70` match. A difference on a field the API cannot update in place, such as a product's `product_type`, is refused before anything is sent. A failed write stops the run; rerunning picks up where it stopped.
 
-apply deletes nothing unless you pass `--prune`. It records the objects it manages in `DIR/.lago-state/<organization id>.json`; commit that file with the YAML. `--prune` deletes the managed objects the files no longer declare, never an object the folder did not create or adopt, and asks for confirmation (`--confirm prune` in scripts). The applied rate cards of a declared plan and the pending rates of a declared rate card are reconciled with it. Active and terminated rates are history: to change a price, add a rate with a later `effective_from`. The API cannot delete a plan, so a dropped plan is released from the state and left in Lago.
+apply deletes nothing unless you pass `--prune`. It records the objects it manages in `DIR/.lago-state/<organization id>.json`; commit that file with the YAML. `--prune` deletes the managed objects the files no longer declare, never an object the folder did not create or adopt, and asks for confirmation (`--confirm prune` in scripts). The applied rate cards and wallets of a declared plan, the credit allocations of a declared wallet and the pending rates of a declared rate card are reconciled with it, when the files list them. Active and terminated rates are history: to change a price, add a rate with a later `effective_from`. The API cannot delete a plan, so a dropped plan is released from the state and left in Lago.
+
+A plan's `wallets` are templates: Lago copies them to each contract it creates on the plan, so a change reaches new contracts only. They need the `catalog_wallets` feature flag on the organization. This wallet grants $10 of free credit once, for one product:
+
+```yaml
+plans:
+  - code: starter
+    name: Starter
+    currency: USD
+    applied_rate_cards:
+      - rate_card_code: usage_based_events
+    wallets:
+      - code: free_credits
+        name: Free credits
+        currency: USD
+        scope:
+          - type: contract
+            product_code: usage_based_events
+        credit_allocations:
+          - code: welcome_grant
+            trigger: billing_cycle
+            product_code: usage_based_events
+            billing_cycles: 1
+            credit_amount: "10.00"
+            priority: 50
+```
 
 Global scripting controls: `--output table|json|yaml`, `--query`, `--dry-run`, `--timing`, `--verbose`, `--timeout`, `--no-retry`. `--timing` separates API round-trip, retry wait, and CLI overhead, and prints on failure too, including network errors, so retry behaviour is visible when it matters. The API key is redacted from dry runs, errors, and verbose logs.
 

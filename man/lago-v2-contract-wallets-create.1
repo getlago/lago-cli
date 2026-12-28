@@ -10,7 +10,7 @@ lago-v2-contract-wallets-create - Create a wallet
 
 
 .SH DESCRIPTION
-Adds a wallet to a contract. The wallet currency must be the contract currency. The contract must be in \fBdraft\fR, \fBpending\fR or \fBactive\fR status, or the request returns a 403 \fBcontract_not_live\fR error. Lago already copies the wallet templates of the contract plan when the contract is created, so use this endpoint for additional wallets.
+Adds a wallet to a contract. The wallet currency must be the contract currency. The contract must be in \fBdraft\fR, \fBpending\fR or \fBactive\fR status, or the request returns a 403 \fBcontract_not_live\fR error. Lago already copies the wallet templates of the contract plan when the contract is created, so use this endpoint for additional wallets. Lago sends the \fBcontract_wallet.created\fR webhook.
 
 .PP
 Requires the product catalog and catalog wallets to be enabled for the organization, and \fBcontract_wallet\fR write permission on the API key.
