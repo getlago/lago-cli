@@ -1604,3 +1604,47 @@ func TestApplyScopeTargets(t *testing.T) {
 		}
 	}
 }
+
+// An applied rate card that is in Lago but not in the files prices its product only when
+// it has a rate, so its rates are read.
+func TestApplyWalletPricedByUndeclaredRateCard(t *testing.T) {
+	catalog := newFakeCatalog(t)
+	catalog.server()
+	dir := applyOnce(t, catalog, catalogFiles())
+	rewriteCatalogFile(t, dir, "plans.yml", catalogWalletPlan)
+	rewriteCatalogFile(t, dir, filepath.Join("catalog", "rates.yml"), "")
+	ratesKey := "rate_cards/billing_volume_usd/rates"
+	rates := catalog.children[ratesKey]
+	catalog.children[ratesKey] = map[string]map[string]any{}
+	_, _, err := execute(t, "", "v2", "apply", dir)
+	if err == nil || !strings.Contains(err.Error(), "which no rate card of the plan prices") {
+		t.Fatalf("err = %v", err)
+	}
+	if writes := catalog.takeWrites(); len(writes) != 0 {
+		t.Fatalf("refused plan wrote %v", writes)
+	}
+	catalog.children[ratesKey] = rates
+	if _, stderr, err := execute(t, "", "v2", "apply", dir); err != nil {
+		t.Fatalf("%v\n%s", err, stderr)
+	}
+	if got := strings.Join(catalog.takeWrites(), ","); got != "POST /plans/launch/wallets" {
+		t.Fatalf("writes = %v", got)
+	}
+}
+
+// A pending rate that --prune deletes in the same run prices nothing.
+func TestApplyWalletNotPricedByPrunedRate(t *testing.T) {
+	catalog := newFakeCatalog(t)
+	catalog.server()
+	dir := applyOnce(t, catalog, catalogFiles())
+	catalog.children["rate_cards/billing_volume_usd/rates"]["bv_2026_11"]["status"] = "pending"
+	rewriteCatalogFile(t, dir, "plans.yml", catalogWalletPlan)
+	rewriteCatalogFile(t, dir, filepath.Join("catalog", "rates.yml"), strings.SplitN(catalogRateCards, "    rates:", 2)[0]+"    rates: []\n")
+	_, _, err := execute(t, "", "--confirm", "prune", "v2", "apply", dir, "--prune")
+	if err == nil || !strings.Contains(err.Error(), "which no rate card of the plan prices") {
+		t.Fatalf("err = %v", err)
+	}
+	if writes := catalog.takeWrites(); len(writes) != 0 {
+		t.Fatalf("refused plan wrote %v", writes)
+	}
+}

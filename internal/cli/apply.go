@@ -820,6 +820,10 @@ func fetchApplyRemote(ctx context.Context, client *transport.Client, desired app
 		}
 	}
 
+	if err := fetchApplyPricingRates(ctx, client, desired, remote); err != nil {
+		return nil, err
+	}
+
 	pruned := applyPruneSet{}
 	if prune {
 		pruned = applyPruneCandidates(desired, remote, state)
@@ -853,7 +857,8 @@ func fetchApplyRemote(ctx context.Context, client *transport.Client, desired app
 }
 
 // applyChildParent is the parent a nested child is keyed by in applyRemote.children and
-// shown under in the plan: the code of the object, then of the child that holds it.
+// shown under in the plan: the code of the object, then of the child that holds it. Two
+// parents cannot share a key: lago-api refuses a / in a catalog code (CatalogCodeFormat).
 func applyChildParent(parent, identity string) string {
 	if parent == "" {
 		return identity
@@ -924,6 +929,38 @@ func fetchApplyChildren(ctx context.Context, client *transport.Client, remote *a
 				return fmt.Errorf("%s %q: %w", child.label, item.identity, err)
 			}
 		}
+	}
+	return nil
+}
+
+// fetchApplyPricingRates reads the rates of the rate cards that a plan with declared
+// wallets applies and the files do not declare: a credit allocation needs a rate card with
+// a rate, and only the rates of declared rate cards are read otherwise.
+func fetchApplyPricingRates(ctx context.Context, client *transport.Client, desired applyDesired, remote *applyRemote) error {
+	declared := map[string]bool{}
+	for _, object := range desired["rate_cards"] {
+		declared[object.code] = true
+	}
+	cards := map[string]bool{}
+	for _, plan := range desired["plans"] {
+		if len(plan.children[applyWallets.key]) == 0 {
+			continue
+		}
+		for card := range applyChildrenAfterRun(remote, applyAppliedRateCards, plan.code, plan.children, false) {
+			if _, exists := remote.objects["rate_cards"][card]; exists && !declared[card] {
+				cards[card] = true
+			}
+		}
+	}
+	for _, card := range sortedStrings(cards) {
+		rates, err := applyList(ctx, client, "/rate_cards/"+url.PathEscape(card)+"/"+applyRates.segment, nil, applyRates.paginated, applyRates.key, applyRates.identity)
+		if err != nil {
+			return fmt.Errorf("list the rates of rate card %q: %w", card, err)
+		}
+		if remote.children[applyRates.key] == nil {
+			remote.children[applyRates.key] = map[string]map[string]map[string]any{}
+		}
+		remote.children[applyRates.key][card] = rates
 	}
 	return nil
 }
@@ -1400,7 +1437,11 @@ func checkApplyWallets(desired applyDesired, remote *applyRemote, pruned applyPr
 		}
 		priced := map[[2]string]bool{}
 		for card := range applyChildrenAfterRun(remote, applyAppliedRateCards, plan.code, plan.children, prune) {
-			if object := declared["rate_cards"][card]; object != nil && len(object.children[applyRates.key])+len(remote.children[applyRates.key][card]) == 0 {
+			var rates applyChildren
+			if object := declared["rate_cards"][card]; object != nil {
+				rates = object.children
+			}
+			if len(applyChildrenAfterRun(remote, applyRates, card, rates, prune)) == 0 {
 				continue // a rate card without a rate prices nothing
 			}
 			priced[[2]string{field(card, "product_code"), field(card, "product_filter_code")}] = true
