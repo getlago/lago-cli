@@ -3,6 +3,7 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -834,5 +835,98 @@ steps:
 		if want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
 			t.Fatalf("expected %q, got %v", want, err)
 		}
+	}
+}
+
+// YAML reads an unquoted date as a time. The API takes and returns dates as text, so a
+// fixture has to send and compare the text the author wrote.
+func TestFixtureKeepsUnquotedDatesAsWritten(t *testing.T) {
+	const response = `{"invoice":{"issuing_date":"2026-12-28","created_at":"2026-12-28T09:30:00Z"}}`
+	for _, tc := range []struct {
+		name     string
+		vars     string
+		path     string
+		body     string
+		expect   string
+		wantPath string
+		wantBody string
+		wantErr  string
+	}{
+		{name: "a date in body", body: "{issuing_date: 2026-12-28}", wantBody: `{"issuing_date":"2026-12-28"}`},
+		{name: "a time in body", body: "{started_at: 2026-12-28T09:30:00+02:00}", wantBody: `{"started_at":"2026-12-28T09:30:00+02:00"}`},
+		{name: "a date inside a list", body: "{fees: [{from: 2026-12-01, units: 2}]}", wantBody: `{"fees":[{"from":"2026-12-01","units":2}]}`},
+		{name: "a quoted date in body", body: "{issuing_date: '2026-12-28'}", wantBody: `{"issuing_date":"2026-12-28"}`},
+		{name: "a date variable in path", vars: "day: 2026-12-28", path: "/invoices/${day}", wantPath: "/api/v1/invoices/2026-12-28"},
+		{name: "a date variable in body", vars: "day: 2026-12-28", body: "{issuing_date: '${day}', note: 'due ${day}'}", wantBody: `{"issuing_date":"2026-12-28","note":"due 2026-12-28"}`},
+		{name: "an anchor shared by vars and body", vars: "day: &day 2026-12-28", body: "{issuing_date: *day}", wantBody: `{"issuing_date":"2026-12-28"}`},
+		{name: "an anchor first used in query", path: "/invoices/preview\n    query: {from: &day 2026-12-28}", body: "{issuing_date: *day}", wantBody: `{"issuing_date":"2026-12-28"}`},
+		{name: "an expected date", expect: "invoice.issuing_date: 2026-12-28"},
+		{name: "an expected time", expect: "invoice.created_at: 2026-12-28T09:30:00Z"},
+		{name: "an expected date variable", vars: "day: 2026-12-28", expect: "invoice.issuing_date: ${day}"},
+		{name: "another date", expect: "invoice.issuing_date: 2026-12-29", wantErr: `expected "2026-12-29", got "2026-12-28"`},
+		{name: "other types", body: "{units: 2, rate: 1.5, paid: true, note: null}", wantBody: `{"note":null,"paid":true,"rate":1.5,"units":2}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var mutex sync.Mutex
+			var gotPath, gotBody string
+			server := jsonAPI(t, func(writer http.ResponseWriter, request *http.Request) {
+				data, _ := io.ReadAll(request.Body)
+				mutex.Lock()
+				gotPath, gotBody = request.URL.Path, string(data)
+				mutex.Unlock()
+				_, _ = writer.Write([]byte(response))
+			})
+			profileAt(t, server.URL)
+			orDefault := func(value, fallback string) string {
+				if value == "" {
+					return fallback
+				}
+				return value
+			}
+			path := writeFixture(t, fmt.Sprintf(`
+version: 1
+name: dates
+vars:
+  %s
+steps:
+  - id: invoice
+    method: POST
+    path: %s
+    body: %s
+    expect:
+      %s
+`, orDefault(tc.vars, "unused: 1"), orDefault(tc.path, "/invoices/preview"), orDefault(tc.body, "{}"), orDefault(tc.expect, "invoice.issuing_date: '2026-12-28'")))
+			_, _, err := execute(t, "", "fixtures", "run", path)
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("expected %q, got %v", tc.wantErr, err)
+				}
+			} else if err != nil {
+				t.Fatal(err)
+			}
+			mutex.Lock()
+			defer mutex.Unlock()
+			if tc.wantPath != "" && gotPath != tc.wantPath {
+				t.Errorf("path = %s, want %s", gotPath, tc.wantPath)
+			}
+			if tc.wantBody != "" && gotBody != tc.wantBody {
+				t.Errorf("body = %s, want %s", gotBody, tc.wantBody)
+			}
+		})
+	}
+}
+
+func TestFixtureRefusesAnAnchorThatContainsItself(t *testing.T) {
+	profileAt(t, "https://127.0.0.1:1")
+	path := writeFixture(t, `
+version: 1
+name: loop
+steps:
+  - id: invoice
+    path: /invoices/preview
+    body: &loop {again: *loop}
+`)
+	if _, _, err := execute(t, "", "fixtures", "run", path); err == nil || !strings.Contains(err.Error(), "invalid fixture") {
+		t.Fatalf("expected an invalid fixture error, got %v", err)
 	}
 }
