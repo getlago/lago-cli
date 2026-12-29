@@ -430,7 +430,7 @@ Global scripting controls: `--output table|json|yaml`, `--query`, `--dry-run`, `
 
 ### Check billing results in test fixtures
 
-Add an optional `expect` map to a fixture step to check the API response before the next step runs. Use JMESPath expressions and YAML strings, numbers, or booleans. `${var}` is replaced as it is in `path` and `body`.
+Add an optional `expect` map to a fixture step to check the API response before the next step runs. Use JMESPath expressions and YAML strings, numbers, or booleans. `${var}` is replaced as it is in `path` and `body`. An unquoted date such as `2026-12-28` is text, as it is in the API.
 
 ```yaml
 version: 1

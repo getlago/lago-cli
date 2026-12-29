@@ -31,10 +31,10 @@ import (
 var fixtureAssets embed.FS
 
 type fixture struct {
-	Version int            `yaml:"version"`
-	Name    string         `yaml:"name"`
-	Vars    map[string]any `yaml:"vars"`
-	Steps   []fixtureStep  `yaml:"steps"`
+	Version int                     `yaml:"version"`
+	Name    string                  `yaml:"name"`
+	Vars    map[string]fixtureValue `yaml:"vars"`
+	Steps   []fixtureStep           `yaml:"steps"`
 }
 
 type fixtureStep struct {
@@ -42,9 +42,35 @@ type fixtureStep struct {
 	Method  string               `yaml:"method"`
 	Path    string               `yaml:"path"`
 	Query   map[string]string    `yaml:"query"`
-	Body    any                  `yaml:"body"`
+	Body    fixtureValue         `yaml:"body"`
 	Capture map[string]string    `yaml:"capture"`
 	Expect  map[string]yaml.Node `yaml:"expect"`
+}
+
+// fixtureValue is a YAML value that is sent or compared as JSON. JSON has no date type,
+// so an unquoted date stays the text the author wrote. YAML would read 2026-12-28 as a
+// time, which JSON writes as "2026-12-28T00:00:00Z".
+type fixtureValue struct{ value any }
+
+func (target *fixtureValue) UnmarshalYAML(node *yaml.Node) error {
+	datesAsText(node, map[*yaml.Node]bool{})
+	return node.Decode(&target.value)
+}
+
+// datesAsText tags every date under node as a string. seen stops an anchor that
+// contains itself, which Decode then refuses.
+func datesAsText(node *yaml.Node, seen map[*yaml.Node]bool) {
+	if node == nil || seen[node] {
+		return
+	}
+	seen[node] = true
+	if node.Kind == yaml.ScalarNode && node.ShortTag() == "!!timestamp" {
+		node.Tag = "!!str"
+	}
+	datesAsText(node.Alias, seen)
+	for _, child := range node.Content {
+		datesAsText(child, seen)
+	}
 }
 
 var fixtureVariable = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)\}`)
@@ -119,7 +145,7 @@ func runFixture(cmd *cobra.Command, app *App, data []byte, overrides map[string]
 	}
 	variables := map[string]any{}
 	for name, value := range scenario.Vars {
-		variables[name] = value
+		variables[name] = value.value
 	}
 	for name, value := range overrides {
 		variables[name] = value
@@ -155,7 +181,7 @@ func runFixture(cmd *cobra.Command, app *App, data []byte, overrides map[string]
 			}
 			query.Set(name, value)
 		}
-		bodyValue, err := interpolateFixtureValue(step.Body, variables)
+		bodyValue, err := interpolateFixtureValue(step.Body.value, variables)
 		if err != nil {
 			return fixtureStepError(step.ID, err)
 		}
@@ -247,13 +273,13 @@ func fixtureLiteral(node yaml.Node) (any, error) {
 			return json.Number(node.Value), nil
 		}
 	}
-	var value any
-	if err := node.Decode(&value); err != nil {
+	var literal fixtureValue
+	if err := node.Decode(&literal); err != nil {
 		return nil, err
 	}
-	switch value.(type) {
+	switch literal.value.(type) {
 	case string, bool, int, int64, uint64:
-		return value, nil
+		return literal.value, nil
 	}
 	return nil, fmt.Errorf("unsupported value %q", node.Value)
 }
