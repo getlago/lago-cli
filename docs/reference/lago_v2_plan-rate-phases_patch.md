@@ -6,7 +6,7 @@ Update rate phase
 
 Updates a pricing phase of a rate card attached to a catalog plan. Send only the fields to change. A new `position` moves the phase and shifts the phases in between. The last, indefinite phase stays last. A `rate_override` object replaces the current override, and `null` removes it. Lago sends a `plan_rate_card.updated` webhook.
 
-Returns a 422 `plan_locked` error while the plan has a contract that is not canceled.
+Returns a 422 `plan_locked` error while a contract that is not canceled follows the plan (`sync_from_plan: true`).
 
 Requires the product catalog to be enabled and `plan_rate_card` write permission on the API key.
 

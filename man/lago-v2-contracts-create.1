@@ -10,13 +10,16 @@ lago-v2-contracts-create - Create contract
 
 
 .SH DESCRIPTION
-Creates a contract for an existing customer. With \fBplan_code\fR, Lago copies the rate cards of the plan onto the contract, with their units and rate phases. Without a plan, price the contract by attaching rate cards with \fBPOST /contracts/{contract_external_id}/applied_rate_cards\fR\&.
+Creates a contract for an existing customer. With \fBplan_code\fR, Lago copies the rate cards of the plan onto the contract, with their units and rate phases. The contract then follows its plan, unless you send \fBsync_from_plan\fR as \fBfalse\fR to only start from it. Without a plan, price the contract by attaching rate cards with \fBPOST /contracts/{contract_external_id}/applied_rate_cards\fR\&.
 
 .PP
 The start date sets the status: \fBactive\fR when the start has arrived, \fBpending\fR when it is in the future. Lago activates a pending contract when its start arrives. A start in the past bills the periods elapsed since then. Send \fBstatus\fR as \fBdraft\fR to prepare the contract without billing it, whatever its start: a draft keeps its rate cards, phases and settings editable until you publish it with \fBPOST /contracts/{external_id}/publish\fR\&.
 
 .PP
 Only one draft, pending or active contract can use an \fBexternal_id\fR at a time: a second one returns 422 \fBvalue_already_exists\fR on \fBexternal_id\fR\&. Reuse the \fBexternal_id\fR once its contract is canceled or terminated, with a new \fBcode\fR\&. A \fBcode\fR already used with this \fBexternal_id\fR, even by a canceled or terminated contract, returns 422 \fBvalue_already_exist\fR on \fBcode\fR\&.
+
+.PP
+A contract without a plan waits for its first rate card, so that it bills from its start. It cannot start at creation: send \fBstatus\fR as \fBdraft\fR or a \fBstarted_at\fR in the future. Otherwise the request returns 422 \fBvalue_is_mandatory\fR on \fBstatus\fR\&. Once published, it stays \fBpending\fR until its start has arrived and it has a rate card. If its \fBended_at\fR passes while it still has none, Lago cancels it and sends \fBcontract.canceled\fR\&.
 
 .PP
 Lago sends \fBcontract.created\fR, then \fBcontract.started\fR when the contract starts at creation.
@@ -43,7 +46,7 @@ Requires the product catalog to be enabled and \fBcontract\fR write permission o
 
 .PP
 \fB--ended-at\fP=""
-	Planned end of the contract, read like 'started_at'. It must be in the future (422 'already_ended') and not before 'started_at'. When it passes, Lago terminates the contract. Omitted or 'null', the contract has no planned end.
+	Planned end of the contract, read like 'started_at'. It must be in the future (422 'already_ended') and not before 'started_at'. When it passes, Lago terminates the contract, or cancels it when it is still 'pending' because it has neither a plan nor a rate card. Omitted or 'null', the contract has no planned end.
 
 .PP
 \fB--external-customer-id\fP=""
@@ -75,7 +78,7 @@ Requires the product catalog to be enabled and \fBcontract\fR write permission o
 
 .PP
 \fB--plan-code\fP=""
-	Code of the plan to create the contract from. Lago copies the rate cards of the plan onto the contract, with their units and rate phases. Omitted or 'null', the contract has no plan, and you price it by applying rate cards to it.
+	Code of the plan to create the contract from. Lago copies the rate cards of the plan onto the contract, with their units and rate phases. Omitted or 'null', the contract has no plan, and you price it by applying rate cards to it: it must then be a draft or start in the future (422 'value_is_mandatory' on 'status').
 
 .PP
 \fB--purchase-order-number\fP=""
@@ -83,15 +86,19 @@ Requires the product catalog to be enabled and \fBcontract\fR write permission o
 
 .PP
 \fB--started-at\fP=""
-	Start of the contract, as an ISO 8601 date and time. A value without a UTC offset is read in the timezone of the customer. Omitted or 'null', the contract starts at its creation. A start in the future creates a 'pending' contract, which Lago activates when the start arrives. A start in the past bills the periods elapsed since then. Required for a draft.
+	Start of the contract, as an ISO 8601 date and time. A value without a UTC offset is read in the timezone of the customer. Omitted or 'null', the contract starts at its creation. A start in the future creates a 'pending' contract, which Lago activates when the start arrives. A start in the past bills the periods elapsed since then. Required for a draft. Without a plan, a contract that is not a draft must start in the future.
 
 .PP
 \fB--status\fP=""
 	Send 'draft' to create the contract as a draft, which does not bill until you publish it, whatever its start date. A draft requires 'started_at'. Omitted or 'null', the start date decides: 'active' when it has arrived, 'pending' otherwise. Any other value returns 422 'value_is_invalid'. Requires Lago v1.58.0 or later: earlier versions ignore it and create a contract that bills.; one of: draft,
 
 .PP
+\fB--sync-from-plan\fP=""
+	Whether the contract follows its plan. Omitted or 'null', a contract with a plan follows it. Send 'false' with 'plan_code' to only start from the plan: the contract also gets its own copy of the entitlements and taxes of the plan, and later changes to the plan do not reach it. 'true' without 'plan_code', or a value that is not a boolean, returns 422 'value_is_invalid'. It can change until the contract is active.
+
+.PP
 \fB--tax-codes\fP=""
-	Codes of the taxes of the contract. Lago applies them to fees that get no taxes from their rate card, and to credit purchases that get none from their wallet, in place of the taxes of the plan, the customer or the billing entity. Omitted, 'null' or empty, the contract has no taxes of its own. An unknown code returns a 404 error, and a value that is not a list of strings returns 422 'value_is_invalid'.
+	Codes of the taxes of the contract. Lago applies them to fees that get no taxes from their rate card, and to credit purchases that get none from their wallet, in place of the taxes of the plan, the customer or the billing entity. Omitted, 'null' or empty, the contract has no taxes of its own. With 'sync_from_plan: false', omitted or 'null' copies the taxes of the plan instead, and an empty list gives the contract none. An unknown code returns a 404 error, and a value that is not a list of strings returns 422 'value_is_invalid'.
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS

@@ -10,13 +10,14 @@ lago-v2-invoices-get - Retrieve invoice
 
 
 .SH DESCRIPTION
-Retrieves an invoice of the product catalog by its Lago ID. Use \fBexpands[]\fR to include its fees, taxes, customer, contracts, custom sections or errors.
+Retrieves an invoice of the product catalog by its Lago ID. Use \fBexpands[]\fR to include its fees, taxes, customer, contracts, custom sections, errors or applied wallet credits.
 
 .PP
 \fBexpands[]=fees\fR on an invoice with more than 1,000 fees returns 400 \fBexpansion_too_large\fR\&. Page through its fees with \fBGET /fees?lago_invoice_id={lago_id}\fR instead.
 
 .PP
 Requires the product catalog to be enabled and \fBinvoice\fR read permission on the API key.
+\fBexpands[]=applied_wallet_credits\fR also requires \fBcontract_wallet\fR read permission. Without it, the request returns 403 \fBread_action_not_allowed_for_contract_wallet\fR\&.
 
 
 .SH OPTIONS

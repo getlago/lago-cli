@@ -2785,7 +2785,7 @@
       "method": "POST",
       "path": "/contracts/{contract_external_id}/applied_rate_cards",
       "summary": "Create applied rate card",
-      "description": "Applies a rate card to a `draft` or `pending` contract, so that the contract bills the product of the rate card at its rates. Other contracts return 422 `contract_locked`.\n\nThe rate card must be in the currency of the contract. Otherwise the request returns 422 `currency_does_not_match`. A contract prices a product, or a product filter, with one rate card only: a second one returns 422 `product_already_priced` or `product_filter_already_priced`.\n\nThe applied rate card starts on the contract start date and aligns its billing cycles to the contract billing anchor unless `billing_anchor_date` is sent. Without `rate_phases`, it gets one indefinite phase with code `default`. Lago sends `contract_rate_card.created`.\n\nRequires the product catalog to be enabled and `contract_rate_card` write permission on the API key.",
+      "description": "Applies a rate card to a `draft`, `pending` or `active` contract, so that the contract bills the product of the rate card at its rates. `terminated` and `canceled` contracts return 422 `contract_locked`, and so does a `pending` contract that becomes active while the request runs.\n\nA pending contract without a plan starts once its start has arrived and it has a rate card. When its start has already passed, Lago activates it within a few minutes of its first rate card, not in this request, and bills the periods elapsed since that start. When its `ended_at` has passed too, the request returns 422 `already_ended` on `ended_at`.\n\nThe rate card must be in the currency of the contract. Otherwise the request returns 422 `currency_does_not_match`. A contract prices a product, or a product filter, with one rate card only: a second one returns 422 `product_already_priced` or `product_filter_already_priced`.\n\nOn a `draft` or `pending` contract, the applied rate card starts on `start_date`, or on the contract start date without one. When the contract start date changes, a rate card starting on the previous contract start date moves with it, and one starting on another day keeps it unless the contract now starts later. On an `active` contract, the applied rate card starts on `start_date`, or on the day of the request without one. A `start_date` before the contract start date starts it on the contract start date. Its phases count from the day it starts. On an `active` contract, a past `start_date` bills every billing cycle elapsed since that day, as a contract created with a past start date does: the next billing run bills them, at the price of the phase each one falls in. Usage billed in advance is billed for events received after the request, in the billing cycle of their timestamp; events received before it are not billed. A rate card starting on or after the contract end date is accepted with a `null` `next_billing_at`: it bills nothing unless the end date moves past its start. The rate phases of a rate card added to an `active` contract can only be sent with this request: later changes return 422 `contract_locked`.\n\nThe applied rate card aligns its billing cycles to the contract billing anchor unless `billing_anchor_date` is sent. Without `rate_phases`, it gets one indefinite phase with code `default`. Lago sends `contract_rate_card.created`.\n\nWhen another billing operation of the customer holds the contract for too long, the request returns 422 `concurrency_conflict` and can be retried.\n\nRequires the product catalog to be enabled and `contract_rate_card` write permission on the API key.",
       "parameters": [
         {
           "name": "contract_external_id",
@@ -2852,6 +2852,17 @@
             "nullable": true,
             "complex": true,
             "description": "Rate phases of the applied rate card, all at once, with positions from 1 to the number of phases. Only the last phase is indefinite, without `billing_interval_cycle_count`. Omitted or `null`, the rate card gets one indefinite phase with code `default`. An empty list returns 422 `value_is_mandatory`."
+          },
+          {
+            "path": [
+              "start_date"
+            ],
+            "flag": "start-date",
+            "type": "string",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Day the rate card starts, as `YYYY-MM-DD`, on a `draft`, `pending` or `active` contract. The day starts at midnight in the timezone of the customer at the time of the request, which the rate card keeps if the customer's timezone changes later. It can be in the past or in the future. Omitted or `null`, the rate card starts on the contract start date for a `draft` or `pending` contract, and on the day of the request for an `active` one. Any other format returns 422 `value_is_invalid`. A day before the contract start date starts the rate card on the contract start date, and its phases count from that day. A day on or after the contract end date is accepted, and the rate card bills nothing unless the end date moves past it."
           },
           {
             "path": [
@@ -3211,7 +3222,7 @@
       "method": "POST",
       "path": "/contracts/{contract_external_id}/entitlements",
       "summary": "Create a contract entitlement",
-      "description": "Grants one feature to the contract, with the values of its privileges, and returns the entitlement as it now applies to the contract. Use it to add a feature that the plan does not grant, or to restore a plan feature removed from the contract: a restored feature gets its plan values back. The values sent are pinned. The privileges left out of the request take their plan values again, and they follow later plan changes. `values` is optional. A feature that the plan does not grant can be granted without values. The values sent are pinned on the contract, even when they equal the plan value. Each call grants one feature: to grant several features, send one call per feature.\n\nA feature that already applies to the contract, from the plan or from an earlier grant, returns a 422 `value_already_exist` error on `feature_code`. A missing or empty `feature_code` returns a 422 `value_is_mandatory` error on `feature_code`, and a `values` that is not a list of objects a 422 `value_is_invalid` error on `values`. A repeated `privilege_code` returns a 422 `value_already_exist` error on `values[n].privilege_code`. An item without `privilege_code` or with a `null` value returns a 422 `value_is_mandatory` error on that field, and a value of the wrong type a 422 `value_is_invalid` error on `values[n].value`. A value outside the options of a `select` privilege returns a 422 `value_not_in_select_options` error on `values[n].value`, with the allowed options in `meta.allowed_values`. An unknown feature or privilege code returns a 404 error. A contract has at most 200 entitlements, and a feature at most 50 values: more entitlements return a 422 `too_many_entitlements` error on `base`, and more values a 422 `too_many_values` error on `values`.\n\nOnly a `draft`, `pending` or `active` contract can change (422 `contract_not_editable` on `base`). A `contract_code` that is not a non-empty string returns a 422 `value_is_invalid` error on `contract_code`, and several contracts sharing the `external_id` without `contract_code` a 422 `value_is_mandatory` error on `contract_code`. Pagination and `expands[]` parameters are rejected. Lago sends `contract_entitlement.created` to the webhook endpoints of the organization.\n\nRequires the product catalog to be enabled and `contract` write permission on the API key.",
+      "description": "Grants one feature to the contract, with the values of its privileges, and returns the entitlement as it now applies to the contract. Use it to add a feature that the plan does not grant, or to restore a plan feature removed from the contract: a restored feature gets its plan values back. The values sent are pinned. The privileges left out of the request take their plan values again, and they follow later plan changes. `values` is optional. A feature that the plan does not grant can be granted without values. The values sent are pinned on the contract, even when they equal the plan value. When the contract does not follow its plan (`sync_from_plan: false`), nothing comes back from the plan: the feature gets only the values sent. Each call grants one feature: to grant several features, send one call per feature.\n\nA feature that already applies to the contract, from the plan or from an earlier grant, returns a 422 `value_already_exist` error on `feature_code`. A missing or empty `feature_code` returns a 422 `value_is_mandatory` error on `feature_code`, and a `values` that is not a list of objects a 422 `value_is_invalid` error on `values`. A repeated `privilege_code` returns a 422 `value_already_exist` error on `values[n].privilege_code`. An item without `privilege_code` or with a `null` value returns a 422 `value_is_mandatory` error on that field, and a value of the wrong type a 422 `value_is_invalid` error on `values[n].value`. A value outside the options of a `select` privilege returns a 422 `value_not_in_select_options` error on `values[n].value`, with the allowed options in `meta.allowed_values`. An unknown feature or privilege code returns a 404 error. A contract has at most 200 entitlements, and a feature at most 50 values: more entitlements return a 422 `too_many_entitlements` error on `base`, and more values a 422 `too_many_values` error on `values`.\n\nOnly a `draft`, `pending` or `active` contract can change (422 `contract_not_editable` on `base`). A `contract_code` that is not a non-empty string returns a 422 `value_is_invalid` error on `contract_code`, and several contracts sharing the `external_id` without `contract_code` a 422 `value_is_mandatory` error on `contract_code`. Pagination and `expands[]` parameters are rejected. Lago sends `contract_entitlement.created` to the webhook endpoints of the organization.\n\nRequires the product catalog to be enabled and `contract` write permission on the API key.",
       "parameters": [
         {
           "name": "contract_external_id",
@@ -3270,7 +3281,7 @@
       "method": "DELETE",
       "path": "/contracts/{contract_external_id}/entitlements/{feature_code}",
       "summary": "Delete an entitlement",
-      "description": "Removes a feature from the contract and returns the entitlement as it applied before the removal. The contract's own values of the feature are dropped. A later grant of a plan feature starts again from the plan values. When the plan grants the feature, the contract stops using it and the plan does not change. A feature that does not apply to the contract returns 404.\n\nOnly a `draft`, `pending` or `active` contract can change (422 `contract_not_editable` on `base`). A `contract_code` that is not a non-empty string returns a 422 `value_is_invalid` error on `contract_code`. Several contracts that share the `external_id` without `contract_code` return a 422 `value_is_mandatory` error on `contract_code`. Pagination and `expands[]` parameters are rejected. Lago sends `contract_entitlement.deleted` to the webhook endpoints of the organization. Two concurrent deletes of the same item return a 404 error for the second one.\n\nRequires the product catalog to be enabled and `contract` write permission on the API key.",
+      "description": "Removes a feature from the contract and returns the entitlement as it applied before the removal. The contract's own values of the feature are dropped. A later grant of a plan feature starts again from the plan values, unless the contract does not follow its plan (`sync_from_plan: false`): it then gets only the values sent. When the plan grants the feature, the contract stops using it and the plan does not change. A feature that does not apply to the contract returns 404.\n\nOnly a `draft`, `pending` or `active` contract can change (422 `contract_not_editable` on `base`). A `contract_code` that is not a non-empty string returns a 422 `value_is_invalid` error on `contract_code`. Several contracts that share the `external_id` without `contract_code` return a 422 `value_is_mandatory` error on `contract_code`. Pagination and `expands[]` parameters are rejected. Lago sends `contract_entitlement.deleted` to the webhook endpoints of the organization. Two concurrent deletes of the same item return a 404 error for the second one.\n\nRequires the product catalog to be enabled and `contract` write permission on the API key.",
       "parameters": [
         {
           "name": "contract_external_id",
@@ -3310,7 +3321,7 @@
       "method": "DELETE",
       "path": "/contracts/{contract_external_id}/entitlements/{feature_code}/values/{privilege_code}",
       "summary": "Reset an entitlement value",
-      "description": "Drops the contract's own value of one privilege, or its removal of the plan value, so the value follows the plan again. Returns the entitlement as it now applies to the contract. A feature that does not apply to the contract, an unknown privilege, or a privilege without a contract value or removal returns a 404 error. For a feature that only the contract grants, the value is dropped and the feature stays on the contract.\n\nOnly a `draft`, `pending` or `active` contract can change (422 `contract_not_editable` on `base`). A `contract_code` that is not a non-empty string returns a 422 `value_is_invalid` error on `contract_code`, and several contracts sharing the `external_id` without `contract_code` a 422 `value_is_mandatory` error on `contract_code`. Pagination and `expands[]` parameters are rejected. Lago sends `contract_entitlement.updated` to the webhook endpoints of the organization.\n\nRequires the product catalog to be enabled and `contract` write permission on the API key.",
+      "description": "Drops the contract's own value of one privilege, or its removal of the plan value, so the value follows the plan again. Returns the entitlement as it now applies to the contract. A feature that does not apply to the contract, an unknown privilege, or a privilege without a contract value or removal returns a 404 error. For a feature that only the contract grants, the value is dropped and the feature stays on the contract. The same applies to every feature of a contract that does not follow its plan (`sync_from_plan: false`): no value comes back from the plan.\n\nOnly a `draft`, `pending` or `active` contract can change (422 `contract_not_editable` on `base`). A `contract_code` that is not a non-empty string returns a 422 `value_is_invalid` error on `contract_code`, and several contracts sharing the `external_id` without `contract_code` a 422 `value_is_mandatory` error on `contract_code`. Pagination and `expands[]` parameters are rejected. Lago sends `contract_entitlement.updated` to the webhook endpoints of the organization.\n\nRequires the product catalog to be enabled and `contract` write permission on the API key.",
       "parameters": [
         {
           "name": "contract_external_id",
@@ -3398,7 +3409,7 @@
       "method": "GET",
       "path": "/contracts/{contract_external_id}/entitlements",
       "summary": "List all entitlements",
-      "description": "Returns the feature entitlements that apply to the contract: those of its plan, merged with the overrides and additions of the contract, minus the features and values removed from the contract. The list is paginated: a request without parameters returns the first page of 20 entitlements. Use `after` for the next page or `before` for the previous page. The `page` and `per_page` parameters return a 400 error. A `contract_code` that is not a non-empty string returns a 422 `value_is_invalid` error on `contract_code`. Several contracts that share the `external_id` without `contract_code` return a 422 `value_is_mandatory` error on `contract_code`.\n\nEntitlements are listed newest first, by the creation time of the plan or contract entitlement that grants them. The values of each entitlement are listed newest privilege first. Ties are broken by Lago ID, in descending order.\n\nRequires the product catalog to be enabled and `contract` read permission on the API key.",
+      "description": "Returns the feature entitlements that apply to the contract: those of its plan if the contract follows it (`sync_from_plan: true`), merged with the overrides and additions of the contract, minus the features and values removed from the contract. The list is paginated: a request without parameters returns the first page of 20 entitlements. Use `after` for the next page or `before` for the previous page. The `page` and `per_page` parameters return a 400 error. A `contract_code` that is not a non-empty string returns a 422 `value_is_invalid` error on `contract_code`. Several contracts that share the `external_id` without `contract_code` return a 422 `value_is_mandatory` error on `contract_code`.\n\nEntitlements are listed newest first, by the creation time of the plan or contract entitlement that grants them. The values of each entitlement are listed newest privilege first. Ties are broken by Lago ID, in descending order.\n\nRequires the product catalog to be enabled and `contract` read permission on the API key.",
       "parameters": [
         {
           "name": "contract_external_id",
@@ -5539,7 +5550,7 @@
             "required": false,
             "nullable": true,
             "complex": true,
-            "description": "Codes of the taxes for credit purchases of a `tax_on_purchase` wallet. Without them, purchases use the taxes of the contract, then of its plan, then of the customer, then of the billing entity. An unknown code returns a 404 error."
+            "description": "Codes of the taxes for credit purchases of a `tax_on_purchase` wallet. Without them, purchases use the taxes of the contract, then of its plan if the contract follows it, then of the customer, then of the billing entity. An unknown code returns a 404 error."
           },
           {
             "path": [
@@ -5875,7 +5886,7 @@
             "required": false,
             "nullable": true,
             "complex": true,
-            "description": "Complete list of tax codes for credit purchases of a `tax_on_purchase` wallet. It replaces the current taxes, and an empty list removes them, so purchases use the taxes of the contract, then of its plan, then of the customer, then of the billing entity. When `null` or omitted, the taxes stay. An unknown code returns a 404 error."
+            "description": "Complete list of tax codes for credit purchases of a `tax_on_purchase` wallet. It replaces the current taxes, and an empty list removes them, so purchases use the taxes of the contract, then of its plan if the contract follows it, then of the customer, then of the billing entity. When `null` or omitted, the taxes stay. An unknown code returns a 404 error."
           },
           {
             "path": [
@@ -6042,7 +6053,7 @@
             "required": false,
             "nullable": true,
             "complex": true,
-            "description": "Complete list of tax codes for credit purchases of a `tax_on_purchase` wallet. It replaces the current taxes, and an empty list removes them, so purchases use the taxes of the contract, then of its plan, then of the customer, then of the billing entity. When `null` or omitted, the taxes stay. An unknown code returns a 404 error."
+            "description": "Complete list of tax codes for credit purchases of a `tax_on_purchase` wallet. It replaces the current taxes, and an empty list removes them, so purchases use the taxes of the contract, then of its plan if the contract follows it, then of the customer, then of the billing entity. When `null` or omitted, the taxes stay. An unknown code returns a 404 error."
           },
           {
             "path": [
@@ -6082,7 +6093,7 @@
       "method": "POST",
       "path": "/contracts",
       "summary": "Create contract",
-      "description": "Creates a contract for an existing customer. With `plan_code`, Lago copies the rate cards of the plan onto the contract, with their units and rate phases. Without a plan, price the contract by attaching rate cards with `POST /contracts/{contract_external_id}/applied_rate_cards`.\n\nThe start date sets the status: `active` when the start has arrived, `pending` when it is in the future. Lago activates a pending contract when its start arrives. A start in the past bills the periods elapsed since then. Send `status` as `draft` to prepare the contract without billing it, whatever its start: a draft keeps its rate cards, phases and settings editable until you publish it with `POST /contracts/{external_id}/publish`.\n\nOnly one draft, pending or active contract can use an `external_id` at a time: a second one returns 422 `value_already_exists` on `external_id`. Reuse the `external_id` once its contract is canceled or terminated, with a new `code`. A `code` already used with this `external_id`, even by a canceled or terminated contract, returns 422 `value_already_exist` on `code`.\n\nLago sends `contract.created`, then `contract.started` when the contract starts at creation.\n\nRequires the product catalog to be enabled and `contract` write permission on the API key.",
+      "description": "Creates a contract for an existing customer. With `plan_code`, Lago copies the rate cards of the plan onto the contract, with their units and rate phases. The contract then follows its plan, unless you send `sync_from_plan` as `false` to only start from it. Without a plan, price the contract by attaching rate cards with `POST /contracts/{contract_external_id}/applied_rate_cards`.\n\nThe start date sets the status: `active` when the start has arrived, `pending` when it is in the future. Lago activates a pending contract when its start arrives. A start in the past bills the periods elapsed since then. Send `status` as `draft` to prepare the contract without billing it, whatever its start: a draft keeps its rate cards, phases and settings editable until you publish it with `POST /contracts/{external_id}/publish`.\n\nOnly one draft, pending or active contract can use an `external_id` at a time: a second one returns 422 `value_already_exists` on `external_id`. Reuse the `external_id` once its contract is canceled or terminated, with a new `code`. A `code` already used with this `external_id`, even by a canceled or terminated contract, returns 422 `value_already_exist` on `code`.\n\nA contract without a plan waits for its first rate card, so that it bills from its start. It cannot start at creation: send `status` as `draft` or a `started_at` in the future. Otherwise the request returns 422 `value_is_mandatory` on `status`. Once published, it stays `pending` until its start has arrived and it has a rate card. If its `ended_at` passes while it still has none, Lago cancels it and sends `contract.canceled`.\n\nLago sends `contract.created`, then `contract.started` when the contract starts at creation.\n\nRequires the product catalog to be enabled and `contract` write permission on the API key.",
       "body": {
         "wrapper": "contract",
         "fields": [
@@ -6137,7 +6148,7 @@
             "required": false,
             "nullable": true,
             "complex": false,
-            "description": "Planned end of the contract, read like `started_at`. It must be in the future (422 `already_ended`) and not before `started_at`. When it passes, Lago terminates the contract. Omitted or `null`, the contract has no planned end."
+            "description": "Planned end of the contract, read like `started_at`. It must be in the future (422 `already_ended`) and not before `started_at`. When it passes, Lago terminates the contract, or cancels it when it is still `pending` because it has neither a plan nor a rate card. Omitted or `null`, the contract has no planned end."
           },
           {
             "path": [
@@ -6201,7 +6212,7 @@
             "required": false,
             "nullable": true,
             "complex": false,
-            "description": "Code of the plan to create the contract from. Lago copies the rate cards of the plan onto the contract, with their units and rate phases. Omitted or `null`, the contract has no plan, and you price it by applying rate cards to it."
+            "description": "Code of the plan to create the contract from. Lago copies the rate cards of the plan onto the contract, with their units and rate phases. Omitted or `null`, the contract has no plan, and you price it by applying rate cards to it: it must then be a draft or start in the future (422 `value_is_mandatory` on `status`)."
           },
           {
             "path": [
@@ -6223,7 +6234,7 @@
             "required": false,
             "nullable": true,
             "complex": false,
-            "description": "Start of the contract, as an ISO 8601 date and time. A value without a UTC offset is read in the timezone of the customer. Omitted or `null`, the contract starts at its creation. A start in the future creates a `pending` contract, which Lago activates when the start arrives. A start in the past bills the periods elapsed since then. Required for a draft."
+            "description": "Start of the contract, as an ISO 8601 date and time. A value without a UTC offset is read in the timezone of the customer. Omitted or `null`, the contract starts at its creation. A start in the future creates a `pending` contract, which Lago activates when the start arrives. A start in the past bills the periods elapsed since then. Required for a draft. Without a plan, a contract that is not a draft must start in the future."
           },
           {
             "path": [
@@ -6242,6 +6253,17 @@
           },
           {
             "path": [
+              "sync_from_plan"
+            ],
+            "flag": "sync-from-plan",
+            "type": "boolean",
+            "required": false,
+            "nullable": true,
+            "complex": false,
+            "description": "Whether the contract follows its plan. Omitted or `null`, a contract with a plan follows it. Send `false` with `plan_code` to only start from the plan: the contract also gets its own copy of the entitlements and taxes of the plan, and later changes to the plan do not reach it. `true` without `plan_code`, or a value that is not a boolean, returns 422 `value_is_invalid`. It can change until the contract is active."
+          },
+          {
+            "path": [
               "tax_codes"
             ],
             "flag": "tax-codes",
@@ -6249,7 +6271,7 @@
             "required": false,
             "nullable": true,
             "complex": true,
-            "description": "Codes of the taxes of the contract. Lago applies them to fees that get no taxes from their rate card, and to credit purchases that get none from their wallet, in place of the taxes of the plan, the customer or the billing entity. Omitted, `null` or empty, the contract has no taxes of its own. An unknown code returns a 404 error, and a value that is not a list of strings returns 422 `value_is_invalid`."
+            "description": "Codes of the taxes of the contract. Lago applies them to fees that get no taxes from their rate card, and to credit purchases that get none from their wallet, in place of the taxes of the plan, the customer or the billing entity. Omitted, `null` or empty, the contract has no taxes of its own. With `sync_from_plan: false`, omitted or `null` copies the taxes of the plan instead, and an empty list gives the contract none. An unknown code returns a 404 error, and a value that is not a list of strings returns 422 `value_is_invalid`."
           }
         ],
         "required": true
@@ -6487,7 +6509,7 @@
           "in": "query",
           "type": "string",
           "required": false,
-          "description": "Returns the contracts created from the plan with this code. Exact match."
+          "description": "Returns the contracts created from the plan with this code, even if they do not follow it or the plan was deleted later. Exact match."
         },
         {
           "name": "external_customer_id",
@@ -6519,7 +6541,7 @@
           "in": "query",
           "type": "boolean",
           "required": false,
-          "description": "When `true`, returns the contracts that follow their plan (`sync_from_plan: true`). When `false`, returns the others, such as the contracts without a plan. A value that is not a boolean returns 422 `value_is_invalid` on `sync_from_plan`."
+          "description": "When `true`, returns the contracts that follow their plan (`sync_from_plan: true`). When `false`, returns the others: the contracts without a plan, and those created from a plan without following it. A value that is not a boolean returns 422 `value_is_invalid` on `sync_from_plan`."
         },
         {
           "name": "billing_entity_ids[]",
@@ -6544,7 +6566,7 @@
       "method": "PATCH",
       "path": "/contracts/{external_id}",
       "summary": "Update contract",
-      "description": "Updates the supplied contract fields. PUT and PATCH accept the same partial update.\n\n- For a draft or pending contract, you can change the name, plan, billing dates, taxes, and invoice settings. Changing `plan_code` replaces its rate cards and wallets, including those attached directly, and gives the contract the currency of the new plan. Changing the start or billing anchor updates the schedule for rate cards that follow it. A pending contract activates if its new start time has arrived. A draft stays a draft until published.\n- For an active contract, you can change `name`, `ended_at`, `purchase_order_number`, `consolidate_invoice`, `invoice_custom_section`, and `tax_codes`. Changing the plan, start time, or billing anchor returns 422 with `contract_locked`.\n- A terminated or canceled contract returns 422 with `contract_locked`.\n\nThe external ID, contract code, and customer are fixed. If you send `status` or `currency`, use the current value. When you change the plan, `currency` must be that of the new plan. Lago sends the `contract.updated` webhook after a successful update.\n\nRequires the product catalog to be enabled and `contract` write permission on the API key.",
+      "description": "Updates the supplied contract fields. PUT and PATCH accept the same partial update.\n\n- For a draft or pending contract, you can change the name, plan, `sync_from_plan`, billing dates, taxes, and invoice settings. Changing `plan_code` replaces its rate cards and wallets, including those attached directly, and gives the contract the currency of the new plan. When the contract does not follow its plan, its entitlements and taxes are replaced too. Changing `sync_from_plan` to `false` keeps its rate cards and wallets, and copies the entitlements and taxes of the plan onto the contract. Changing it to `true` overwrites the contract with the current configuration of its plan. Changing the start or billing anchor updates the schedule for rate cards that follow it. A pending contract activates if its new start time has arrived. A draft stays a draft until published.\n- For an active contract, you can change `name`, `ended_at`, `purchase_order_number`, `consolidate_invoice`, `invoice_custom_section`, and `tax_codes`. Changing the plan, `sync_from_plan`, start time, or billing anchor returns 422 with `contract_locked`.\n- A terminated or canceled contract returns 422 with `contract_locked`.\n\nA contract with neither a plan nor a rate card cannot start. Moving the start of such a pending contract from the future to now or earlier returns 422 `value_is_mandatory` on `applied_rate_cards`, also when the same request removes the plan, which removes its rate cards. If its start has already passed, you can still correct it, and the contract stays `pending`.\n\nThe external ID, contract code, and customer are fixed. If you send `status` or `currency`, use the current value. When you change the plan, `currency` must be that of the new plan. When you remove the plan, omit `sync_from_plan` or send `false`. Lago sends the `contract.updated` webhook after a successful update.\n\nRequires the product catalog to be enabled and `contract` write permission on the API key.",
       "parameters": [
         {
           "name": "external_id",
@@ -6650,7 +6672,7 @@
             "required": false,
             "nullable": true,
             "complex": false,
-            "description": "Code of the new plan of the contract. A new plan, or `null` to remove it, replaces all the applied rate cards and wallets of the contract with those of the new plan, if any. The contract takes the currency of the new plan, and keeps its currency when the plan is removed. Only for a draft or pending contract."
+            "description": "Code of the new plan of the contract. A new plan, or `null` to remove it, replaces all the applied rate cards and wallets of the contract with those of the new plan, if any. The contract takes the currency of the new plan, and keeps its currency when the plan is removed. When the contract does not follow its plan (`sync_from_plan: false`), its entitlements are replaced too, and so are its taxes unless you send `tax_codes`. A contract without a plan follows the plan it gets, unless you send `sync_from_plan` as `false`, and keeps its own taxes and entitlements. The entitlements of the plan are added to them. The current code always means the current plan, even once it is deleted: to move to a new plan that reuses the code of a deleted one, remove the plan first. Only for a draft or pending contract."
           },
           {
             "path": [
@@ -6672,7 +6694,7 @@
             "required": false,
             "nullable": true,
             "complex": false,
-            "description": "New start of the contract, as an ISO 8601 date and time. A value without a UTC offset is read in the timezone of the customer. `null` keeps the current start. A pending contract whose new start is now or earlier becomes active at once. A draft stays a draft until it is published. Only for a draft or pending contract: an active contract accepts only its current value."
+            "description": "New start of the contract, as an ISO 8601 date and time. A value without a UTC offset is read in the timezone of the customer. `null` keeps the current start. A pending contract whose new start is now or earlier becomes active at once, unless it has neither a plan nor a rate card. A draft stays a draft until it is published. Only for a draft or pending contract: an active contract accepts only its current value."
           },
           {
             "path": [
@@ -6691,6 +6713,16 @@
           },
           {
             "path": [
+              "sync_from_plan"
+            ],
+            "flag": "sync-from-plan",
+            "type": "boolean",
+            "required": false,
+            "complex": false,
+            "description": "Whether the contract follows its plan. Omit it to keep the current value, except that a contract without a plan follows the one it gets. `false` stops following the plan: the contract keeps its rate cards, wallets and currency, and gets its own copy of the entitlements and taxes of the plan. The entitlements it overrides or removed stay as they are, and taxes of its own are kept instead of those of the plan. `true` follows the plan again and overwrites the contract: the current rate cards and wallets of the plan replace all those of the contract, and its own entitlements are dropped, as are its own taxes unless you send `tax_codes`. Sent with a new `plan_code`, it says whether the contract follows the new plan. `null`, or `true` when the contract would end up with no plan or with a deleted one, returns 422 with `value_is_invalid` on `sync_from_plan`. Only for a draft or pending contract: an active contract accepts only its current value."
+          },
+          {
+            "path": [
               "tax_codes"
             ],
             "flag": "tax-codes",
@@ -6698,7 +6730,7 @@
             "required": false,
             "nullable": true,
             "complex": true,
-            "description": "Complete list of tax codes of the contract. It replaces the current taxes, and an empty list removes them, so fees use the taxes of the plan, then of the customer, then of the billing entity. When `null` or omitted, the taxes stay. Lago refreshes the draft invoices that hold fees of the contract. An unknown code returns a 404 error, and a value that is not a list of strings returns 422 `value_is_invalid`. Can change on an active contract."
+            "description": "Complete list of tax codes of the contract. It replaces the current taxes, and an empty list removes them, so fees use the taxes of the plan if the contract follows it, then of the customer, then of the billing entity. When `null` or omitted, the taxes stay, unless a change of `plan_code` or `sync_from_plan` replaces them. Lago refreshes the draft invoices that hold fees of the contract. An unknown code returns a 404 error, and a value that is not a list of strings returns 422 `value_is_invalid`. Can change on an active contract."
           }
         ],
         "required": true
@@ -6716,7 +6748,7 @@
       "method": "POST",
       "path": "/contracts/{external_id}/publish",
       "summary": "Publish contract",
-      "description": "Publishes a draft contract so that it can bill. A draft whose start is in the future becomes `pending`, and Lago activates it when the start arrives. A draft whose start has passed becomes `active` at once, and Lago bills the periods elapsed since the start, which can produce several invoices. Rate cards that bill usage in advance do not bill the usage events received while the contract was a draft.\n\nLago sends `contract.published`, then `contract.started` when the contract becomes active. Publishing a `pending` or `active` contract again changes nothing and sends nothing, except that a pending contract whose start has passed is activated. A retry is therefore safe.\n\nThe request returns 422 when the contract is canceled or terminated (`cannot_publish`), has no `started_at` (`value_is_mandatory`), has an `ended_at` in the past (`already_ended`), belongs to a deleted customer (`customer_deleted`), or shares its `external_id` with a pending or active contract (`active_contract_exists` or `value_already_exists`). A `concurrency_conflict` error means that another operation holds the contract: retry once it ends.\n\nRequires Lago v1.58.0 or later, the product catalog to be enabled and `contract` write permission on the API key.",
+      "description": "Publishes a draft contract so that it can bill. A draft whose start is in the future becomes `pending`, and Lago activates it when the start arrives. A draft whose start has passed becomes `active` at once, and Lago bills the periods elapsed since the start, which can produce several invoices. Rate cards that bill usage in advance do not bill the usage events received while the contract was a draft.\n\nLago sends `contract.published`, then `contract.started` when the contract becomes active. Publishing a `pending` or `active` contract again changes nothing and sends nothing, except that a pending contract whose start has passed is activated, unless it has neither a plan nor a rate card. A retry is therefore safe.\n\nThe request returns 422 when the contract is canceled or terminated (`cannot_publish`), has no `started_at` (`value_is_mandatory`), has an `ended_at` in the past (`already_ended`), is a draft whose start has passed with neither a plan nor a rate card (`value_is_mandatory` on `applied_rate_cards`), belongs to a deleted customer (`customer_deleted`), or shares its `external_id` with a pending or active contract (`active_contract_exists` or `value_already_exists`). A `concurrency_conflict` error means that another operation holds the contract: retry once it ends.\n\nRequires Lago v1.58.0 or later, the product catalog to be enabled and `contract` write permission on the API key.",
       "parameters": [
         {
           "name": "external_id",
@@ -6756,7 +6788,7 @@
       "method": "PUT",
       "path": "/contracts/{external_id}",
       "summary": "Update contract",
-      "description": "Updates the supplied contract fields. PUT and PATCH accept the same partial update.\n\n- For a draft or pending contract, you can change the name, plan, billing dates, taxes, and invoice settings. Changing `plan_code` replaces its rate cards and wallets, including those attached directly, and gives the contract the currency of the new plan. Changing the start or billing anchor updates the schedule for rate cards that follow it. A pending contract activates if its new start time has arrived. A draft stays a draft until published.\n- For an active contract, you can change `name`, `ended_at`, `purchase_order_number`, `consolidate_invoice`, `invoice_custom_section`, and `tax_codes`. Changing the plan, start time, or billing anchor returns 422 with `contract_locked`.\n- A terminated or canceled contract returns 422 with `contract_locked`.\n\nThe external ID, contract code, and customer are fixed. If you send `status` or `currency`, use the current value. When you change the plan, `currency` must be that of the new plan. Lago sends the `contract.updated` webhook after a successful update.\n\nRequires the product catalog to be enabled and `contract` write permission on the API key.",
+      "description": "Updates the supplied contract fields. PUT and PATCH accept the same partial update.\n\n- For a draft or pending contract, you can change the name, plan, `sync_from_plan`, billing dates, taxes, and invoice settings. Changing `plan_code` replaces its rate cards and wallets, including those attached directly, and gives the contract the currency of the new plan. When the contract does not follow its plan, its entitlements and taxes are replaced too. Changing `sync_from_plan` to `false` keeps its rate cards and wallets, and copies the entitlements and taxes of the plan onto the contract. Changing it to `true` overwrites the contract with the current configuration of its plan. Changing the start or billing anchor updates the schedule for rate cards that follow it. A pending contract activates if its new start time has arrived. A draft stays a draft until published.\n- For an active contract, you can change `name`, `ended_at`, `purchase_order_number`, `consolidate_invoice`, `invoice_custom_section`, and `tax_codes`. Changing the plan, `sync_from_plan`, start time, or billing anchor returns 422 with `contract_locked`.\n- A terminated or canceled contract returns 422 with `contract_locked`.\n\nA contract with neither a plan nor a rate card cannot start. Moving the start of such a pending contract from the future to now or earlier returns 422 `value_is_mandatory` on `applied_rate_cards`, also when the same request removes the plan, which removes its rate cards. If its start has already passed, you can still correct it, and the contract stays `pending`.\n\nThe external ID, contract code, and customer are fixed. If you send `status` or `currency`, use the current value. When you change the plan, `currency` must be that of the new plan. When you remove the plan, omit `sync_from_plan` or send `false`. Lago sends the `contract.updated` webhook after a successful update.\n\nRequires the product catalog to be enabled and `contract` write permission on the API key.",
       "parameters": [
         {
           "name": "external_id",
@@ -6862,7 +6894,7 @@
             "required": false,
             "nullable": true,
             "complex": false,
-            "description": "Code of the new plan of the contract. A new plan, or `null` to remove it, replaces all the applied rate cards and wallets of the contract with those of the new plan, if any. The contract takes the currency of the new plan, and keeps its currency when the plan is removed. Only for a draft or pending contract."
+            "description": "Code of the new plan of the contract. A new plan, or `null` to remove it, replaces all the applied rate cards and wallets of the contract with those of the new plan, if any. The contract takes the currency of the new plan, and keeps its currency when the plan is removed. When the contract does not follow its plan (`sync_from_plan: false`), its entitlements are replaced too, and so are its taxes unless you send `tax_codes`. A contract without a plan follows the plan it gets, unless you send `sync_from_plan` as `false`, and keeps its own taxes and entitlements. The entitlements of the plan are added to them. The current code always means the current plan, even once it is deleted: to move to a new plan that reuses the code of a deleted one, remove the plan first. Only for a draft or pending contract."
           },
           {
             "path": [
@@ -6884,7 +6916,7 @@
             "required": false,
             "nullable": true,
             "complex": false,
-            "description": "New start of the contract, as an ISO 8601 date and time. A value without a UTC offset is read in the timezone of the customer. `null` keeps the current start. A pending contract whose new start is now or earlier becomes active at once. A draft stays a draft until it is published. Only for a draft or pending contract: an active contract accepts only its current value."
+            "description": "New start of the contract, as an ISO 8601 date and time. A value without a UTC offset is read in the timezone of the customer. `null` keeps the current start. A pending contract whose new start is now or earlier becomes active at once, unless it has neither a plan nor a rate card. A draft stays a draft until it is published. Only for a draft or pending contract: an active contract accepts only its current value."
           },
           {
             "path": [
@@ -6903,6 +6935,16 @@
           },
           {
             "path": [
+              "sync_from_plan"
+            ],
+            "flag": "sync-from-plan",
+            "type": "boolean",
+            "required": false,
+            "complex": false,
+            "description": "Whether the contract follows its plan. Omit it to keep the current value, except that a contract without a plan follows the one it gets. `false` stops following the plan: the contract keeps its rate cards, wallets and currency, and gets its own copy of the entitlements and taxes of the plan. The entitlements it overrides or removed stay as they are, and taxes of its own are kept instead of those of the plan. `true` follows the plan again and overwrites the contract: the current rate cards and wallets of the plan replace all those of the contract, and its own entitlements are dropped, as are its own taxes unless you send `tax_codes`. Sent with a new `plan_code`, it says whether the contract follows the new plan. `null`, or `true` when the contract would end up with no plan or with a deleted one, returns 422 with `value_is_invalid` on `sync_from_plan`. Only for a draft or pending contract: an active contract accepts only its current value."
+          },
+          {
+            "path": [
               "tax_codes"
             ],
             "flag": "tax-codes",
@@ -6910,7 +6952,7 @@
             "required": false,
             "nullable": true,
             "complex": true,
-            "description": "Complete list of tax codes of the contract. It replaces the current taxes, and an empty list removes them, so fees use the taxes of the plan, then of the customer, then of the billing entity. When `null` or omitted, the taxes stay. Lago refreshes the draft invoices that hold fees of the contract. An unknown code returns a 404 error, and a value that is not a list of strings returns 422 `value_is_invalid`. Can change on an active contract."
+            "description": "Complete list of tax codes of the contract. It replaces the current taxes, and an empty list removes them, so fees use the taxes of the plan if the contract follows it, then of the customer, then of the billing entity. When `null` or omitted, the taxes stay, unless a change of `plan_code` or `sync_from_plan` replaces them. Lago refreshes the draft invoices that hold fees of the contract. An unknown code returns a 404 error, and a value that is not a list of strings returns 422 `value_is_invalid`. Can change on an active contract."
           }
         ],
         "required": true
@@ -11432,7 +11474,7 @@
       "method": "GET",
       "path": "/invoices/{lago_id}",
       "summary": "Retrieve invoice",
-      "description": "Retrieves an invoice of the product catalog by its Lago ID. Use `expands[]` to include its fees, taxes, customer, contracts, custom sections or errors.\n\n`expands[]=fees` on an invoice with more than 1,000 fees returns 400 `expansion_too_large`. Page through its fees with `GET /fees?lago_invoice_id={lago_id}` instead.\n\nRequires the product catalog to be enabled and `invoice` read permission on the API key.",
+      "description": "Retrieves an invoice of the product catalog by its Lago ID. Use `expands[]` to include its fees, taxes, customer, contracts, custom sections, errors or applied wallet credits.\n\n`expands[]=fees` on an invoice with more than 1,000 fees returns 400 `expansion_too_large`. Page through its fees with `GET /fees?lago_invoice_id={lago_id}` instead.\n\nRequires the product catalog to be enabled and `invoice` read permission on the API key.\n`expands[]=applied_wallet_credits` also requires `contract_wallet` read permission. Without it, the request returns 403 `read_action_not_allowed_for_contract_wallet`.",
       "parameters": [
         {
           "name": "lago_id",
@@ -12616,7 +12658,7 @@
       "method": "POST",
       "path": "/plans/{plan_code}/applied_rate_cards",
       "summary": "Create applied rate card",
-      "description": "Attaches a rate card to a catalog plan. The rate card must use the plan currency, and the plan can hold only one rate card for each product and product filter pair. Send `rate_phases` to set the pricing phases in the same request. Without it, the card starts with one indefinite phase coded `default`. Lago sends a `plan_rate_card.created` webhook.\n\nReturns a 422 `plan_locked` error while the plan has a contract that is not canceled. Contracts copy the rate cards of their plan when they are created on it or moved to it.\n\nRequires the product catalog to be enabled and `plan_rate_card` write permission on the API key.",
+      "description": "Attaches a rate card to a catalog plan. The rate card must use the plan currency, and the plan can hold only one rate card for each product and product filter pair. Send `rate_phases` to set the pricing phases in the same request. Without it, the card starts with one indefinite phase coded `default`. Lago sends a `plan_rate_card.created` webhook.\n\nReturns a 422 `plan_locked` error while a contract that is not canceled follows the plan (`sync_from_plan: true`). Contracts copy the rate cards of their plan when they are created on it or moved to it.\n\nRequires the product catalog to be enabled and `plan_rate_card` write permission on the API key.",
       "parameters": [
         {
           "name": "plan_code",
@@ -12678,7 +12720,7 @@
       "method": "DELETE",
       "path": "/plans/{plan_code}/applied_rate_cards/{code}",
       "summary": "Delete applied rate card",
-      "description": "Removes a rate card from a catalog plan, with its phases and their rate overrides. The rate card itself stays in the catalog. Lago sends a `plan_rate_card.deleted` webhook and returns the removed card with its `deleted_at`.\n\nReturns a 422 `plan_locked` error while the plan has a contract that is not canceled. Returns a 422 `attached_to_credit_allocations` error while a `billing_cycle` credit allocation of the plan's wallets uses the product or product filter of the rate card: delete the allocation first.\n\nRequires the product catalog to be enabled and `plan_rate_card` write permission on the API key.",
+      "description": "Removes a rate card from a catalog plan, with its phases and their rate overrides. The rate card itself stays in the catalog. Lago sends a `plan_rate_card.deleted` webhook and returns the removed card with its `deleted_at`.\n\nReturns a 422 `plan_locked` error while a contract that is not canceled follows the plan (`sync_from_plan: true`). Returns a 422 `attached_to_credit_allocations` error while a `billing_cycle` credit allocation of the plan's wallets uses the product or product filter of the rate card: delete the allocation first.\n\nRequires the product catalog to be enabled and `plan_rate_card` write permission on the API key.",
       "parameters": [
         {
           "name": "plan_code",
@@ -12815,7 +12857,7 @@
       "method": "PATCH",
       "path": "/plans/{plan_code}/applied_rate_cards/{code}",
       "summary": "Update applied rate card",
-      "description": "Updates the `units` of a rate card attached to a catalog plan. Use the rate phase endpoints to change its phases. Lago sends a `plan_rate_card.updated` webhook.\n\nReturns a 422 `plan_locked` error while the plan has a contract that is not canceled.\n\nRequires the product catalog to be enabled and `plan_rate_card` write permission on the API key.",
+      "description": "Updates the `units` of a rate card attached to a catalog plan. Use the rate phase endpoints to change its phases. Lago sends a `plan_rate_card.updated` webhook.\n\nReturns a 422 `plan_locked` error while a contract that is not canceled follows the plan (`sync_from_plan: true`).\n\nRequires the product catalog to be enabled and `plan_rate_card` write permission on the API key.",
       "parameters": [
         {
           "name": "plan_code",
@@ -12864,7 +12906,7 @@
       "method": "PUT",
       "path": "/plans/{plan_code}/applied_rate_cards/{code}",
       "summary": "Update applied rate card",
-      "description": "Updates the `units` of a rate card attached to a catalog plan. Use the rate phase endpoints to change its phases. Lago sends a `plan_rate_card.updated` webhook.\n\nReturns a 422 `plan_locked` error while the plan has a contract that is not canceled.\n\nRequires the product catalog to be enabled and `plan_rate_card` write permission on the API key.",
+      "description": "Updates the `units` of a rate card attached to a catalog plan. Use the rate phase endpoints to change its phases. Lago sends a `plan_rate_card.updated` webhook.\n\nReturns a 422 `plan_locked` error while a contract that is not canceled follows the plan (`sync_from_plan: true`).\n\nRequires the product catalog to be enabled and `plan_rate_card` write permission on the API key.",
       "parameters": [
         {
           "name": "plan_code",
@@ -13235,7 +13277,7 @@
       "method": "POST",
       "path": "/plans/{plan_code}/applied_rate_cards/{applied_rate_card_code}/rate_phases",
       "summary": "Create rate phase",
-      "description": "Adds a pricing phase to a rate card attached to a catalog plan. The new phase needs a `billing_interval_cycle_count`, as the last phase must stay the only indefinite one. Without `position`, it goes just before the last phase. The phases from its position onward move down by one. Lago sends a `plan_rate_card.updated` webhook.\n\nReturns a 422 `plan_locked` error while the plan has a contract that is not canceled.\n\nRequires the product catalog to be enabled and `plan_rate_card` write permission on the API key.",
+      "description": "Adds a pricing phase to a rate card attached to a catalog plan. The new phase needs a `billing_interval_cycle_count`, as the last phase must stay the only indefinite one. Without `position`, it goes just before the last phase. The phases from its position onward move down by one. Lago sends a `plan_rate_card.updated` webhook.\n\nReturns a 422 `plan_locked` error while a contract that is not canceled follows the plan (`sync_from_plan: true`).\n\nRequires the product catalog to be enabled and `plan_rate_card` write permission on the API key.",
       "parameters": [
         {
           "name": "plan_code",
@@ -13325,7 +13367,7 @@
       "method": "DELETE",
       "path": "/plans/{plan_code}/applied_rate_cards/{applied_rate_card_code}/rate_phases/{code}",
       "summary": "Delete rate phase",
-      "description": "Removes a pricing phase and its rate override from a rate card attached to a catalog plan. The phases after it move up by one. The last, indefinite phase and the only phase of a card cannot be removed. Lago sends a `plan_rate_card.updated` webhook and returns the removed phase with its `deleted_at`.\n\nReturns a 422 `plan_locked` error while the plan has a contract that is not canceled.\n\nRequires the product catalog to be enabled and `plan_rate_card` write permission on the API key.",
+      "description": "Removes a pricing phase and its rate override from a rate card attached to a catalog plan. The phases after it move up by one. The last, indefinite phase and the only phase of a card cannot be removed. Lago sends a `plan_rate_card.updated` webhook and returns the removed phase with its `deleted_at`.\n\nReturns a 422 `plan_locked` error while a contract that is not canceled follows the plan (`sync_from_plan: true`).\n\nRequires the product catalog to be enabled and `plan_rate_card` write permission on the API key.",
       "parameters": [
         {
           "name": "plan_code",
@@ -13397,7 +13439,7 @@
       "method": "PATCH",
       "path": "/plans/{plan_code}/applied_rate_cards/{applied_rate_card_code}/rate_phases/{code}",
       "summary": "Update rate phase",
-      "description": "Updates a pricing phase of a rate card attached to a catalog plan. Send only the fields to change. A new `position` moves the phase and shifts the phases in between. The last, indefinite phase stays last. A `rate_override` object replaces the current override, and `null` removes it. Lago sends a `plan_rate_card.updated` webhook.\n\nReturns a 422 `plan_locked` error while the plan has a contract that is not canceled.\n\nRequires the product catalog to be enabled and `plan_rate_card` write permission on the API key.",
+      "description": "Updates a pricing phase of a rate card attached to a catalog plan. Send only the fields to change. A new `position` moves the phase and shifts the phases in between. The last, indefinite phase stays last. A `rate_override` object replaces the current override, and `null` removes it. Lago sends a `plan_rate_card.updated` webhook.\n\nReturns a 422 `plan_locked` error while a contract that is not canceled follows the plan (`sync_from_plan: true`).\n\nRequires the product catalog to be enabled and `plan_rate_card` write permission on the API key.",
       "parameters": [
         {
           "name": "plan_code",
@@ -13495,7 +13537,7 @@
       "method": "PUT",
       "path": "/plans/{plan_code}/applied_rate_cards/{applied_rate_card_code}/rate_phases/{code}",
       "summary": "Update rate phase",
-      "description": "Updates a pricing phase of a rate card attached to a catalog plan. Send only the fields to change. A new `position` moves the phase and shifts the phases in between. The last, indefinite phase stays last. A `rate_override` object replaces the current override, and `null` removes it. Lago sends a `plan_rate_card.updated` webhook.\n\nReturns a 422 `plan_locked` error while the plan has a contract that is not canceled.\n\nRequires the product catalog to be enabled and `plan_rate_card` write permission on the API key.",
+      "description": "Updates a pricing phase of a rate card attached to a catalog plan. Send only the fields to change. A new `position` moves the phase and shifts the phases in between. The last, indefinite phase stays last. A `rate_override` object replaces the current override, and `null` removes it. Lago sends a `plan_rate_card.updated` webhook.\n\nReturns a 422 `plan_locked` error while a contract that is not canceled follows the plan (`sync_from_plan: true`).\n\nRequires the product catalog to be enabled and `plan_rate_card` write permission on the API key.",
       "parameters": [
         {
           "name": "plan_code",
@@ -18095,6 +18137,6 @@
       "api_version": "v2"
     }
   ],
-  "spec_sha256": "5110afcfa0b13eae735be55cde6aec5a2cbd025b5610a1b8f269c88e6931bcc9",
+  "spec_sha256": "7ce34817227c5cf288db2bb4a75706ca95f94c69a9e517e826e49744c51110c2",
   "spec_version": "2.0.0-beta"
 }

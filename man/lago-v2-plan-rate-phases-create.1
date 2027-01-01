@@ -13,7 +13,7 @@ lago-v2-plan-rate-phases-create - Create rate phase
 Adds a pricing phase to a rate card attached to a catalog plan. The new phase needs a \fBbilling_interval_cycle_count\fR, as the last phase must stay the only indefinite one. Without \fBposition\fR, it goes just before the last phase. The phases from its position onward move down by one. Lago sends a \fBplan_rate_card.updated\fR webhook.
 
 .PP
-Returns a 422 \fBplan_locked\fR error while the plan has a contract that is not canceled.
+Returns a 422 \fBplan_locked\fR error while a contract that is not canceled follows the plan (\fBsync_from_plan: true\fR).
 
 .PP
 Requires the product catalog to be enabled and \fBplan_rate_card\fR write permission on the API key.

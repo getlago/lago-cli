@@ -13,7 +13,7 @@ lago-v2-plan-rate-phases-update - Update rate phase
 Updates a pricing phase of a rate card attached to a catalog plan. Send only the fields to change. A new \fBposition\fR moves the phase and shifts the phases in between. The last, indefinite phase stays last. A \fBrate_override\fR object replaces the current override, and \fBnull\fR removes it. Lago sends a \fBplan_rate_card.updated\fR webhook.
 
 .PP
-Returns a 422 \fBplan_locked\fR error while the plan has a contract that is not canceled.
+Returns a 422 \fBplan_locked\fR error while a contract that is not canceled follows the plan (\fBsync_from_plan: true\fR).
 
 .PP
 Requires the product catalog to be enabled and \fBplan_rate_card\fR write permission on the API key.
