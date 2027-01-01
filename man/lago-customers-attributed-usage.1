@@ -10,7 +10,13 @@ lago-customers-attributed-usage - Retrieve customer attributed usage
 
 
 .SH DESCRIPTION
-This endpoint retrieves the usage of an active subscription broken down by the values of a usage attribution type, one level of the account tree at a time. Only charges whose billable metric uses the \fBcount_agg\fR or \fBsum_agg\fR aggregation and is not recurring are included. By default, the usage covers the current billing period, narrowed to its last 31 days when the period is longer.
+This endpoint retrieves the usage of an active or terminated subscription broken down by the values of a usage attribution type, one level of the account tree at a time. Only charges whose billable metric uses the \fBcount_agg\fR or \fBsum_agg\fR aggregation and is not recurring are included.
+
+.PP
+By default, the usage covers the current billing period, narrowed to its last 31 days when the period is longer. For a terminated subscription, it covers the last billing period up to the termination, narrowed to about the last 31 days before the termination when the period is longer. A subscription terminated on the first day of a billing period returns the period that just ended.
+
+.PP
+One response covers one subscription. When the requested period crosses a plan change, only the usage of the newer subscription is returned, starting at the returned \fBfrom_datetime\fR\&. To get the earlier part, send a second request with \fBto_datetime\fR set to that value and \fBfrom_datetime\fR set to the start of the earlier part.
 
 
 .SH OPTIONS
@@ -27,7 +33,7 @@ This endpoint retrieves the usage of an active subscription broken down by the v
 
 .PP
 \fB--external-subscription-id\fP=""
-	The unique identifier of the subscription within your application. The subscription must be active.
+	The unique identifier of the subscription within your application. When several active or terminated subscriptions share it, for example after a plan change, the active one is used, or the most recently terminated one when none is active. When 'to_datetime' is sent, only the subscriptions that started before it are considered, and an 'invalid_date_range' validation error is returned when none did.
 
 .PP
 \fB--filters\fP=[]
@@ -35,7 +41,7 @@ This endpoint retrieves the usage of an active subscription broken down by the v
 
 .PP
 \fB--from-datetime\fP=""
-	Start of the period, in ISO 8601 format. It must be sent together with 'to_datetime', and the period cannot be longer than 31 days. It is moved to the start of the subscription when earlier.
+	Start of the period, in ISO 8601 format. It must be sent together with 'to_datetime', and the period cannot be longer than 31 days. It is moved to the start of the subscription when earlier. For a terminated subscription, it must be before the termination, otherwise an 'invalid_date_range' validation error is returned.
 
 .PP
 \fB--group-by\fP=""
@@ -71,7 +77,7 @@ This endpoint retrieves the usage of an active subscription broken down by the v
 
 .PP
 \fB--to-datetime\fP=""
-	End of the period, in ISO 8601 format. It must be sent together with 'from_datetime'.
+	End of the period, in ISO 8601 format. It must be sent together with 'from_datetime'. For a terminated subscription, it is moved back to the termination when later.
 
 .PP
 \fB--watch\fP[=false]

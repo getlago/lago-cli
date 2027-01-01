@@ -35,10 +35,10 @@ lago v2 contracts list [flags]
   -h, --help                          help for list
       --include-total-count string    Set to 'true' on the first page to include 'meta.total_count' for the current filters. Omit both cursors. Above 10,000 matches or if counting times out, Lago sets 'meta.total_count_estimated' to 'true'. For activity logs, API logs, and security logs, Lago stops counting at 10,001 matches. For example, if 15,000 records match, 'meta.total_count' is '10001'.
       --limit string                  Maximum number of records to return on one page. Supply an integer from 1 to 100. If omitted, Lago returns up to 20 records. A value outside this range returns 400 with 'invalid_pagination_limit'.
-      --plan-code string              Returns the contracts created from the plan with this code. Exact match.
+      --plan-code string              Returns the contracts created from the plan with this code, even if they do not follow it or the plan was deleted later. Exact match.
       --search-term string            Returns contracts that contain this text, ignoring case, in their name or 'external_id', in the name or code of their plan, or in the name, first name, last name, email or 'external_id' of their customer. A full Lago ID also matches the contract with that ID. Ignored when 'external_id' is sent. Customer fields are not searched when 'external_customer_id' is sent.
       --status string                 Statuses of the contracts to return. Repeat 'status[]' to send several, or send a single 'status'. Unknown values are ignored, and a filter left with no known value returns no contract. Without it, every status is returned since Lago v1.58.0. Earlier versions return only 'active' contracts.
-      --sync-from-plan string         When 'true', returns the contracts that follow their plan ('sync_from_plan: true'). When 'false', returns the others, such as the contracts without a plan. A value that is not a boolean returns 422 'value_is_invalid' on 'sync_from_plan'.
+      --sync-from-plan string         When 'true', returns the contracts that follow their plan ('sync_from_plan: true'). When 'false', returns the others: the contracts without a plan, and those created from a plan without following it. A value that is not a boolean returns 422 'value_is_invalid' on 'sync_from_plan'.
       --watch                         Poll and re-render when the response changes
       --watch-interval duration       Polling interval used with --watch (default 2s)
 ```

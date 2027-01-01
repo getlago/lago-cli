@@ -6,7 +6,7 @@ Update applied rate card
 
 Updates the `units` of a rate card attached to a catalog plan. Use the rate phase endpoints to change its phases. Lago sends a `plan_rate_card.updated` webhook.
 
-Returns a 422 `plan_locked` error while the plan has a contract that is not canceled.
+Returns a 422 `plan_locked` error while a contract that is not canceled follows the plan (`sync_from_plan: true`).
 
 Requires the product catalog to be enabled and `plan_rate_card` write permission on the API key.
 

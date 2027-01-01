@@ -4,11 +4,12 @@ Retrieve invoice
 
 ### Synopsis
 
-Retrieves an invoice of the product catalog by its Lago ID. Use `expands[]` to include its fees, taxes, customer, contracts, custom sections or errors.
+Retrieves an invoice of the product catalog by its Lago ID. Use `expands[]` to include its fees, taxes, customer, contracts, custom sections, errors or applied wallet credits.
 
 `expands[]=fees` on an invoice with more than 1,000 fees returns 400 `expansion_too_large`. Page through its fees with `GET /fees?lago_invoice_id={lago_id}` instead.
 
 Requires the product catalog to be enabled and `invoice` read permission on the API key.
+`expands[]=applied_wallet_credits` also requires `contract_wallet` read permission. Without it, the request returns 403 `read_action_not_allowed_for_contract_wallet`.
 
 ```
 lago v2 invoices get <lago_id> [flags]

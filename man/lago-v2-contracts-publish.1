@@ -13,10 +13,10 @@ lago-v2-contracts-publish - Publish contract
 Publishes a draft contract so that it can bill. A draft whose start is in the future becomes \fBpending\fR, and Lago activates it when the start arrives. A draft whose start has passed becomes \fBactive\fR at once, and Lago bills the periods elapsed since the start, which can produce several invoices. Rate cards that bill usage in advance do not bill the usage events received while the contract was a draft.
 
 .PP
-Lago sends \fBcontract.published\fR, then \fBcontract.started\fR when the contract becomes active. Publishing a \fBpending\fR or \fBactive\fR contract again changes nothing and sends nothing, except that a pending contract whose start has passed is activated. A retry is therefore safe.
+Lago sends \fBcontract.published\fR, then \fBcontract.started\fR when the contract becomes active. Publishing a \fBpending\fR or \fBactive\fR contract again changes nothing and sends nothing, except that a pending contract whose start has passed is activated, unless it has neither a plan nor a rate card. A retry is therefore safe.
 
 .PP
-The request returns 422 when the contract is canceled or terminated (\fBcannot_publish\fR), has no \fBstarted_at\fR (\fBvalue_is_mandatory\fR), has an \fBended_at\fR in the past (\fBalready_ended\fR), belongs to a deleted customer (\fBcustomer_deleted\fR), or shares its \fBexternal_id\fR with a pending or active contract (\fBactive_contract_exists\fR or \fBvalue_already_exists\fR). A \fBconcurrency_conflict\fR error means that another operation holds the contract: retry once it ends.
+The request returns 422 when the contract is canceled or terminated (\fBcannot_publish\fR), has no \fBstarted_at\fR (\fBvalue_is_mandatory\fR), has an \fBended_at\fR in the past (\fBalready_ended\fR), is a draft whose start has passed with neither a plan nor a rate card (\fBvalue_is_mandatory\fR on \fBapplied_rate_cards\fR), belongs to a deleted customer (\fBcustomer_deleted\fR), or shares its \fBexternal_id\fR with a pending or active contract (\fBactive_contract_exists\fR or \fBvalue_already_exists\fR). A \fBconcurrency_conflict\fR error means that another operation holds the contract: retry once it ends.
 
 .PP
 Requires Lago v1.58.0 or later, the product catalog to be enabled and \fBcontract\fR write permission on the API key.

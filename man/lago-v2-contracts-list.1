@@ -69,7 +69,7 @@ Requires the product catalog to be enabled and \fBcontract\fR read permission on
 
 .PP
 \fB--plan-code\fP=""
-	Returns the contracts created from the plan with this code. Exact match.
+	Returns the contracts created from the plan with this code, even if they do not follow it or the plan was deleted later. Exact match.
 
 .PP
 \fB--search-term\fP=""
@@ -81,7 +81,7 @@ Requires the product catalog to be enabled and \fBcontract\fR read permission on
 
 .PP
 \fB--sync-from-plan\fP=""
-	When 'true', returns the contracts that follow their plan ('sync_from_plan: true'). When 'false', returns the others, such as the contracts without a plan. A value that is not a boolean returns 422 'value_is_invalid' on 'sync_from_plan'.
+	When 'true', returns the contracts that follow their plan ('sync_from_plan: true'). When 'false', returns the others: the contracts without a plan, and those created from a plan without following it. A value that is not a boolean returns 422 'value_is_invalid' on 'sync_from_plan'.
 
 .PP
 \fB--watch\fP[=false]

@@ -6,7 +6,7 @@ Delete rate phase
 
 Removes a pricing phase and its rate override from a rate card attached to a catalog plan. The phases after it move up by one. The last, indefinite phase and the only phase of a card cannot be removed. Lago sends a `plan_rate_card.updated` webhook and returns the removed phase with its `deleted_at`.
 
-Returns a 422 `plan_locked` error while the plan has a contract that is not canceled.
+Returns a 422 `plan_locked` error while a contract that is not canceled follows the plan (`sync_from_plan: true`).
 
 Requires the product catalog to be enabled and `plan_rate_card` write permission on the API key.
 
